@@ -83,26 +83,44 @@ def clean_html(text: str) -> str:
     return clean.strip()
 
 
-def search_wikimedia_commons(query: str, max_results: int = 6) -> List[DiscoveredImage]:
+def search_wikimedia_commons(query: str, max_results: int = 8) -> List[DiscoveredImage]:
     """
     Searches Wikimedia Commons repository via MediaWiki Action API.
-    Extracts direct CDN URLs, author credits, and license names.
+    Extracts web-optimized 1400px thumbnail CDN URLs (with original fallback),
+    author credits, and license names.
     """
-    headers = {"User-Agent": "GlobeTrotterAI/1.0 (contact: info@globetrotter.ai)"}
+    headers = {"User-Agent": "GlobeTrotterAI/1.0 (contact: info@worldtourism.in)"}
     url = "https://commons.wikimedia.org/w/api.php"
     params = {
         "action": "query",
         "generator": "search",
-        "gsrsearch": query,
+        "gsrsearch": f"{query} filetype:bitmap",
         "gsrnamespace": 6,  # File namespace
         "prop": "imageinfo",
         "iiprop": "url|extmetadata|user|size",
+        "iiurlwidth": 1400,
         "format": "json",
-        "gsrlimit": max_results,
+        "gsrlimit": max(max_results, 10),
     }
 
     results: List[DiscoveredImage] = []
     valid_extensions = (".jpg", ".jpeg", ".png", ".webp")
+    non_photo_tokens = (
+        "journal",
+        "map_of",
+        "diagram",
+        "chart",
+        "logo",
+        "coat_of_arms",
+        "flag_of",
+        "_mhnt_",
+        "specimen",
+        "holotype",
+        "lectotype",
+        "dorsal",
+        "ventral",
+        "herbarium",
+    )
 
     try:
         response = requests.get(url, params=params, headers=headers, timeout=12)
@@ -111,29 +129,35 @@ def search_wikimedia_commons(query: str, max_results: int = 6) -> List[Discovere
             return []
 
         pages = response.json().get("query", {}).get("pages", {})
-        for page_id, page in pages.items():
+        for _, page in pages.items():
             image_info_list = page.get("imageinfo", [])
             if not image_info_list:
                 continue
 
             ii = image_info_list[0]
             raw_url = ii.get("url", "")
-            # Filter valid image formats
+            thumb_url = ii.get("thumburl", "")
             clean_url = raw_url.split("?")[0].lower()
             if not any(clean_url.endswith(ext) for ext in valid_extensions):
                 continue
 
+            # Skip obvious document scans / diagrams / flags
+            title_raw = page.get("title", "").lower()
+            if any(tok in title_raw for tok in non_photo_tokens):
+                continue
+
             width = ii.get("width", 0)
             height = ii.get("height", 0)
-            # Favor decent resolution images
-            if width and width < 600:
+            if width and width < 500:
                 continue
+
+            # Prefer Wikimedia fast 1400px CDN thumbnail URL cleanly
+            chosen_url = (thumb_url or raw_url).split("?")[0] if "utm_source=" in (thumb_url or raw_url) else (thumb_url or raw_url)
 
             meta = ii.get("extmetadata", {})
             raw_license = meta.get("LicenseShortName", {}).get("value", "") or meta.get("UsageTerms", {}).get("value", "")
             license_name = clean_html(raw_license) or "CC BY-SA 4.0"
 
-            # Strict license check
             if not is_license_permitted(license_name):
                 logger.debug(f"Skipping image with unapproved license: {license_name} ({raw_url})")
                 continue
@@ -141,13 +165,12 @@ def search_wikimedia_commons(query: str, max_results: int = 6) -> List[Discovere
             raw_author = meta.get("Artist", {}).get("value", "") or ii.get("user", "Wikimedia Contributor")
             creator = clean_html(raw_author)[:120] or "Wikimedia Commons Contributor"
 
-            # Formulate legal attribution statement
             attribution = f"Photo by {creator} via Wikimedia Commons ({license_name})"
             title_clean = page.get("title", "").replace("File:", "").split(".")[0].replace("_", " ")
 
             results.append(
                 DiscoveredImage(
-                    image_url=raw_url,
+                    image_url=chosen_url,
                     provider="wikimedia",
                     creator=creator,
                     license_name=license_name,
@@ -241,6 +264,43 @@ def search_pexels(query: str, max_results: int = 3) -> List[DiscoveredImage]:
     return results
 
 
+def _build_query_cascade(destination: str, country: str, keywords: Optional[List[str]]) -> List[str]:
+    """Builds ordered search queries splitting compound destinations like 'A & B' into reliable individual queries."""
+    clean_dest = re.sub(r"[&+|:,/]+", " ", str(destination or "")).strip()
+    clean_dest = re.sub(r"\s+", " ", clean_dest)
+    parts = [
+        p.strip()
+        for p in re.split(r"\s*(?:&|,|/|\||:|\band\b)\s*", str(destination or ""), flags=re.IGNORECASE)
+        if len(p.strip()) >= 3
+    ]
+
+    queries: List[str] = []
+    if clean_dest:
+        queries.append(f"{clean_dest} {country}".strip())
+    for p in parts:
+        queries.append(f"{p} {country}".strip())
+    if keywords:
+        for kw in keywords[:2]:
+            if kw:
+                if clean_dest:
+                    queries.append(f"{clean_dest} {kw}".strip())
+                for p in parts:
+                    queries.append(f"{p} {kw}".strip())
+    if country:
+        queries.append(f"{country} landmark landscape")
+        queries.append(f"{country} tourism nature")
+
+    # Preserve order while deduplicating
+    seen_q = set()
+    ordered: List[str] = []
+    for q in queries:
+        k = q.lower()
+        if k not in seen_q:
+            seen_q.add(k)
+            ordered.append(q)
+    return ordered
+
+
 def discover_article_images(
     destination: str,
     country: str,
@@ -249,40 +309,36 @@ def discover_article_images(
     target_count: int = 3,
 ) -> List[DiscoveredImage]:
     """
-    Multi-provider media discovery pipeline:
-    1. Queries Wikimedia Commons (and Unsplash/Pexels if configured).
-    2. Validates usage licenses.
-    3. Selects 1 Featured Image + gallery images.
-    4. Applies SEO-friendly alt text.
+    Multi-provider media discovery pipeline with compound-destination fallback:
+    1. Queries Wikimedia Commons, Unsplash, and Pexels across normalized/split destination queries.
+    2. Validates usage licenses and prefers landscape editorial photos.
+    3. Selects 1 Featured Image + gallery images with SEO alt text.
     """
     candidates: List[DiscoveredImage] = []
     seen_urls = set()
 
-    # Query 1: Destination and Country
-    q1 = f"{destination} {country}"
-    for img in search_wikimedia_commons(q1, max_results=4):
-        if img.image_url not in seen_urls:
+    def _add_candidate(img: DiscoveredImage) -> None:
+        if img.image_url and img.image_url not in seen_urls:
             seen_urls.add(img.image_url)
             candidates.append(img)
 
-    # Optional Unsplash & Pexels
-    for img in search_unsplash(q1, max_results=2):
-        if img.image_url not in seen_urls:
-            seen_urls.add(img.image_url)
-            candidates.append(img)
+    query_list = _build_query_cascade(destination, country, keywords)
+    primary_query = query_list[0] if query_list else f"{destination} {country}".strip()
 
-    for img in search_pexels(q1, max_results=2):
-        if img.image_url not in seen_urls:
-            seen_urls.add(img.image_url)
-            candidates.append(img)
+    # Optional Unsplash & Pexels on primary query first
+    for img in search_unsplash(primary_query, max_results=2):
+        _add_candidate(img)
+    for img in search_pexels(primary_query, max_results=2):
+        _add_candidate(img)
 
-    # Query 2: Specific landmarks or keywords if more needed
-    if len(candidates) < target_count and keywords:
-        for kw in keywords[:2]:
-            for img in search_wikimedia_commons(f"{destination} {kw}", max_results=2):
-                if img.image_url not in seen_urls:
-                    seen_urls.add(img.image_url)
-                    candidates.append(img)
+    for q in query_list:
+        if len(candidates) >= target_count:
+            break
+        for img in search_wikimedia_commons(q, max_results=6):
+            _add_candidate(img)
+
+    # Prefer landscape photos (width >= height) so hero & wide cards crop cleanly
+    candidates.sort(key=lambda img: 0 if (img.width or 1) >= (img.height or 1) else 1)
 
     # Slice to desired target count
     selected = candidates[:target_count]

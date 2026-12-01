@@ -6,6 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from app.api.routes.auth import require_admin
 from app.database.session import get_db
 from app.database.models import Article, ImageAsset
 from app.graph.nodes.image_search import discover_and_attach_images
@@ -35,6 +36,7 @@ def trigger_image_discovery(
     article_id: int,
     count: int = Query(3, ge=1, le=8, description="Number of images to discover"),
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Triggers media discovery for an article:

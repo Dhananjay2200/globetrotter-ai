@@ -4,6 +4,7 @@ Automated Global Tourism Research, Blog Generation & Publishing Platform.
 """
 
 import os
+import threading
 from typing import Optional
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -36,7 +37,12 @@ async def lifespan(app: FastAPI):
     init_db()
 
     # Auto-resume persistent Autopilot state across deploys & restarts
-    automation_manager.ensure_running_on_startup()
+    is_leader = automation_manager.ensure_running_on_startup()
+
+    # Non-blocking backfill for any published articles missing photos (single leader worker only)
+    if is_leader and settings.APP_ENV != "testing":
+        from app.graph.nodes.image_search import backfill_missing_images
+        threading.Thread(target=backfill_missing_images, kwargs={"limit": 10}, daemon=True).start()
 
     yield
     automation_manager.release_leadership_on_shutdown()

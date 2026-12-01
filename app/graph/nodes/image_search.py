@@ -85,3 +85,39 @@ def discover_and_attach_images(
     )
 
     return saved_assets
+
+
+def backfill_missing_images(limit: int = 10) -> int:
+    """
+    Finds recent articles with 0 image assets and attaches verified photos,
+    then invalidates feed/post RAM caches so missing hero photos appear automatically.
+    """
+    from app.database.session import SessionLocal
+    from app.services.cache_service import blog_cache
+
+    db = SessionLocal()
+    updated = 0
+    try:
+        articles_without_images = (
+            db.query(Article)
+            .outerjoin(ImageAsset, ImageAsset.article_id == Article.id)
+            .filter(ImageAsset.id.is_(None))
+            .order_by(Article.id.desc())
+            .limit(limit)
+            .all()
+        )
+        for art in articles_without_images:
+            try:
+                assets = discover_and_attach_images(db=db, article_id=art.id, target_count=3)
+                if assets:
+                    updated += 1
+                    if art.slug:
+                        blog_cache.invalidate_prefix(f"post:{art.slug}")
+            except Exception as exc:
+                logger.warning(f"[Images] Backfill skipped Article ID {art.id}: {exc}")
+        if updated > 0:
+            blog_cache.invalidate_prefix("feed:")
+            logger.info(f"[+] Image backfill populated photos for {updated} article(s).")
+        return updated
+    finally:
+        db.close()
