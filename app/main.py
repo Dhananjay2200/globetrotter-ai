@@ -174,6 +174,7 @@ def create_app() -> FastAPI:
 
     @application.get("/app", tags=["Frontend"])
     @application.get("/admin", tags=["Frontend"])
+    @application.get("/privacy-policy", tags=["Frontend"])
     @application.get("/admin/{full_path:path}", tags=["Frontend"])
     @application.get("/blog/{full_path:path}", tags=["Frontend"])
     @application.get("/app/{full_path:path}", tags=["Frontend"])

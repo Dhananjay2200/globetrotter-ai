@@ -6,6 +6,8 @@ import HeroSection from './components/HeroSection';
 import EditorialGrid from './components/EditorialGrid';
 import ArticleDetailPage from './components/ArticleDetailPage';
 import BookmarksDrawer from './components/BookmarksDrawer';
+import Footer from './components/Footer';
+import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import {
   EmptyState,
   ErrorBanner,
@@ -51,10 +53,13 @@ export default function App() {
   const [activeRegion, setActiveRegion] = useState('All');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  // Detail View & Bookmarks States
+  // Detail View, Privacy Modal & Bookmarks States
   const [selectedPost, setSelectedPost] = useState(null);
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(
+    () => window.location.pathname.toLowerCase().includes('/privacy')
+  );
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
@@ -324,12 +329,23 @@ export default function App() {
           onBack={handleClosePost}
           onOpenPost={handleOpenPost}
         />
+        <Footer
+          onOpenPrivacy={() => setPrivacyOpen(true)}
+          onGoHome={() => {
+            handleClosePost();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
         <BookmarksDrawer
           isOpen={bookmarksOpen}
           bookmarks={bookmarks}
           onClose={() => setBookmarksOpen(false)}
           onSelectPost={handleOpenPost}
           onRemoveBookmark={toggleBookmark}
+        />
+        <PrivacyPolicyModal
+          isOpen={privacyOpen}
+          onClose={() => setPrivacyOpen(false)}
         />
       </>
     );
@@ -420,14 +436,13 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#E5E7EB] bg-white py-8 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E]">
-          <span className="font-editorial text-base font-bold text-[#1C1917]">
-            World Tourist
-          </span>
-          <span>Global Destination Journalism &amp; Cultural Travel Guides</span>
-        </div>
-      </footer>
+      <Footer
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onGoHome={() => {
+          handleResetFilters();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
 
       <BookmarksDrawer
         isOpen={bookmarksOpen}
@@ -435,6 +450,11 @@ export default function App() {
         onClose={() => setBookmarksOpen(false)}
         onSelectPost={handleOpenPost}
         onRemoveBookmark={toggleBookmark}
+      />
+
+      <PrivacyPolicyModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
       />
     </div>
   );
