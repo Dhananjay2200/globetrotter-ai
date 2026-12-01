@@ -122,12 +122,12 @@ export default function ArticleDetailPage({
             )}
           </div>
 
-          <h1 className="font-editorial text-3xl sm:text-5xl font-bold text-[#1C1917] leading-[1.15] mb-4">
+          <h1 className="font-editorial text-2xl sm:text-5xl font-bold text-[#1C1917] leading-[1.15] mb-4 break-words">
             {post.title}
           </h1>
 
           {(post.summary || post.seo?.description) && (
-            <p className="text-lg sm:text-xl text-[#57534E] leading-relaxed">
+            <p className="text-base sm:text-xl text-[#57534E] leading-relaxed">
               {post.summary || post.seo?.description}
             </p>
           )}

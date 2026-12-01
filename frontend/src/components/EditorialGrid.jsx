@@ -183,7 +183,7 @@ export default function EditorialGrid({
     <section aria-label="Editorial Stories" className="space-y-8">
       {/* Top Asymmetric Bento Block */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className={sideStack.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}>
+        <div className={`${sideStack.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0`}>
           <LargeEditorialCard
             post={leadFeatured}
             isBookmarked={isBookmarked(leadFeatured.slug)}
@@ -193,7 +193,7 @@ export default function EditorialGrid({
         </div>
 
         {sideStack.length > 0 && (
-          <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-4 min-w-0">
             {sideStack.map((item) => (
               <CompactHorizontalCard
                 key={item.slug}
@@ -212,7 +212,7 @@ export default function EditorialGrid({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {remaining.map((post, idx) =>
             idx % 5 === 0 ? (
-              <div key={post.slug} className="md:col-span-2 lg:col-span-2">
+              <div key={post.slug} className="md:col-span-2 lg:col-span-2 min-w-0">
                 <LargeEditorialCard
                   post={post}
                   isBookmarked={isBookmarked(post.slug)}
@@ -221,7 +221,7 @@ export default function EditorialGrid({
                 />
               </div>
             ) : (
-              <div key={post.slug} className="md:col-span-1">
+              <div key={post.slug} className="md:col-span-1 min-w-0">
                 <LargeEditorialCard
                   post={post}
                   isBookmarked={isBookmarked(post.slug)}
