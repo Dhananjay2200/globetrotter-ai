@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bookmark, MapPin, Calendar } from 'lucide-react';
 import {
   formatLocation,
@@ -9,10 +9,15 @@ import {
 
 function CardImage({ post, className }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [post?.slug, post?.featured_image?.url]);
+
   const src =
     !failed && post.featured_image?.url
       ? post.featured_image.url
-      : getFallbackImageUrl(post.destination || post.title);
+      : getFallbackImageUrl();
 
   return (
     <img

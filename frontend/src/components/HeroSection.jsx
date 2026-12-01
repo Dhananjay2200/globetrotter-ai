@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bookmark, MapPin, Calendar, Clock, ArrowUpRight } from 'lucide-react';
 import {
   computeReadTime,
@@ -11,9 +11,13 @@ import {
 export default function HeroSection({ post, isBookmarked, onToggleBookmark, onOpenPost }) {
   const [imgError, setImgError] = useState(false);
 
+  useEffect(() => {
+    setImgError(false);
+  }, [post?.slug, post?.featured_image?.url]);
+
   if (!post) return null;
 
-  const fallbackImg = getFallbackImageUrl(post.destination || post.title);
+  const fallbackImg = getFallbackImageUrl();
   const coverSrc = !imgError && post.featured_image?.url ? post.featured_image.url : fallbackImg;
   const location = formatLocation(post);
   const dateStr = formatPublishedDate(post.published_at);

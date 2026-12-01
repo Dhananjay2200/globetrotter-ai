@@ -72,14 +72,10 @@ export function formatLocation(post) {
 }
 
 /**
- * Generates a crisp warm-alabaster & ocean-teal inline SVG fallback placeholder
- * when featured_image.url is absent or fails to load.
+ * Generates a crisp warm-alabaster & ocean-teal inline SVG fallback backdrop
+ * (without overlaid text, preventing typography collisions on hero & cards).
  */
-export function getFallbackImageUrl(label = 'World Tourist') {
-  const safeText = String(label || 'World Tourist')
-    .slice(0, 32)
-    .replace(/[<>&"']/g, '');
-
+export function getFallbackImageUrl() {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
       <defs>
@@ -88,13 +84,17 @@ export function getFallbackImageUrl(label = 'World Tourist') {
           <stop offset="55%" stop-color="#115E59" />
           <stop offset="100%" stop-color="#1C1917" />
         </linearGradient>
+        <radialGradient id="glow" cx="78%" cy="24%" r="42%">
+          <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#0F766E" stop-opacity="0" />
+        </radialGradient>
       </defs>
       <rect width="1200" height="800" fill="url(#bg)" />
-      <circle cx="960" cy="180" r="220" fill="#14B8A6" fill-opacity="0.12" />
-      <circle cx="220" cy="650" r="260" fill="#FAF9F6" fill-opacity="0.06" />
-      <path d="M0 640 Q 320 520 620 610 T 1200 560 L 1200 800 L 0 800 Z" fill="#1C1917" fill-opacity="0.35" />
-      <text x="600" y="385" text-anchor="middle" fill="#FAF9F6" fill-opacity="0.92" font-family="Georgia, serif" font-size="44" font-weight="600">${safeText}</text>
-      <text x="600" y="438" text-anchor="middle" fill="#CCFBF1" fill-opacity="0.75" font-family="sans-serif" font-size="20" letter-spacing="4">WORLD TOURIST DISPATCH</text>
+      <rect width="1200" height="800" fill="url(#glow)" />
+      <circle cx="940" cy="190" r="190" fill="none" stroke="#5EEAD4" stroke-opacity="0.16" stroke-width="1.5" />
+      <circle cx="940" cy="190" r="120" fill="none" stroke="#CCFBF1" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="6 8" />
+      <path d="M0 590 Q 260 470 540 560 T 1040 500 L 1200 530 L 1200 800 L 0 800 Z" fill="#134E4A" fill-opacity="0.55" />
+      <path d="M0 660 Q 340 550 660 630 T 1200 590 L 1200 800 L 0 800 Z" fill="#1C1917" fill-opacity="0.52" />
     </svg>
   `.trim();
 
