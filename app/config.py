@@ -4,7 +4,7 @@ Loads environment variables and provides validated system settings.
 """
 
 from functools import lru_cache
-from typing import Any, Literal
+from typing import Any, List, Literal, Optional
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +16,19 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     HOST: str = "127.0.0.1"
     PORT: int = 8000
+
+    # Production Domain & CORS / Cookie Security (worldtourism.in)
+    SITE_URL: str = "https://worldtourism.in"
+    FRONTEND_URL: str = "https://worldtourism.in"
+    ALLOWED_HOSTS: str = "worldtourism.in,www.worldtourism.in,localhost,127.0.0.1"
+    CORS_ORIGINS: str = (
+        "https://worldtourism.in,https://www.worldtourism.in,"
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:8000,http://127.0.0.1:8000"
+    )
+    COOKIE_DOMAIN: str = ".worldtourism.in"
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    COOKIE_SECURE: Optional[bool] = None
 
     @field_validator("DEBUG", mode="before")
     @classmethod
@@ -73,14 +86,27 @@ class Settings(BaseSettings):
                     return f"{scheme}://{user}:{pwd}@{hostinfo}"
         return v
 
-    # Production Limits (Gradual Scaling)
-    DAILY_ARTICLE_LIMIT: int = 5
+    # Production Limits & Autopilot Persistence
+    DAILY_ARTICLE_LIMIT: int = 200
     DEFAULT_QUALITY_THRESHOLD: float = 8.0
+    AUTO_START_AUTOMATION: bool = True
 
     # Admin Portal Authentication (Configured in .env)
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = "admin123"
     JWT_SECRET_KEY: str = "globetrotter-super-secret-admin-key-2026"
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        """Parses comma-separated CORS origins cleanly."""
+        return [o.strip().rstrip("/") for o in (self.CORS_ORIGINS or "").split(",") if o.strip()]
+
+    @property
+    def cookie_secure_flag(self) -> bool:
+        """Uses HTTPS-only cookies automatically in production unless explicitly overridden."""
+        if self.COOKIE_SECURE is not None:
+            return bool(self.COOKIE_SECURE)
+        return self.APP_ENV == "production"
 
     # Pydantic Settings Configuration
     model_config = SettingsConfigDict(

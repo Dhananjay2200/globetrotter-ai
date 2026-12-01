@@ -33,6 +33,12 @@ async def get_system_health():
     )
 
 
+@router.get("/live")
+async def liveness_probe():
+    """Zero-dependency lightweight liveness probe for Nginx/systemd/CI-CD health checks."""
+    return {"status": "alive"}
+
+
 @router.get("/llm")
 async def get_llm_health():
     """Performs an active check of the configured NVIDIA NIM LLM provider."""

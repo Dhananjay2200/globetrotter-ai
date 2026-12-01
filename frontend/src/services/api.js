@@ -1,12 +1,35 @@
 /**
  * World Tourist & Admin Command Center - Centralized API Service Layer.
- * Uses VITE_API_URL environment variable with the production Render URL as fallback.
+ * Uses VITE_API_URL / VITE_BASE_URL, defaulting cleanly to same-origin ('') in production builds.
  */
 
 const rawBaseUrl =
-  import.meta.env.VITE_API_URL ?? 'https://globetrotter-ai-e58e.onrender.com';
-const API_ORIGIN = rawBaseUrl.replace(/\/+$/, '');
-const API_BASE = `${API_ORIGIN}/api/v1`;
+  import.meta.env.VITE_API_URL ??
+  import.meta.env.VITE_BASE_URL ??
+  import.meta.env.VITE_API_BASE_URL ??
+  '';
+const normalizedOrigin = String(rawBaseUrl)
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api(\/v1)?$/i, '');
+const API_BASE = `${normalizedOrigin}/api/v1`;
+
+const LEGACY_TOKEN_KEY = 'globetrotter_admin_token';
+const LEGACY_USER_KEY = 'globetrotter_admin_user';
+
+// Held strictly in RAM so closing, refreshing, or leaving /admin always prompts login
+let inMemoryAdminToken = null;
+
+function clearLegacyAdminStorage() {
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_USER_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_USER_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 async function fetchJson(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
@@ -16,15 +39,17 @@ async function fetchJson(endpoint, options = {}) {
     ...(options.headers || {}),
   };
 
-  // Attach admin session token if available
-  const token =
-    localStorage.getItem('globetrotter_admin_token') ||
-    sessionStorage.getItem('globetrotter_admin_token');
-  if (token && !headers['Authorization']) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (inMemoryAdminToken && !headers['Authorization']) {
+    headers['Authorization'] = `Bearer ${inMemoryAdminToken}`;
   }
 
-  const res = await fetch(url, { cache: 'no-cache', ...options, headers });
+  const fetchOpts = {
+    credentials: 'include',
+    ...options,
+    headers,
+  };
+
+  const res = await fetch(url, fetchOpts);
   if (!res.ok) {
     const errText = await res.text();
     let errMsg = `Request failed (${res.status})`;
@@ -40,7 +65,7 @@ async function fetchJson(endpoint, options = {}) {
 }
 
 export const api = {
-  // Public Feed, Post Viewer & Metadata (World Tourist)
+  // Public Feed, Post Viewer & Metadata (World Tourist — cache-friendly for 1M users)
   async getFeed(categoryOrOpts = null, country = null, limit = 100, offset = 0) {
     let cat = categoryOrOpts;
     let cntry = country;
@@ -59,7 +84,6 @@ export const api = {
     if (cntry) params.append('country', cntry);
     params.append('limit', String(lim));
     params.append('offset', String(off));
-    params.append('_t', String(Date.now()));
     return fetchJson(`/publish/feed?${params.toString()}`);
   },
 
@@ -73,53 +97,55 @@ export const api = {
 
   // Publishing & Jobs (Admin Portal)
   async getPublishingJobs() {
-    return fetchJson('/publish/jobs?limit=50');
+    return fetchJson('/publish/jobs?limit=50', { cache: 'no-store' });
   },
 
   async publishArticle(articleId) {
-    return fetchJson(`/publish/${articleId}?force=true`, { method: 'POST' });
+    return fetchJson(`/publish/${articleId}?force=true`, { method: 'POST', cache: 'no-store' });
   },
 
   async unpublishArticle(articleId) {
-    return fetchJson(`/publish/unpublish/${articleId}`, { method: 'POST' });
+    return fetchJson(`/publish/unpublish/${articleId}`, { method: 'POST', cache: 'no-store' });
   },
 
   async batchPublish() {
-    return fetchJson('/publish/batch/run', { method: 'POST' });
+    return fetchJson('/publish/batch/run', { method: 'POST', cache: 'no-store' });
   },
 
   async publishSelected(articleIds) {
     return fetchJson('/publish/batch/selected', {
       method: 'POST',
+      cache: 'no-store',
       body: JSON.stringify({ article_ids: articleIds, force: true }),
     });
   },
 
   // Articles & Pipeline
   async getArticles(limit = 250) {
-    return fetchJson(`/articles?limit=${limit}`);
+    return fetchJson(`/articles?limit=${limit}`, { cache: 'no-store' });
   },
 
   async getArticleDetail(articleId) {
-    return fetchJson(`/articles/${articleId}`);
+    return fetchJson(`/articles/${articleId}`, { cache: 'no-store' });
   },
 
   async deleteArticle(articleId) {
-    return fetchJson(`/articles/${articleId}`, { method: 'DELETE' });
+    return fetchJson(`/articles/${articleId}`, { method: 'DELETE', cache: 'no-store' });
   },
 
   // High-Concurrency Cache Management
   async getCacheStats() {
-    return fetchJson('/publish/cache/stats');
+    return fetchJson('/publish/cache/stats', { cache: 'no-store' });
   },
 
   async flushCache() {
-    return fetchJson('/publish/cache/flush', { method: 'POST' });
+    return fetchJson('/publish/cache/flush', { method: 'POST', cache: 'no-store' });
   },
 
   async runWorkflow(payload) {
     return fetchJson('/workflow/run', {
       method: 'POST',
+      cache: 'no-store',
       body: JSON.stringify(payload),
     });
   },
@@ -130,57 +156,60 @@ export const api = {
 
   // 24/7 Autonomous Publisher
   async getAutomationStatus() {
-    return fetchJson('/automation/status');
+    return fetchJson('/automation/status', { cache: 'no-store' });
   },
 
   async startAutomation(interval_seconds = 432, daily_target = 200) {
     return fetchJson('/automation/start', {
       method: 'POST',
+      cache: 'no-store',
       body: JSON.stringify({ interval_seconds, daily_target }),
     });
   },
 
   async stopAutomation() {
-    return fetchJson('/automation/stop', { method: 'POST' });
+    return fetchJson('/automation/stop', { method: 'POST', cache: 'no-store' });
   },
 
   async triggerSingleAutonomousRun() {
-    return fetchJson('/automation/trigger-single', { method: 'POST' });
+    return fetchJson('/automation/trigger-single', { method: 'POST', cache: 'no-store' });
   },
 
   // System Health
   async getHealth() {
-    return fetchJson('/health');
+    return fetchJson('/health', { cache: 'no-store' });
   },
 
-  // Admin Authentication
+  // Admin Authentication (Memory-only on client so every /admin visit prompts credentials)
   async login(username, password) {
+    clearLegacyAdminStorage();
     const data = await fetchJson('/auth/login', {
       method: 'POST',
+      cache: 'no-store',
       body: JSON.stringify({ username, password }),
     });
     if (data.token) {
-      localStorage.setItem('globetrotter_admin_token', data.token);
-      localStorage.setItem('globetrotter_admin_user', data.username);
+      inMemoryAdminToken = data.token;
     }
     return data;
   },
 
   async verifyAuth() {
-    return fetchJson('/auth/verify');
+    return fetchJson('/auth/verify', { cache: 'no-store' });
   },
 
   logout() {
-    localStorage.removeItem('globetrotter_admin_token');
-    localStorage.removeItem('globetrotter_admin_user');
-    sessionStorage.removeItem('globetrotter_admin_token');
-    sessionStorage.removeItem('globetrotter_admin_user');
+    inMemoryAdminToken = null;
+    clearLegacyAdminStorage();
+    fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    }).catch(() => {});
   },
 
   getStoredToken() {
-    return (
-      localStorage.getItem('globetrotter_admin_token') ||
-      sessionStorage.getItem('globetrotter_admin_token')
-    );
+    clearLegacyAdminStorage();
+    return inMemoryAdminToken;
   },
 };

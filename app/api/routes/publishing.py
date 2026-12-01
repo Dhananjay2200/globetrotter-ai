@@ -10,6 +10,7 @@ from fastapi.responses import Response as FastAPIResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from app.api.routes.auth import require_admin
 from app.database.session import get_db
 from app.database.models import PublishingJob, Article, Topic
 from app.services.cache_service import blog_cache
@@ -68,6 +69,7 @@ def publish_single_article(
     article_id: int,
     force: bool = Query(True, description="Allow manual admin override for articles below threshold or in review"),
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Publishes an individual article that has passed the quality gate,
@@ -95,6 +97,7 @@ def publish_single_article(
 def unpublish_single_article(
     article_id: int,
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Unpublishes an article, sets its status back to 'draft',
@@ -118,6 +121,7 @@ def unpublish_single_article(
 def publish_pending_articles(
     limit: int = Query(50, ge=1, le=200, description="Maximum pending articles to publish"),
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Scans for all articles in 'quality_passed' status and publishes them in batch.
@@ -130,6 +134,7 @@ def publish_pending_articles(
 def publish_selected_articles(
     payload: BatchPublishSelectedRequest,
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Publishes specific articles selected with checkboxes by the administrator.
@@ -186,7 +191,6 @@ def list_publishing_jobs(
 @router.get("/feed")
 def get_published_feed(
     request: Request,
-    response: Response,
     category: Optional[str] = Query(None, description="Filter by category"),
     country: Optional[str] = Query(None, description="Filter by country"),
     limit: int = Query(100, ge=1, le=500),
@@ -195,38 +199,68 @@ def get_published_feed(
 ):
     """
     Public blog feed consumed by the React website frontend.
-    Returns all published articles formatted with full media and citations.
-    Supports microsecond in-memory caching and HTTP 304 ETag short-circuiting.
+    Returns pre-compressed GZip/JSON bytes directly from RAM with HTTP 304 ETag short-circuiting.
     """
-    feed_data, etag = get_public_feed(db=db, category=category, country=country, limit=limit, offset=offset)
+    cache_key = f"feed:resp:{category or 'all'}:{country or 'all'}:{limit}:{offset}"
+    accept_encoding = request.headers.get("accept-encoding", "")
+    if_none_match = (request.headers.get("if-none-match") or "").strip()
 
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
-    response.headers["ETag"] = etag
-    response.headers["X-Cache-Engine"] = "GlobeTrotter-HighConcurrency-MemoryCache"
-    return feed_data
+    raw_bytes, etag, is_gz = blog_cache.get_or_load_response(
+        cache_key,
+        lambda: get_public_feed(db=db, category=category, country=country, limit=limit, offset=offset)[0],
+        accept_encoding=accept_encoding,
+    )
+
+    headers = {
+        "Cache-Control": "public, max-age=15, s-maxage=120, stale-while-revalidate=60",
+        "Vary": "Accept-Encoding",
+        "ETag": etag or "",
+        "X-Cache-Engine": "GlobeTrotter-HighConcurrency-MemoryCache",
+    }
+    if etag and if_none_match == etag:
+        return FastAPIResponse(status_code=304, headers=headers)
+    if is_gz:
+        headers["Content-Encoding"] = "gzip"
+    return FastAPIResponse(content=raw_bytes or b"{}", media_type="application/json", headers=headers)
 
 
 @router.get("/post/{slug}")
 def get_single_published_post(
     slug: str,
     request: Request,
-    response: Response,
     db: Session = Depends(get_db),
 ):
     """
     Public single blog post reader endpoint consumed by React blog post viewer.
-    Ultra-low latency microsecond response directly from RAM.
+    Ultra-low latency microsecond pre-compressed response directly from RAM.
     """
-    post_data, etag = get_single_published_post_data(db=db, slug=slug)
-    if not post_data:
+    cache_key = f"post:{slug}:resp"
+    accept_encoding = request.headers.get("accept-encoding", "")
+    if_none_match = (request.headers.get("if-none-match") or "").strip()
+
+    def _load_post():
+        post_data, _ = get_single_published_post_data(db=db, slug=slug)
+        return post_data
+
+    raw_bytes, etag, is_gz = blog_cache.get_or_load_response(
+        cache_key,
+        _load_post,
+        accept_encoding=accept_encoding,
+    )
+    if raw_bytes is None:
         raise HTTPException(status_code=404, detail=f"Published post '{slug}' not found.")
 
-    response.headers["Cache-Control"] = "no-cache, must-revalidate"
-    response.headers["ETag"] = etag
-    response.headers["X-Cache-Engine"] = "GlobeTrotter-HighConcurrency-MemoryCache"
-    return post_data
+    headers = {
+        "Cache-Control": "public, max-age=15, s-maxage=120, stale-while-revalidate=60",
+        "Vary": "Accept-Encoding",
+        "ETag": etag or "",
+        "X-Cache-Engine": "GlobeTrotter-HighConcurrency-MemoryCache",
+    }
+    if etag and if_none_match == etag:
+        return FastAPIResponse(status_code=304, headers=headers)
+    if is_gz:
+        headers["Content-Encoding"] = "gzip"
+    return FastAPIResponse(content=raw_bytes, media_type="application/json", headers=headers)
 
 
 @router.get("/cache/stats")
@@ -238,7 +272,7 @@ def get_cache_telemetry():
 
 
 @router.post("/cache/flush")
-def flush_cache():
+def flush_cache(_: str = Depends(require_admin)):
     """
     Manually invalidates the high-concurrency memory cache.
     """

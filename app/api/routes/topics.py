@@ -3,9 +3,10 @@ FastAPI Routes for Topic Discovery and Management.
 """
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from app.api.routes.auth import require_admin
 from app.database.session import get_db
 from app.database.models import Topic, Destination
 from app.database.topic_store import list_topics
@@ -59,8 +60,9 @@ class DiscoverResponse(BaseModel):
 
 
 @router.get("/metadata", tags=["Topic Discovery & Management"])
-def get_discovery_metadata():
+def get_discovery_metadata(response: Response):
     """Returns available tourism categories and global regions for targeting."""
+    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=600"
     return {
         "tourism_categories": TOURISM_CATEGORIES,
         "global_regions": GLOBAL_REGIONS,
@@ -71,6 +73,7 @@ def get_discovery_metadata():
 def trigger_topic_discovery(
     request: DiscoverRequest,
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Triggers autonomous AI discovery of worldwide tourism topics.

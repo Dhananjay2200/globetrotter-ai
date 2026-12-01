@@ -6,6 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from app.api.routes.auth import require_admin
 from app.database.session import get_db
 from app.database.models import Article, Topic, ResearchSource
 from app.graph.nodes.writer import write_article_for_topic
@@ -53,6 +54,7 @@ class ArticleDetailResponse(BaseModel):
 def generate_article(
     topic_id: int,
     db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
 ):
     """
     Triggers the Article Writer Agent for a specific topic ID:
@@ -146,7 +148,11 @@ def get_article_detail(article_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{article_id}", status_code=status.HTTP_200_OK)
-def delete_article(article_id: int, db: Session = Depends(get_db)):
+def delete_article(
+    article_id: int,
+    db: Session = Depends(get_db),
+    _: str = Depends(require_admin),
+):
     """
     Deletes an article and cascades to its research sources, image assets,
     and publishing jobs.

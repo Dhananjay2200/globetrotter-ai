@@ -4,9 +4,10 @@ Provides endpoints to trigger, inspect, and monitor autonomous end-to-end pipeli
 """
 
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 
+from app.api.routes.auth import require_admin
 from app.graph.workflow import run_globetrotter_pipeline, globetrotter_graph
 from app.utils.logging import logger
 
@@ -48,7 +49,10 @@ class WorkflowRunResponse(BaseModel):
 
 
 @router.post("/run", response_model=WorkflowRunResponse)
-def execute_workflow(request: WorkflowRunRequest):
+def execute_workflow(
+    request: WorkflowRunRequest,
+    _: str = Depends(require_admin),
+):
     """
     Executes the full LangGraph GlobeTrotter AI pipeline end-to-end:
     Discovery -> Deduplication -> Research -> Writer -> SEO -> Media -> Quality Gate -> Revision.

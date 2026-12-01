@@ -52,6 +52,21 @@ class Destination(Base):
         return f"<Destination(id={self.id}, name='{self.name}', country='{self.country}')>"
 
 
+class SystemSetting(Base):
+    """
+    Persistent key-value configuration and runtime state store (e.g. Autopilot status),
+    allowing seamless restarts across CI/CD deploys and multi-worker processes.
+    """
+    __tablename__ = "system_settings"
+
+    key = Column(String(120), primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    def __repr__(self):
+        return f"<SystemSetting(key='{self.key}')>"
+
+
 class Topic(Base):
     """
     Tourism topics discovered by the discovery agent.
@@ -129,6 +144,11 @@ class Article(Base):
     sources = relationship("ResearchSource", back_populates="article", cascade="all, delete-orphan")
     images = relationship("ImageAsset", back_populates="article", cascade="all, delete-orphan")
     publishing_jobs = relationship("PublishingJob", back_populates="article", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("idx_articles_status_published_at", "status", "published_at"),
+        Index("idx_articles_created_at", "created_at"),
+    )
 
     def __repr__(self):
         return f"<Article(id={self.id}, title='{self.title[:30]}...', status='{self.status}')>"

@@ -1,79 +1,52 @@
-version: '3.8'
+version: '3.9'
 
 services:
-  # Layer 1: High-Concurrency Edge Reverse Proxy & Micro-Cache
-  nginx:
-    image: nginx:alpine
-    container_name: globetrotter_edge_proxy
-    restart: always
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - nginx_cache:/var/cache/nginx/globetrotter
-    depends_on:
-      - backend
-    networks:
-      - globetrotter_net
-
-  # Layer 2: Auto-Scalable FastAPI Backend Workers Cluster
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    restart: always
-    environment:
-      - APP_ENV=production
-      - DEBUG=false
-      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:-your_password}@postgres:5432/globetrotter_ai
-      - DB_POOL_SIZE=50
-      - DB_MAX_OVERFLOW=100
-      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
-      - NVIDIA_MODEL_NAME=nvidia/nemotron-3.5-bolt-e4b
-    depends_on:
-      - postgres
-      - redis
-    networks:
-      - globetrotter_net
-
-  # Layer 3: High-Speed In-Memory Cache
-  redis:
-    image: redis:7-alpine
-    container_name: globetrotter_redis
-    restart: always
-    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --save ""
-    networks:
-      - globetrotter_net
-
-  # Layer 4: Production PostgreSQL with High-Connection Tuning
   postgres:
     image: postgres:16-alpine
-    container_name: globetrotter_postgres
-    restart: always
+    container_name: worldtourism_db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: globetrotter_ai
-    command: >
-      postgres
-      -c max_connections=300
-      -c shared_buffers=512MB
-      -c effective_cache_size=1536MB
-      -c maintenance_work_mem=128MB
-      -c checkpoint_completion_target=0.9
-      -c wal_buffers=16MB
-      -c default_statistics_target=100
-      -c random_page_cost=1.1
-      -c work_mem=16MB
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    networks:
-      - globetrotter_net
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-networks:
-  globetrotter_net:
-    driver: bridge
+  backend:
+    build: .
+    container_name: worldtourism_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      SITE_URL: "https://worldtourism.in"
+      FRONTEND_URL: "https://worldtourism.in"
+      CORS_ORIGINS: "https://worldtourism.in,https://www.worldtourism.in,http://localhost:5173,http://127.0.0.1:5173"
+      COOKIE_DOMAIN: ".worldtourism.in"
+      COOKIE_SECURE: "true"
+      AUTO_START_AUTOMATION: "true"
+      WORKERS: "4"
+      DB_POOL_SIZE: "50"
+      DB_MAX_OVERFLOW: "100"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/v1/health/live"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
 
 volumes:
-  pgdata:
-  nginx_cache:
+  postgres_data:

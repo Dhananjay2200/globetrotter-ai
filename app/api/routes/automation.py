@@ -5,9 +5,10 @@ the autonomous 200 articles/day publishing engine.
 """
 
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from pydantic import BaseModel, Field
 
+from app.api.routes.auth import require_admin
 from app.services.scheduler_service import automation_manager
 from app.utils.logging import logger
 
@@ -61,7 +62,10 @@ def get_automation_status():
 
 
 @router.post("/start")
-def start_automation_daemon(request: Optional[AutomationStartRequest] = None):
+def start_automation_daemon(
+    request: Optional[AutomationStartRequest] = None,
+    _: str = Depends(require_admin),
+):
     """
     Starts the continuous 24/7 background generator.
     Defaults to 1 article every 7.2 minutes to hit exactly 200 articles/day.
@@ -86,7 +90,7 @@ def start_automation_daemon(request: Optional[AutomationStartRequest] = None):
 
 
 @router.post("/stop")
-def stop_automation_daemon():
+def stop_automation_daemon(_: str = Depends(require_admin)):
     """
     Pauses or stops the continuous background generation loop.
     """
@@ -104,7 +108,10 @@ def stop_automation_daemon():
 
 
 @router.post("/trigger-single")
-def trigger_single_run(background_tasks: BackgroundTasks):
+def trigger_single_run(
+    background_tasks: BackgroundTasks,
+    _: str = Depends(require_admin),
+):
     """
     Triggers an immediate autonomous generation iteration in the background
     without interrupting or modifying the recurring schedule.

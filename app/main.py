@@ -4,6 +4,7 @@ Automated Global Tourism Research, Blog Generation & Publishing Platform.
 """
 
 import os
+from typing import Optional
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +15,7 @@ from app.config import get_settings
 from app.utils.logging import logger
 from app.database.session import ensure_database_exists
 from app.database.init_db import init_db
+from app.services.scheduler_service import automation_manager
 from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth
 
 
@@ -21,7 +23,8 @@ from app.api.routes import health, topics, research, articles, seo, images, eval
 async def lifespan(app: FastAPI):
     """
     Application lifecycle manager for startup and shutdown procedures.
-    Automatically verifies database availability and creates schema tables.
+    Automatically verifies database availability, initializes schema tables,
+    and ensures Autopilot stays active across restarts/CI-CD deploys.
     """
     settings = get_settings()
     logger.info(f"Starting {settings.APP_NAME} in [{settings.APP_ENV}] mode...")
@@ -32,7 +35,11 @@ async def lifespan(app: FastAPI):
     ensure_database_exists()
     init_db()
 
+    # Auto-resume persistent Autopilot state across deploys & restarts
+    automation_manager.ensure_running_on_startup()
+
     yield
+    automation_manager.release_leadership_on_shutdown()
     logger.info(f"Shutting down {settings.APP_NAME}...")
 
 
@@ -52,16 +59,17 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Enable Cross-Origin Resource Sharing (CORS) for React frontend integration
+    # Enable Cross-Origin Resource Sharing (CORS) for worldtourism.in + local dev
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Restrict to specific origins in production
+        allow_origins=settings.cors_origins_list or ["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["ETag", "X-Cache-Engine", "Content-Encoding"],
     )
 
-    # Enable High-Speed GZip Compression for payloads >= 500 bytes (75-80% bandwidth reduction for 1M scale)
+    # Enable High-Speed GZip Compression for payloads >= 500 bytes (skipping already-compressed responses)
     application.add_middleware(GZipMiddleware, minimum_size=500)
 
     # Register API Routers
@@ -77,12 +85,13 @@ def create_app() -> FastAPI:
     application.include_router(automation.router, prefix="/api/v1")
     application.include_router(auth.router, prefix="/api/v1")
 
-    @application.get("/", tags=["Root"])
-    async def root():
+    def _api_status_payload():
         return {
             "message": f"Welcome to {settings.APP_NAME} API",
+            "site_url": settings.SITE_URL,
             "documentation": "/docs",
             "health_check": "/api/v1/health",
+            "live_check": "/api/v1/health/live",
             "llm_check": "/api/v1/health/llm",
             "db_check": "/api/v1/health/db",
             "topics_api": "/api/v1/topics",
@@ -96,21 +105,76 @@ def create_app() -> FastAPI:
             "automation_api": "/api/v1/automation",
             "public_feed": "/api/v1/publish/feed",
             "cache_telemetry": "/api/v1/publish/cache/stats",
-            "react_app": "/app",
+            "react_app": "/",
+            "admin_portal": "/admin",
             "status": "operational",
         }
 
-    # Mount compiled React SPA if built
-    dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
+    @application.get("/api", tags=["Root"])
+    async def api_info():
+        return _api_status_payload()
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dist_dir = os.path.join(base_dir, "frontend", "dist")
+    public_dir = os.path.join(base_dir, "frontend", "public")
     assets_dir = os.path.join(dist_dir, "assets")
-    if os.path.exists(dist_dir) and os.path.exists(assets_dir):
+    index_html = os.path.join(dist_dir, "index.html")
+
+    if os.path.exists(assets_dir):
         application.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-        @application.get("/app", tags=["Frontend"])
-        @application.get("/admin", tags=["Frontend"])
-        @application.get("/app/{full_path:path}", tags=["Frontend"])
-        async def serve_react_app(full_path: str = ""):
-            return FileResponse(os.path.join(dist_dir, "index.html"))
+    def _resolve_static(filename: str) -> Optional[str]:
+        dist_file = os.path.join(dist_dir, filename)
+        if os.path.isfile(dist_file):
+            return dist_file
+        pub_file = os.path.join(public_dir, filename)
+        if os.path.isfile(pub_file):
+            return pub_file
+        return None
+
+    @application.get("/robots.txt", include_in_schema=False)
+    async def serve_robots():
+        target = _resolve_static("robots.txt")
+        if target:
+            return FileResponse(target, media_type="text/plain")
+        return {"detail": "Not found"}
+
+    @application.get("/sitemap.xml", include_in_schema=False)
+    async def serve_sitemap():
+        target = _resolve_static("sitemap.xml")
+        if target:
+            return FileResponse(target, media_type="application/xml")
+        return {"detail": "Not found"}
+
+    @application.get("/favicon.svg", include_in_schema=False)
+    async def serve_favicon():
+        target = _resolve_static("favicon.svg")
+        if target:
+            return FileResponse(target, media_type="image/svg+xml")
+        return {"detail": "Not found"}
+
+    @application.get("/icons.svg", include_in_schema=False)
+    async def serve_icons():
+        target = _resolve_static("icons.svg")
+        if target:
+            return FileResponse(target, media_type="image/svg+xml")
+        return {"detail": "Not found"}
+
+    @application.get("/", tags=["Frontend"])
+    async def root():
+        if os.path.isfile(index_html):
+            return FileResponse(index_html)
+        return _api_status_payload()
+
+    @application.get("/app", tags=["Frontend"])
+    @application.get("/admin", tags=["Frontend"])
+    @application.get("/admin/{full_path:path}", tags=["Frontend"])
+    @application.get("/blog/{full_path:path}", tags=["Frontend"])
+    @application.get("/app/{full_path:path}", tags=["Frontend"])
+    async def serve_react_app(full_path: str = ""):
+        if os.path.isfile(index_html):
+            return FileResponse(index_html)
+        return _api_status_payload()
 
     return application
 

@@ -154,8 +154,9 @@ export default function App() {
     };
   }, [posts]);
 
-  // Exit from Admin back to World Tourist public portal
+  // Exit from Admin back to World Tourist public portal (clears admin session so re-entry prompts login)
   const exitToUserPortal = () => {
+    api.logout();
     setPortal('user');
     setSelectedPost(null);
     const targetPath = window.location.pathname.toLowerCase().includes('/admin')

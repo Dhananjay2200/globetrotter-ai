@@ -67,11 +67,12 @@ export default function AdminPortal({
     }
   };
 
-  // Verify Admin Session on Mount
+  // Verify Admin Session on Mount — require fresh login unless token exists in current memory session
   useEffect(() => {
     const checkSession = async () => {
       const token = api.getStoredToken();
       if (!token) {
+        api.logout();
         setIsAuthenticated(false);
         setCheckingAuth(false);
         return;
