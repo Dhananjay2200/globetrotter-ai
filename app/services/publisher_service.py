@@ -283,9 +283,10 @@ def publish_article(
         db.refresh(article)
         db.refresh(job)
 
-        # Invalidate in-memory cache so readers immediately receive the new article
+        # Invalidate in-memory cache across ALL workers so readers immediately receive the new article
         blog_cache.invalidate(prefix="feed:")
         blog_cache.invalidate(prefix=f"post:{article.slug}")
+        blog_cache.bump_shared_epoch(db)
 
         payload = format_blog_payload(article, topic, images, sources)
         logger.info(f"[+] Article ID {article.id} successfully published to '{website_url}' (Job ID: {job.id})")
@@ -435,10 +436,11 @@ def unpublish_article(db: Session, article_id: int) -> Article:
     db.commit()
     db.refresh(article)
 
-    # Invalidate public feed and post micro-caches immediately
+    # Invalidate public feed and post micro-caches across all workers immediately
     blog_cache.invalidate(prefix="feed:")
     if article.slug:
         blog_cache.invalidate(prefix=f"post:{article.slug}")
+    blog_cache.bump_shared_epoch(db)
 
     logger.info(f"[Publishing] Article ID {article.id} ('{article.title}') was unpublished and cache was flushed.")
     return article

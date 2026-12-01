@@ -14,9 +14,12 @@ import gzip
 import hashlib
 import json
 import threading
+import time
 from typing import Any, Callable, Dict, Optional, Tuple
 from cachetools import TTLCache
 from app.utils.logging import logger
+
+FEED_EPOCH_KEY = "feed_cache_epoch"
 
 
 class HighConcurrencyCache:
@@ -35,6 +38,9 @@ class HighConcurrencyCache:
         self._flight_locks: Dict[str, threading.RLock] = {}
         self._maxsize = maxsize
         self._ttl = default_ttl
+        self._local_epoch: Optional[str] = None
+        self._epoch_checked_at: float = 0.0
+        self._epoch_lock = threading.Lock()
 
         # Telemetry metrics
         self._hits = 0
@@ -189,6 +195,75 @@ class HighConcurrencyCache:
     def invalidate_prefix(self, prefix: str) -> None:
         """Convenience alias for prefix-based cache invalidation."""
         self.invalidate(prefix=prefix)
+
+    def bump_shared_epoch(self, db: Optional[Any] = None) -> None:
+        """
+        Bumps a lightweight cross-worker cache epoch in PostgreSQL so all Uvicorn
+        workers immediately drop stale feed/post RAM caches when a new article is published.
+        """
+        from app.config import get_settings
+        from app.database.models import SystemSetting
+        from app.database.session import SessionLocal
+
+        new_epoch = str(time.time_ns())
+        self._local_epoch = new_epoch
+        self._epoch_checked_at = time.monotonic()
+
+        if get_settings().APP_ENV == "testing":
+            return
+
+        own_session = db is None
+        session = db if db is not None else SessionLocal()
+        try:
+            row = session.query(SystemSetting).filter(SystemSetting.key == FEED_EPOCH_KEY).first()
+            if row is None:
+                session.add(SystemSetting(key=FEED_EPOCH_KEY, value=new_epoch))
+            else:
+                row.value = new_epoch
+            session.commit()
+        except Exception as exc:
+            if own_session:
+                session.rollback()
+            logger.debug(f"[Cache] Shared epoch bump skipped: {exc}")
+        finally:
+            if own_session:
+                session.close()
+
+    def sync_shared_epoch(self, min_check_interval: float = 1.5) -> None:
+        """
+        Checks PostgreSQL feed_cache_epoch at most once per `min_check_interval` seconds
+        and invalidates local RAM cache if another worker published/updated an article.
+        """
+        from app.config import get_settings
+        if get_settings().APP_ENV == "testing":
+            return
+
+        now = time.monotonic()
+        if (now - self._epoch_checked_at) < min_check_interval:
+            return
+
+        with self._epoch_lock:
+            now = time.monotonic()
+            if (now - self._epoch_checked_at) < min_check_interval:
+                return
+            self._epoch_checked_at = now
+
+            from app.database.models import SystemSetting
+            from app.database.session import SessionLocal
+
+            db = SessionLocal()
+            try:
+                row = db.query(SystemSetting).filter(SystemSetting.key == FEED_EPOCH_KEY).first()
+                db_epoch = row.value if row else None
+                if db_epoch and db_epoch != self._local_epoch:
+                    if self._local_epoch is not None:
+                        self.invalidate(prefix="feed:")
+                        self.invalidate(prefix="post:")
+                    self._local_epoch = db_epoch
+            except Exception as exc:
+                logger.debug(f"[Cache] Shared epoch sync skipped: {exc}")
+            finally:
+                db.close()
 
     def get_stats(self) -> Dict[str, Any]:
         """Returns live cache telemetry metrics."""

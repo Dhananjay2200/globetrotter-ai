@@ -117,6 +117,7 @@ def backfill_missing_images(limit: int = 10) -> int:
                 logger.warning(f"[Images] Backfill skipped Article ID {art.id}: {exc}")
         if updated > 0:
             blog_cache.invalidate_prefix("feed:")
+            blog_cache.bump_shared_epoch(db)
             logger.info(f"[+] Image backfill populated photos for {updated} article(s).")
         return updated
     finally:

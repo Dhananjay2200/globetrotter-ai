@@ -171,10 +171,11 @@ def delete_article(
     db.delete(article)
     db.commit()
 
-    # Flush feed and post cache
+    # Flush feed and post cache across all workers
     blog_cache.invalidate_prefix("feed:")
     if slug:
         blog_cache.invalidate_prefix(f"post:{slug}")
+    blog_cache.bump_shared_epoch(db)
 
     return {
         "status": "success",

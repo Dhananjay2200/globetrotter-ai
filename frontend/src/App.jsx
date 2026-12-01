@@ -122,6 +122,43 @@ export default function App() {
     };
   }, [fetchAndSyncContent]);
 
+  // Silent live feed sync: automatically detects new Autopilot articles every 15s & on tab focus
+  useEffect(() => {
+    if (portal !== 'user') return undefined;
+
+    let cancelled = false;
+    const syncSilently = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      try {
+        const data = await fetchAndSyncContent();
+        if (cancelled) return;
+        setPosts((prev) => {
+          const prevSig = prev.map((p) => `${p.slug}:${p.published_at || ''}`).join('|');
+          const nextSig = data.fetchedPosts.map((p) => `${p.slug}:${p.published_at || ''}`).join('|');
+          return prevSig === nextSig ? prev : data.fetchedPosts;
+        });
+        setMetadata({ regions: data.regions, categories: data.categories });
+        setError(null);
+      } catch {
+        // Silent background refresh keeps existing view intact on transient network blips
+      }
+    };
+
+    const intervalId = setInterval(syncSilently, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncSilently();
+    };
+    window.addEventListener('focus', syncSilently);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', syncSilently);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [portal, fetchAndSyncContent]);
+
   // Sync URL navigation (/admin, #admin, #post/<slug>)
   useEffect(() => {
     const syncFromUrl = async () => {

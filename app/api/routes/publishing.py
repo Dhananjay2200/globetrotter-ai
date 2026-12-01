@@ -201,6 +201,7 @@ def get_published_feed(
     Public blog feed consumed by the React website frontend.
     Returns pre-compressed GZip/JSON bytes directly from RAM with HTTP 304 ETag short-circuiting.
     """
+    blog_cache.sync_shared_epoch()
     cache_key = f"feed:resp:{category or 'all'}:{country or 'all'}:{limit}:{offset}"
     accept_encoding = request.headers.get("accept-encoding", "")
     if_none_match = (request.headers.get("if-none-match") or "").strip()
@@ -212,7 +213,7 @@ def get_published_feed(
     )
 
     headers = {
-        "Cache-Control": "public, max-age=15, s-maxage=120, stale-while-revalidate=60",
+        "Cache-Control": "public, max-age=0, s-maxage=15, must-revalidate",
         "Vary": "Accept-Encoding",
         "ETag": etag or "",
         "X-Cache-Engine": "GlobeTrotter-HighConcurrency-MemoryCache",
@@ -234,6 +235,7 @@ def get_single_published_post(
     Public single blog post reader endpoint consumed by React blog post viewer.
     Ultra-low latency microsecond pre-compressed response directly from RAM.
     """
+    blog_cache.sync_shared_epoch()
     cache_key = f"post:{slug}:resp"
     accept_encoding = request.headers.get("accept-encoding", "")
     if_none_match = (request.headers.get("if-none-match") or "").strip()
@@ -251,7 +253,7 @@ def get_single_published_post(
         raise HTTPException(status_code=404, detail=f"Published post '{slug}' not found.")
 
     headers = {
-        "Cache-Control": "public, max-age=15, s-maxage=120, stale-while-revalidate=60",
+        "Cache-Control": "public, max-age=0, s-maxage=15, must-revalidate",
         "Vary": "Accept-Encoding",
         "ETag": etag or "",
         "X-Cache-Engine": "GlobeTrotter-HighConcurrency-MemoryCache",
@@ -274,7 +276,8 @@ def get_cache_telemetry():
 @router.post("/cache/flush")
 def flush_cache(_: str = Depends(require_admin)):
     """
-    Manually invalidates the high-concurrency memory cache.
+    Manually invalidates the high-concurrency memory cache across all workers.
     """
     blog_cache.invalidate()
+    blog_cache.bump_shared_epoch()
     return {"message": "Memory cache successfully flushed.", "stats": blog_cache.get_stats()}
