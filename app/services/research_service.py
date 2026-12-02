@@ -4,8 +4,11 @@ Aggregates factual travel intelligence from Tavily Search API, Wikipedia REST AP
 and Wikidata, then synthesizes structured, fact-checked evidence using NVIDIA NIM.
 """
 
+import html
 import json
 import re
+import time
+import urllib.parse
 from typing import List, Optional
 import requests
 from pydantic import BaseModel, Field
@@ -15,6 +18,7 @@ from app.utils.logging import logger
 from langchain_core.messages import SystemMessage, HumanMessage
 
 settings = get_settings()
+_tavily_cooldown_until: float = 0.0
 
 
 class RawSource(BaseModel):
@@ -39,15 +43,191 @@ class StructuredEvidence(BaseModel):
     sources: List[RawSource] = Field(default_factory=list, description="All verified reference citations")
 
 
+def _extract_ddg_links(html_text: str, class_token: str) -> List[tuple]:
+    """Extracts (href, inner_html) pairs for anchors matching `class_token`, regardless of attribute order."""
+    extracted: List[tuple] = []
+    for attrs, inner in re.findall(r'<a\b([^>]*)>(.*?)</a>', html_text, re.S | re.I):
+        if class_token not in attrs:
+            continue
+        href_match = re.search(r'href\s*=\s*["\']([^"\']+)["\']', attrs, re.I)
+        if href_match:
+            extracted.append((href_match.group(1), inner))
+    return extracted
+
+
+def _parse_ddg_matches(
+    links: List[tuple],
+    snippets: List[str],
+    max_results: int,
+) -> List[RawSource]:
+    results: List[RawSource] = []
+    for idx, (raw_href, raw_title) in enumerate(links):
+        if len(results) >= max_results:
+            break
+
+        href = html.unescape(raw_href).strip()
+        if "uddg=" in href:
+            href = urllib.parse.unquote(href.split("uddg=", 1)[1].split("&", 1)[0])
+
+        # Skip DuckDuckGo internal / sponsored ad redirect links
+        if (
+            not href.startswith("http")
+            or "duckduckgo.com/y.js" in href
+            or "duckduckgo.com/duckduckgo-help" in href
+            or "ad_domain=" in href
+        ):
+            continue
+
+        clean_title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip() or "Web Travel Resource"
+        raw_snip = snippets[idx] if idx < len(snippets) else ""
+        clean_snip = html.unescape(re.sub(r"<[^>]+>", "", raw_snip)).strip() or clean_title
+        domain = urllib.parse.urlparse(href).netloc.replace("www.", "") or "Web Source"
+
+        results.append(
+            RawSource(
+                url=href,
+                publisher=domain,
+                title=clean_title,
+                content=clean_snip,
+            )
+        )
+    return results
+
+
+def search_duckduckgo(query: str, max_results: int = 4) -> List[RawSource]:
+    """
+    Free fallback web search via DuckDuckGo (ddgs -> HTML GET -> Lite POST -> Instant Answer API)
+    when Tavily API key is unconfigured, rate-limited (429/432), or reaches its quota.
+    """
+    # 1. Primary: Official ddgs client (supports multi-backend rotation)
+    try:
+        from ddgs import DDGS
+
+        raw_items = list(DDGS().text(query, max_results=max_results))
+        results: List[RawSource] = []
+        for item in raw_items:
+            href = (item.get("href") or item.get("link") or "").strip()
+            if not href.startswith("http"):
+                continue
+            title = (item.get("title") or "Web Travel Resource").strip()
+            body = (item.get("body") or item.get("snippet") or title).strip()
+            domain = urllib.parse.urlparse(href).netloc.replace("www.", "") or "Web Source"
+            results.append(RawSource(url=href, publisher=domain, title=title, content=body))
+        if results:
+            logger.info(f"[+] DuckDuckGo (ddgs) returned {len(results)} organic sources for query: '{query}'")
+            return results[:max_results]
+    except Exception as exc:
+        logger.debug(f"DuckDuckGo ddgs note for '{query}': {exc}")
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+    # 2. Secondary: DuckDuckGo HTML GET
+    try:
+        response = requests.get(
+            "https://html.duckduckgo.com/html/",
+            params={"q": query},
+            headers=headers,
+            timeout=12,
+        )
+        if response.status_code == 200:
+            links = _extract_ddg_links(response.text, "result__a")
+            snippets = re.findall(
+                r'<a[^>]*class=["\'][^"\']*result__snippet[^"\']*["\'][^>]*>(.*?)</a>',
+                response.text,
+                re.S,
+            )
+            results = _parse_ddg_matches(links, snippets, max_results)
+            if results:
+                logger.info(f"[+] DuckDuckGo returned {len(results)} organic sources for query: '{query}'")
+                return results
+    except Exception as exc:
+        logger.debug(f"DuckDuckGo HTML search note for '{query}': {exc}")
+
+    # 3. Tertiary: DuckDuckGo Lite POST
+    try:
+        lite_resp = requests.post(
+            "https://lite.duckduckgo.com/lite/",
+            data={"q": query},
+            headers=headers,
+            timeout=12,
+        )
+        if lite_resp.status_code == 200:
+            links = _extract_ddg_links(lite_resp.text, "result-link")
+            snippets = re.findall(
+                r'<td[^>]*class=["\'][^"\']*result-snippet[^"\']*["\'][^>]*>(.*?)</td>',
+                lite_resp.text,
+                re.S,
+            )
+            results = _parse_ddg_matches(links, snippets, max_results)
+            if results:
+                logger.info(f"[+] DuckDuckGo Lite returned {len(results)} organic sources for query: '{query}'")
+                return results
+    except Exception as exc:
+        logger.debug(f"DuckDuckGo Lite search note for '{query}': {exc}")
+
+    # 4. Final DuckDuckGo Instant Answer JSON API fallback
+    try:
+        ia_resp = requests.get(
+            "https://api.duckduckgo.com/",
+            params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
+            headers=headers,
+            timeout=8,
+        )
+        if ia_resp.status_code == 200:
+            data = ia_resp.json()
+            results = []
+            if data.get("AbstractText") and data.get("AbstractURL"):
+                results.append(
+                    RawSource(
+                        url=data["AbstractURL"],
+                        publisher=data.get("AbstractSource") or "DuckDuckGo Knowledge",
+                        title=data.get("Heading") or query,
+                        content=data["AbstractText"].strip(),
+                    )
+                )
+            for topic in data.get("RelatedTopics", []):
+                if len(results) >= max_results:
+                    break
+                if isinstance(topic, dict) and topic.get("FirstURL") and topic.get("Text"):
+                    results.append(
+                        RawSource(
+                            url=topic["FirstURL"],
+                            publisher="DuckDuckGo",
+                            title=topic["Text"].split(" - ", 1)[0][:120],
+                            content=topic["Text"],
+                        )
+                    )
+            if results:
+                logger.info(f"[+] DuckDuckGo Instant Answer returned {len(results)} sources for '{query}'")
+                return results
+    except Exception as exc:
+        logger.warning(f"DuckDuckGo search error for '{query}': {exc}")
+
+    return []
+
+
 def search_tavily(query: str, max_results: int = 4) -> List[RawSource]:
     """
     Executes live web research using Tavily Search API if configured.
-    Returns clean parsed sources with URLs, publishers, and excerpts.
+    Automatically falls back to DuckDuckGo search if Tavily key is missing,
+    rate-limited, quota-exhausted (402/429/432/433), or returns an error.
     """
+    global _tavily_cooldown_until
+
     api_key = settings.TAVILY_API_KEY
     if not api_key or api_key.startswith("tvly-your-"):
-        logger.debug("Tavily API key not configured. Proceeding with authoritative Wikipedia & open knowledge APIs.")
-        return []
+        logger.info("[Research] Tavily API key not configured — falling back to DuckDuckGo search.")
+        return search_duckduckgo(query, max_results=max_results)
+
+    if time.monotonic() < _tavily_cooldown_until:
+        logger.info("[Research] Tavily quota cooldown active — using DuckDuckGo search fallback.")
+        return search_duckduckgo(query, max_results=max_results)
 
     url = "https://api.tavily.com/search"
     payload = {
@@ -72,14 +252,28 @@ def search_tavily(query: str, max_results: int = 4) -> List[RawSource]:
                         content=item.get("content", "").strip(),
                     )
                 )
-            logger.info(f"[+] Tavily returned {len(results)} authoritative sources for query: '{query}'")
-            return results
+            if results:
+                logger.info(f"[+] Tavily returned {len(results)} authoritative sources for query: '{query}'")
+                return results
+            logger.info(f"[Research] Tavily returned 0 results for '{query}' — falling back to DuckDuckGo.")
+            return search_duckduckgo(query, max_results=max_results)
+
+        body_lower = (response.text or "").lower()
+        is_limit_error = response.status_code in (402, 403, 429, 432, 433) or any(
+            tok in body_lower for tok in ("limit", "quota", "credit", "exceeded", "rate")
+        )
+        if is_limit_error:
+            _tavily_cooldown_until = time.monotonic() + 1800  # 30-min cooldown before retrying Tavily
+            logger.warning(
+                f"Tavily API limit reached (HTTP {response.status_code}). "
+                "Switching automatically to DuckDuckGo search for 30 minutes."
+            )
         else:
             logger.warning(f"Tavily API returned status {response.status_code}: {response.text[:100]}")
-            return []
+        return search_duckduckgo(query, max_results=max_results)
     except Exception as exc:
-        logger.warning(f"Tavily search encountered error: {exc}. Using fallback knowledge sources.")
-        return []
+        logger.warning(f"Tavily search encountered error: {exc}. Falling back to DuckDuckGo search.")
+        return search_duckduckgo(query, max_results=max_results)
 
 
 def search_wikipedia_summary(title: str) -> Optional[RawSource]:
