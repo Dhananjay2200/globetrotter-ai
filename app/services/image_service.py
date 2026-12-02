@@ -41,14 +41,15 @@ FORBIDDEN_LICENSE_KEYWORDS = [
 
 
 class DiscoveredImage(BaseModel):
-    """Normalized media asset with verified usage license and full creator attribution."""
+    """Normalized media asset with usage license and full creator attribution."""
     image_url: str
-    provider: str  # wikimedia, unsplash, pexels
+    provider: str  # wikimedia, unsplash, pexels, duckduckgo_web
     creator: str
     license_name: str
     attribution: str
     alt_text: str
     is_featured: bool = False
+    is_legal: bool = True
     width: Optional[int] = None
     height: Optional[int] = None
 
@@ -83,7 +84,11 @@ def clean_html(text: str) -> str:
     return clean.strip()
 
 
-def search_wikimedia_commons(query: str, max_results: int = 8) -> List[DiscoveredImage]:
+def search_wikimedia_commons(
+    query: str,
+    max_results: int = 8,
+    require_permitted_license: bool = True,
+) -> List[DiscoveredImage]:
     """
     Searches Wikimedia Commons repository via MediaWiki Action API.
     Extracts web-optimized 1400px thumbnail CDN URLs (with original fallback),
@@ -157,8 +162,9 @@ def search_wikimedia_commons(query: str, max_results: int = 8) -> List[Discovere
             meta = ii.get("extmetadata", {})
             raw_license = meta.get("LicenseShortName", {}).get("value", "") or meta.get("UsageTerms", {}).get("value", "")
             license_name = clean_html(raw_license) or "CC BY-SA 4.0"
+            permitted = is_license_permitted(license_name)
 
-            if not is_license_permitted(license_name):
+            if require_permitted_license and not permitted:
                 logger.debug(f"Skipping image with unapproved license: {license_name} ({raw_url})")
                 continue
 
@@ -179,6 +185,7 @@ def search_wikimedia_commons(query: str, max_results: int = 8) -> List[Discovere
                     width=width,
                     height=height,
                     is_featured=False,
+                    is_legal=permitted,
                 )
             )
 
@@ -301,6 +308,65 @@ def _build_query_cascade(destination: str, country: str, keywords: Optional[List
     return ordered
 
 
+WATERMARKED_STOCK_DOMAINS = (
+    "shutterstock.com",
+    "gettyimages.com",
+    "istockphoto.com",
+    "alamy.com",
+    "123rf.com",
+    "depositphotos.com",
+    "dreamstime.com",
+)
+
+
+def search_duckduckgo_images(query: str, max_results: int = 4) -> List[DiscoveredImage]:
+    """
+    Fallback web image search via DuckDuckGo when no legal open-license image is available.
+    Skips watermarked stock domains and prefers landscape editorial photos.
+    """
+    results: List[DiscoveredImage] = []
+    try:
+        from ddgs import DDGS
+
+        raw_items = list(DDGS().images(query, max_results=max_results * 2))
+        for item in raw_items:
+            if len(results) >= max_results:
+                break
+            img_url = (item.get("image") or "").strip()
+            if not img_url.startswith("http"):
+                continue
+            low_url = img_url.lower()
+            if any(dom in low_url for dom in WATERMARKED_STOCK_DOMAINS):
+                continue
+
+            width = item.get("width")
+            height = item.get("height")
+            if isinstance(width, int) and width > 0 and width < 500:
+                continue
+
+            title = (item.get("title") or query).strip()
+            source_site = (item.get("source") or "Web Source").strip()
+
+            results.append(
+                DiscoveredImage(
+                    image_url=img_url,
+                    provider="duckduckgo_web",
+                    creator=source_site[:120],
+                    license_name="Editorial Web Fallback",
+                    attribution=f"Image via {source_site}",
+                    alt_text=title[:120],
+                    width=width if isinstance(width, int) else None,
+                    height=height if isinstance(height, int) else None,
+                    is_featured=False,
+                    is_legal=False,
+                )
+            )
+        logger.info(f"[+] DuckDuckGo image fallback returned {len(results)} images for query: '{query}'")
+    except Exception as exc:
+        logger.warning(f"DuckDuckGo image fallback note for '{query}': {exc}")
+    return results
+
+
 def discover_article_images(
     destination: str,
     country: str,
@@ -309,10 +375,11 @@ def discover_article_images(
     target_count: int = 3,
 ) -> List[DiscoveredImage]:
     """
-    Multi-provider media discovery pipeline with compound-destination fallback:
-    1. Queries Wikimedia Commons, Unsplash, and Pexels across normalized/split destination queries.
-    2. Validates usage licenses and prefers landscape editorial photos.
-    3. Selects 1 Featured Image + gallery images with SEO alt text.
+    Multi-provider media discovery pipeline:
+    1. First Priority: Legal open-license images (Unsplash, Pexels, Wikimedia Commons).
+    2. Fallback: If fewer than `target_count` legal images are found, falls back to
+       non-open-license Wikimedia files and DuckDuckGo web images so articles never lack photos.
+    3. Sorts legal images first, then landscape orientation, and selects Featured + gallery images.
     """
     candidates: List[DiscoveredImage] = []
     seen_urls = set()
@@ -325,7 +392,7 @@ def discover_article_images(
     query_list = _build_query_cascade(destination, country, keywords)
     primary_query = query_list[0] if query_list else f"{destination} {country}".strip()
 
-    # Optional Unsplash & Pexels on primary query first
+    # Priority 1: Legal open-license providers (Unsplash, Pexels, Wikimedia Commons)
     for img in search_unsplash(primary_query, max_results=2):
         _add_candidate(img)
     for img in search_pexels(primary_query, max_results=2):
@@ -334,11 +401,35 @@ def discover_article_images(
     for q in query_list:
         if len(candidates) >= target_count:
             break
-        for img in search_wikimedia_commons(q, max_results=6):
+        for img in search_wikimedia_commons(q, max_results=6, require_permitted_license=True):
             _add_candidate(img)
 
-    # Prefer landscape photos (width >= height) so hero & wide cards crop cleanly
-    candidates.sort(key=lambda img: 0 if (img.width or 1) >= (img.height or 1) else 1)
+    # Priority 2 Fallback: Non-open-license Wikimedia or DuckDuckGo web images ONLY if legal count < target_count
+    if len(candidates) < target_count:
+        logger.info(
+            f"[Images] Only {len(candidates)}/{target_count} legal images found for '{destination}'. "
+            "Using fallback image search..."
+        )
+        for q in query_list[:3]:
+            if len(candidates) >= target_count:
+                break
+            for img in search_wikimedia_commons(q, max_results=4, require_permitted_license=False):
+                _add_candidate(img)
+
+    if len(candidates) < target_count:
+        for q in query_list[:2]:
+            if len(candidates) >= target_count:
+                break
+            for img in search_duckduckgo_images(q, max_results=target_count - len(candidates)):
+                _add_candidate(img)
+
+    # Always prioritize legal images first, then landscape orientation (width >= height)
+    candidates.sort(
+        key=lambda img: (
+            0 if img.is_legal else 1,
+            0 if (img.width or 1) >= (img.height or 1) else 1,
+        )
+    )
 
     # Slice to desired target count
     selected = candidates[:target_count]
@@ -356,5 +447,9 @@ def discover_article_images(
             role = "Featured landscape of" if img.is_featured else "Scenic view of"
             img.alt_text = f"{role} {destination} in {country}"
 
-    logger.info(f"[+] Finalized {len(selected)} legally verified images for '{destination}' (Featured: {selected[0].image_url if selected else 'None'})")
+    legal_count = sum(1 for img in selected if img.is_legal)
+    logger.info(
+        f"[+] Finalized {len(selected)} images ({legal_count} legal, {len(selected) - legal_count} fallback) "
+        f"for '{destination}' (Featured: {selected[0].image_url if selected else 'None'})"
+    )
     return selected
