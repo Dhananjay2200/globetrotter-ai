@@ -22,11 +22,17 @@ from app.graph.state import GlobeTrotterState
 from app.services.discovery_service import (
     discover_topics,
     get_next_balanced_region_and_category,
+    reserve_destination,
+    _discovery_lock,
     TopicProposal,
     GLOBAL_REGIONS,
     TOURISM_CATEGORIES,
 )
-from app.graph.nodes.duplicate_check import evaluate_and_persist_topic
+from app.graph.nodes.duplicate_check import (
+    evaluate_and_persist_topic,
+    check_level1_canonical_duplicate,
+    check_level2_semantic_duplicate,
+)
 from app.graph.nodes.research import conduct_topic_research
 from app.graph.nodes.writer import write_article_for_topic
 from app.graph.nodes.seo import optimize_article_seo
@@ -92,54 +98,106 @@ def discover_node(state: GlobeTrotterState) -> Dict[str, Any]:
             "logs": logs,
         }
 
-    # Case C: Autonomous AI Topic Discovery
-    db = SessionLocal()
-    try:
-        if not state.get("region") or not state.get("category"):
-            balanced_region, balanced_category = get_next_balanced_region_and_category(db)
-            region = state.get("region") or balanced_region
-            category = state.get("category") or balanced_category
-        else:
-            region = state["region"]
-            category = state["category"]
+    # Case C: Autonomous AI Topic Discovery (serialized to prevent same-time duplicate picks)
+    with _discovery_lock:
+        db = SessionLocal()
+        try:
+            if not state.get("region") or not state.get("category"):
+                balanced_region, balanced_category = get_next_balanced_region_and_category(db)
+                region = state.get("region") or balanced_region
+                category = state.get("category") or balanced_category
+            else:
+                region = state["region"]
+                category = state["category"]
 
-        logs.append(f"[discover_node] Autonomous Global Rotation: Region='{region}', Category='{category}'...")
+            logs.append(f"[discover_node] Autonomous Global Rotation: Region='{region}', Category='{category}'...")
 
-        proposals = discover_topics(
-            db=db,
-            count=1,
-            target_region=region,
-            target_category=category,
-        )
-
-        if not proposals:
-            # Fallback proposal
-            proposal = TopicProposal(
-                destination="Kyoto Historical Temples",
-                country="Japan",
-                region="East & Southeast Asia",
-                category="Historical Monuments & Heritage Sites",
-                proposed_title="The Zen Temples of Kyoto: Timeless Architecture and Gardens",
-                unique_angle="Exploring 1,200 years of Zen philosophy through historic moss gardens",
-                discovery_source="autonomous_workflow",
+            proposals = discover_topics(
+                db=db,
+                count=5,
+                target_region=region,
+                target_category=category,
             )
-        else:
-            proposal = proposals[0]
 
-        logs.append(f"[discover_node] Discovered: '{proposal.proposed_title}' ({proposal.destination}, {proposal.country})")
-        return {
-            "destination": proposal.destination,
-            "country": proposal.country,
-            "region": proposal.region,
-            "category": proposal.category,
-            "proposed_title": proposal.proposed_title,
-            "unique_angle": proposal.unique_angle,
-            "status": "discovered",
-            "current_node": "discover_node",
-            "logs": logs,
-        }
-    finally:
-        db.close()
+            proposal = None
+            for cand in proposals:
+                is_l1_dup, _ = check_level1_canonical_duplicate(
+                    db, cand.destination, cand.category, cand.unique_angle
+                )
+                if is_l1_dup:
+                    continue
+                is_l2_dup, _, _ = check_level2_semantic_duplicate(db, cand)
+                if not is_l2_dup:
+                    proposal = cand
+                    break
+
+            if proposal is None and proposals:
+                proposal = proposals[0]
+
+            if proposal is None:
+                fallback_pool = [
+                    TopicProposal(
+                        destination="Luang Prabang",
+                        country="Laos",
+                        region="East & Southeast Asia",
+                        category="Ancient Civilizations & Historic Cities",
+                        proposed_title="Luang Prabang at Dawn: Monastic Heritage and Mekong Crafts",
+                        unique_angle="Exploring UNESCO-listed riverside monasteries and traditional weaving guilds",
+                        discovery_source="autonomous_workflow",
+                    ),
+                    TopicProposal(
+                        destination="Oaxaca Valley",
+                        country="Mexico",
+                        region="North America",
+                        category="Local Cuisines & Culinary Journeys",
+                        proposed_title="Oaxaca Valley Flavors: Heirloom Corn, Mole, and Village Markets",
+                        unique_angle="Tracing Zapotec culinary traditions across family-run valley kitchens",
+                        discovery_source="autonomous_workflow",
+                    ),
+                    TopicProposal(
+                        destination="Svaneti",
+                        country="Georgia",
+                        region="Southern & Eastern Europe",
+                        category="Waterfalls, Mountains & Natural Wonders",
+                        proposed_title="Svaneti Stone Towers: Alpine Trails of the High Caucasus",
+                        unique_angle="Walking medieval watchtower villages beneath Ushba's twin peaks",
+                        discovery_source="autonomous_workflow",
+                    ),
+                    TopicProposal(
+                        destination="Lalibela",
+                        country="Ethiopia",
+                        region="Sub-Saharan Africa",
+                        category="Historical Monuments & Heritage Sites",
+                        proposed_title="Lalibela's Rock-Hewn Churches: Living Stone Architecture",
+                        unique_angle="Discovering 12th-century monolithic sanctuaries carved below ground level",
+                        discovery_source="autonomous_workflow",
+                    ),
+                ]
+                for fb in fallback_pool:
+                    is_l1_dup, _ = check_level1_canonical_duplicate(
+                        db, fb.destination, fb.category, fb.unique_angle
+                    )
+                    if not is_l1_dup:
+                        proposal = fb
+                        break
+                if proposal is None:
+                    proposal = fallback_pool[0]
+
+            reserve_destination(proposal.destination)
+            logs.append(f"[discover_node] Discovered: '{proposal.proposed_title}' ({proposal.destination}, {proposal.country})")
+            return {
+                "destination": proposal.destination,
+                "country": proposal.country,
+                "region": proposal.region,
+                "category": proposal.category,
+                "proposed_title": proposal.proposed_title,
+                "unique_angle": proposal.unique_angle,
+                "status": "discovered",
+                "current_node": "discover_node",
+                "logs": logs,
+            }
+        finally:
+            db.close()
 
 
 # =====================================================================
