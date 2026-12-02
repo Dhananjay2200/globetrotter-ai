@@ -62,7 +62,7 @@ export default function AdminDashboard({ onSelectArticle, onTriggerTab }) {
         await api.stopAutomation();
         setMessage({ type: 'success', text: 'Autonomous Engine Paused.' });
       } else {
-        await api.startAutomation(432, 200);
+        await api.startAutomation(300, 200);
         setMessage({ 
           type: 'success', 
           text: '24/7 Autonomous Publisher ACTIVATED! Generating 200 articles/day on full autopilot.' 
@@ -193,7 +193,7 @@ export default function AdminDashboard({ onSelectArticle, onTriggerTab }) {
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-400 font-mono">
-              <div>Pacing: <span className="text-teal-300 font-bold">1 post every 7.2 mins (432s)</span></div>
+              <div>Pacing: <span className="text-teal-300 font-bold">1 post every 5 mins (300s)</span></div>
               <div>•</div>
               <div>Target: <span className="text-emerald-300 font-bold">200 blogs/24h</span></div>
               <div>•</div>

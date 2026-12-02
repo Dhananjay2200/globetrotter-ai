@@ -18,10 +18,10 @@ router = APIRouter(prefix="/automation", tags=["Automation & Scaling"])
 class AutomationStartRequest(BaseModel):
     """Payload to start the autonomous daemon."""
     interval_seconds: Optional[int] = Field(
-        432, 
-        ge=60, 
-        le=86400, 
-        description="Seconds between article generations (432s = 7.2 mins = 200/day)"
+        300,
+        ge=60,
+        le=86400,
+        description="Seconds between article generations (300s = 5 mins)"
     )
     daily_target: Optional[int] = Field(
         200, 
@@ -68,9 +68,9 @@ def start_automation_daemon(
 ):
     """
     Starts the continuous 24/7 background generator.
-    Defaults to 1 article every 7.2 minutes to hit exactly 200 articles/day.
+    Defaults to 1 article every 5 minutes (300 seconds).
     """
-    interval = request.interval_seconds if request else 432
+    interval = request.interval_seconds if request else 300
     target = request.daily_target if request else 200
 
     started = automation_manager.start(interval_seconds=interval, daily_target=target)

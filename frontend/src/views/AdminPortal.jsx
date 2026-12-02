@@ -124,7 +124,7 @@ export default function AdminPortal({
         await api.stopAutomation();
         setMessage({ type: 'success', text: 'Autonomous Engine Paused.' });
       } else {
-        await api.startAutomation(432, 200);
+        await api.startAutomation(300, 200);
         setMessage({ 
           type: 'success', 
           text: '24/7 Autonomous Publisher ACTIVATED! Generating 200 articles/day on full autopilot.' 
@@ -438,7 +438,7 @@ export default function AdminPortal({
                         )}
                       </h2>
                       <p className="text-xs text-slate-400">
-                        Autonomous multi-agent LangGraph workflow running every 432 seconds (7.2 min) across 10 global regions and 13 categories.
+                        Autonomous multi-agent LangGraph workflow running every {automationStatus?.interval_seconds || 300} seconds ({automationStatus?.interval_minutes ?? 5} min) across 10 global regions and 13 categories.
                       </p>
                     </div>
                   </div>
@@ -447,7 +447,7 @@ export default function AdminPortal({
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3">
                     <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
                       <span className="text-[10px] uppercase font-semibold text-slate-500 block">Cadence</span>
-                      <span className="text-sm font-bold text-teal-400">432s / 7.2 min</span>
+                      <span className="text-sm font-bold text-teal-400">{automationStatus?.interval_seconds || 300}s / {automationStatus?.interval_minutes ?? 5} min</span>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
                       <span className="text-[10px] uppercase font-semibold text-slate-500 block">Daily Target</span>

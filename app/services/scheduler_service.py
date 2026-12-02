@@ -1,7 +1,7 @@
 """
 GlobeTrotter AI - Automation & Scaling Scheduler Service.
 Target: 200 high-quality, verified travel blog posts per 24 hours.
-Pacing: 1 post every 7.2 minutes (432 seconds).
+Pacing: 1 post every 5 minutes (300 seconds).
 Features:
   - Persistent state stored in PostgreSQL (system_settings) so CI/CD deploys
     and server restarts automatically resume Autopilot without stopping.
@@ -70,7 +70,7 @@ class AutomationManager:
         self._shutdown_preserving_state = False
 
         settings = get_settings()
-        self.interval_seconds = 432
+        self.interval_seconds = 300
         self.daily_target = int(getattr(settings, "DAILY_ARTICLE_LIMIT", 200) or 200)
         self.current_day = datetime.now(timezone.utc).date()
 
@@ -194,7 +194,7 @@ class AutomationManager:
         """Returns the current state and telemetry of the automation daemon."""
         state = self._read_state(prefer_mem_if_no_row=True)
         is_running = bool(state.get("is_running"))
-        interval_seconds = int(state.get("interval_seconds") or self.interval_seconds or 432)
+        interval_seconds = int(state.get("interval_seconds") or self.interval_seconds or 300)
         daily_target = int(state.get("daily_target") or self.daily_target or 200)
         next_run_dt = _parse_iso(state.get("next_run_at")) or self.next_run_at
         last_run_dt = _parse_iso(state.get("last_run_at")) or self.last_run_at
@@ -441,7 +441,10 @@ class AutomationManager:
                 if owner != my_pid:
                     return
 
-            interval = int(s.get("interval_seconds") or self.interval_seconds or 432)
+            interval = int(s.get("interval_seconds") or self.interval_seconds or 300)
+            if interval == 432:
+                interval = 300
+                s["interval_seconds"] = 300
             target = int(s.get("daily_target") or self.daily_target or 200)
             next_dt = _parse_iso(s.get("next_run_at"))
             remaining = int((next_dt - datetime.now(timezone.utc)).total_seconds()) if next_dt else 10

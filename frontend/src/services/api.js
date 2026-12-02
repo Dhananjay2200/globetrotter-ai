@@ -159,7 +159,7 @@ export const api = {
     return fetchJson('/automation/status', { cache: 'no-store' });
   },
 
-  async startAutomation(interval_seconds = 432, daily_target = 200) {
+  async startAutomation(interval_seconds = 300, daily_target = 200) {
     return fetchJson('/automation/start', {
       method: 'POST',
       cache: 'no-store',
