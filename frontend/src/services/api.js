@@ -59,7 +59,10 @@ async function fetchJson(endpoint, options = {}) {
     } catch {
       errMsg = errText || errMsg;
     }
-    throw new Error(errMsg);
+    const err = new Error(errMsg);
+    err.status = res.status;
+    err.retryAfter = Number(res.headers.get('Retry-After')) || 0;
+    throw err;
   }
   return res.json();
 }
@@ -178,6 +181,10 @@ export const api = {
   // System Health
   async getHealth() {
     return fetchJson('/health', { cache: 'no-store' });
+  },
+
+  async getAuthLockoutStatus() {
+    return fetchJson('/auth/lockout-status', { cache: 'no-store' });
   },
 
   // Admin Authentication (Memory-only on client so every /admin visit prompts credentials)

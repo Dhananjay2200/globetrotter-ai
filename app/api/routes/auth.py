@@ -1,16 +1,18 @@
 """
 GlobeTrotter AI - Admin Authentication Router.
 Provides secure credential verification against environment settings (.env),
+3-attempt / 2-minute brute-force lockout synced across workers,
 HMAC-SHA256 Bearer token generation, HttpOnly session cookies, and route protection.
 """
 
 import hmac
 import hashlib
+import threading
 import time
 import base64
 import json
 import secrets
-from typing import Optional
+from typing import Dict, Optional, Tuple
 from fastapi import APIRouter, Depends, HTTPException, Header, Request, Response, status
 from pydantic import BaseModel, Field
 from app.config import get_settings
@@ -18,6 +20,12 @@ from app.utils.logging import logger
 
 router = APIRouter(prefix="/auth", tags=["Admin Authentication"])
 SESSION_COOKIE_NAME = "worldtourist_admin_session"
+AUTH_LOCKOUTS_KEY = "admin_auth_lockouts"
+MAX_FAILED_LOGIN_ATTEMPTS = 3
+LOCKOUT_DURATION_SECONDS = 120
+
+_lockout_guard = threading.Lock()
+_mem_lockouts: Dict[str, Dict[str, float]] = {}
 
 
 class LoginRequest(BaseModel):
@@ -35,6 +43,120 @@ class LoginResponse(BaseModel):
 class VerifyResponse(BaseModel):
     valid: bool
     username: str
+
+
+def _get_client_ip(request: Optional[Request]) -> str:
+    if request is None:
+        return "unknown"
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        first_ip = forwarded.split(",")[0].strip()
+        if first_ip:
+            return first_ip
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return real_ip
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _read_lockouts() -> Dict[str, Dict[str, float]]:
+    settings = get_settings()
+    if settings.APP_ENV == "testing":
+        return dict(_mem_lockouts)
+
+    from app.database.models import SystemSetting
+    from app.database.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        row = db.query(SystemSetting).filter(SystemSetting.key == AUTH_LOCKOUTS_KEY).first()
+        if row and row.value:
+            data = json.loads(row.value)
+            if isinstance(data, dict):
+                return data
+    except Exception as exc:
+        logger.debug(f"[Auth] Fallback reading lockouts from memory: {exc}")
+    finally:
+        db.close()
+    return dict(_mem_lockouts)
+
+
+def _write_lockouts(data: Dict[str, Dict[str, float]]) -> None:
+    global _mem_lockouts
+    now = time.time()
+    # Prune expired lockouts so the map stays small
+    cleaned = {
+        ip: entry
+        for ip, entry in data.items()
+        if entry.get("locked_until", 0) > now or entry.get("attempts", 0) > 0
+    }
+    _mem_lockouts = cleaned
+
+    settings = get_settings()
+    if settings.APP_ENV == "testing":
+        return
+
+    from app.database.models import SystemSetting
+    from app.database.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        row = db.query(SystemSetting).filter(SystemSetting.key == AUTH_LOCKOUTS_KEY).first()
+        serialized = json.dumps(cleaned)
+        if row is None:
+            db.add(SystemSetting(key=AUTH_LOCKOUTS_KEY, value=serialized))
+        else:
+            row.value = serialized
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.debug(f"[Auth] Fallback saving lockouts in memory: {exc}")
+    finally:
+        db.close()
+
+
+def _check_ip_lockout(ip: str) -> int:
+    """Returns remaining lockout seconds (>0) if locked, else 0."""
+    with _lockout_guard:
+        data = _read_lockouts()
+        entry = data.get(ip)
+        if not entry:
+            return 0
+        remaining = int(entry.get("locked_until", 0) - time.time())
+        return max(0, remaining)
+
+
+def _record_failed_attempt(ip: str) -> Tuple[int, int]:
+    """
+    Records a failed login attempt for `ip`.
+    Returns (remaining_attempts_before_lockout, lockout_seconds_if_triggered).
+    """
+    with _lockout_guard:
+        data = _read_lockouts()
+        now = time.time()
+        entry = data.get(ip) or {"attempts": 0, "locked_until": 0}
+        if entry.get("locked_until", 0) > now:
+            return 0, max(1, int(entry["locked_until"] - now))
+
+        attempts = int(entry.get("attempts", 0)) + 1
+        if attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
+            data[ip] = {"attempts": 0, "locked_until": now + LOCKOUT_DURATION_SECONDS}
+            _write_lockouts(data)
+            return 0, LOCKOUT_DURATION_SECONDS
+
+        data[ip] = {"attempts": attempts, "locked_until": 0}
+        _write_lockouts(data)
+        return MAX_FAILED_LOGIN_ATTEMPTS - attempts, 0
+
+
+def _clear_failed_attempts(ip: str) -> None:
+    with _lockout_guard:
+        data = _read_lockouts()
+        if ip in data:
+            data.pop(ip, None)
+            _write_lockouts(data)
 
 
 def generate_admin_token(username: str, secret: str, ttl_seconds: int = 86400) -> str:
@@ -115,24 +237,55 @@ def require_admin(
     return username
 
 
+@router.get("/lockout-status")
+def get_lockout_status(request: Request):
+    """Returns remaining lockout seconds for the requesting client IP."""
+    client_ip = _get_client_ip(request)
+    remaining = _check_ip_lockout(client_ip)
+    return {
+        "locked": remaining > 0,
+        "retry_after": remaining,
+        "max_attempts": MAX_FAILED_LOGIN_ATTEMPTS,
+    }
+
+
 @router.post("/login", response_model=LoginResponse)
-def login_admin(payload: LoginRequest, response: Response):
+def login_admin(payload: LoginRequest, request: Request, response: Response):
     """
     Verifies admin credentials from .env settings.
-    Uses timing-attack safe constant-time string comparison and issues both Bearer token
-    and HttpOnly session cookie.
+    Enforces a 2-minute (120s) lockout after 3 consecutive failed attempts.
     """
     settings = get_settings()
+    client_ip = _get_client_ip(request)
+
+    locked_remaining = _check_ip_lockout(client_ip)
+    if locked_remaining > 0:
+        mins, secs = divmod(locked_remaining, 60)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed login attempts. Please wait {mins}m {secs:02d}s before trying again.",
+            headers={"Retry-After": str(locked_remaining)},
+        )
 
     username_match = secrets.compare_digest(payload.username.strip(), settings.ADMIN_USERNAME)
     password_match = secrets.compare_digest(payload.password, settings.ADMIN_PASSWORD)
 
     if not (username_match and password_match):
-        logger.warning(f"[Auth] Failed admin login attempt for username: '{payload.username}'")
+        logger.warning(f"[Auth] Failed admin login attempt for username: '{payload.username}' (IP: {client_ip})")
+        attempts_left, lockout_sec = _record_failed_attempt(client_ip)
+        if lockout_sec > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts (3/3). Login locked for 2 minutes.",
+                headers={"Retry-After": str(lockout_sec)},
+            )
+        attempt_word = "attempt" if attempts_left == 1 else "attempts"
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid administrator credentials. Please verify your username and password.",
+            detail=f"Invalid administrator credentials. Please verify your username and password. ({attempts_left} {attempt_word} remaining)",
         )
+
+    _clear_failed_attempts(client_ip)
 
     ttl_seconds = 86400
     token = generate_admin_token(settings.ADMIN_USERNAME, settings.JWT_SECRET_KEY, ttl_seconds=ttl_seconds)

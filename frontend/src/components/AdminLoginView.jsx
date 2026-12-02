@@ -1,6 +1,15 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Lock, User, Eye, EyeOff, ArrowLeft, AlertTriangle, Check, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, Lock, User, Eye, EyeOff, ArrowLeft, AlertTriangle, Clock } from 'lucide-react';
 import { api } from '../services/api';
+
+const LOCKOUT_STORAGE_KEY = 'globetrotter_admin_lockout_until';
+
+function formatCountdown(totalSec) {
+  const safe = Math.max(0, Math.floor(totalSec));
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+  const secs = String(safe % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
 
 export default function AdminLoginView({ onLoginSuccess, onCancel }) {
   const [username, setUsername] = useState('admin');
@@ -8,9 +17,78 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [lockoutSeconds, setLockoutSeconds] = useState(() => {
+    try {
+      const until = Number(localStorage.getItem(LOCKOUT_STORAGE_KEY) || 0);
+      const rem = Math.ceil((until - Date.now()) / 1000);
+      return rem > 0 ? rem : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  const applyLockout = (seconds) => {
+    const cleanSec = Math.max(1, Math.ceil(Number(seconds) || 120));
+    setLockoutSeconds(cleanSec);
+    try {
+      localStorage.setItem(LOCKOUT_STORAGE_KEY, String(Date.now() + cleanSec * 1000));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  // Sync lockout timer with backend on mount so page refresh cannot bypass 2-min lock
+  useEffect(() => {
+    let active = true;
+    api
+      .getAuthLockoutStatus()
+      .then((res) => {
+        if (!active) return;
+        if (res?.locked && res.retry_after > 0) {
+          applyLockout(res.retry_after);
+        } else {
+          setLockoutSeconds(0);
+          try {
+            localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+          } catch {
+            // Ignore
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local countdown if status check fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Tick 1-second countdown whenever locked
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return undefined;
+    const timer = setInterval(() => {
+      setLockoutSeconds((prev) => {
+        if (prev <= 1) {
+          try {
+            localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+          } catch {
+            // Ignore
+          }
+          setError(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutSeconds > 0]);
+
+  const isLocked = lockoutSeconds > 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isLocked) return;
+
     if (!username.trim() || !password) {
       setError('Please provide both username and password.');
       return;
@@ -20,9 +98,19 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
     setError(null);
     try {
       const data = await api.login(username.trim(), password);
+      try {
+        localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
       onLoginSuccess(data);
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please verify your .env credentials.');
+      if (err?.status === 429 || err?.retryAfter > 0) {
+        applyLockout(err.retryAfter || 120);
+        setError(err.message || 'Too many failed login attempts. Login locked for 2 minutes.');
+      } else {
+        setError(err.message || 'Authentication failed. Please verify your .env credentials.');
+      }
     } finally {
       setLoading(false);
     }
@@ -51,8 +139,23 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
           </div>
         </div>
 
+        {/* 2-Minute Lockout Countdown Banner */}
+        {isLocked && (
+          <div className="p-3.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-2.5">
+              <Clock className="w-4 h-4 text-amber-400 flex-shrink-0 animate-pulse" />
+              <span className="leading-tight">
+                Too many failed attempts. Try again in:
+              </span>
+            </div>
+            <span className="font-mono text-sm font-black text-amber-300 bg-slate-950/80 px-2.5 py-1 rounded-lg border border-amber-500/40 shrink-0">
+              {formatCountdown(lockoutSeconds)}
+            </span>
+          </div>
+        )}
+
         {/* Error Banner */}
-        {error && (
+        {error && !isLocked && (
           <div className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs flex items-center space-x-2.5 animate-fadeIn">
             <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
             <span className="leading-tight">{error}</span>
@@ -72,9 +175,10 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
               <input
                 type="text"
                 value={username}
+                disabled={isLocked || loading}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter admin username"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono disabled:opacity-50"
                 required
               />
             </div>
@@ -90,15 +194,17 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
+                disabled={isLocked || loading}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono disabled:opacity-50"
                 required
               />
               <button
                 type="button"
+                disabled={isLocked}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white disabled:opacity-50"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -108,10 +214,15 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+            disabled={loading || isLocked}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? (
+            {isLocked ? (
+              <span className="flex items-center space-x-2 font-mono">
+                <Clock className="w-4 h-4" />
+                <span>Locked ({formatCountdown(lockoutSeconds)})</span>
+              </span>
+            ) : loading ? (
               <span className="flex items-center space-x-2">
                 <span className="w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
                 <span>Verifying Credentials...</span>
@@ -135,7 +246,6 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
             <span>Return to Public Travel Blog</span>
           </button>
         </div>
-
 
       </div>
     </div>
