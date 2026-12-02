@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     # Research & Search API Configuration
     TAVILY_API_KEY: str = ""
     TAVILY_SEARCH_DEPTH: str = "advanced"
+    GEOAPIFY_API_KEY: str = ""
 
     # Permitted Image Provider Keys (Optional: Wikimedia Commons is default free provider)
     UNSPLASH_ACCESS_KEY: str = ""

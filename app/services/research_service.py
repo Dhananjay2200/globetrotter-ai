@@ -340,6 +340,155 @@ def search_wikipedia_articles(query: str, max_results: int = 3) -> List[RawSourc
     return results
 
 
+def search_wikivoyage(destination: str, country: str, max_results: int = 2) -> List[RawSource]:
+    """
+    Retrieves structured travel-guide extracts from Wikivoyage (no API key required).
+    Covers practical sections such as Get in, See, Do, Eat, and Stay safe.
+    """
+    headers = {"User-Agent": "GlobeTrotterAI/1.0 (contact: info@globetrotter.ai)"}
+    api_url = "https://en.wikivoyage.org/w/api.php"
+    results: List[RawSource] = []
+
+    try:
+        search_resp = requests.get(
+            api_url,
+            params={
+                "action": "query",
+                "list": "search",
+                "srsearch": f"{destination} {country}",
+                "format": "json",
+                "utf8": 1,
+                "srlimit": max_results,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        if search_resp.status_code != 200:
+            return results
+
+        search_items = search_resp.json().get("query", {}).get("search", [])
+        titles = [item.get("title", "") for item in search_items if item.get("title")]
+        if not titles:
+            return results
+
+        extract_resp = requests.get(
+            api_url,
+            params={
+                "action": "query",
+                "prop": "extracts",
+                "explaintext": 1,
+                "exchars": 2500,
+                "titles": "|".join(titles[:max_results]),
+                "format": "json",
+                "utf8": 1,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        if extract_resp.status_code != 200:
+            return results
+
+        pages = extract_resp.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            title = (page.get("title") or "").strip()
+            extract = (page.get("extract") or "").strip()
+            if not title or not extract:
+                continue
+            encoded_title = urllib.parse.quote(title.replace(" ", "_"))
+            results.append(
+                RawSource(
+                    url=f"https://en.wikivoyage.org/wiki/{encoded_title}",
+                    publisher="Wikivoyage (Wikimedia Foundation)",
+                    title=f"{title} — Wikivoyage Travel Guide",
+                    content=extract,
+                )
+            )
+
+        if results:
+            logger.info(f"[+] Wikivoyage returned {len(results)} travel guide sources for '{destination}, {country}'")
+    except Exception as exc:
+        logger.debug(f"Wikivoyage search note for '{destination}': {exc}")
+
+    return results
+
+
+def search_geoapify_places(destination: str, country: str, max_results: int = 8) -> List[RawSource]:
+    """
+    Geocodes the destination via Geoapify Geocoding API and fetches nearby
+    tourist sights, heritage sites, and natural attractions via Geoapify Places API.
+    """
+    api_key = (settings.GEOAPIFY_API_KEY or "").strip()
+    if not api_key or api_key.startswith("your-"):
+        return []
+
+    try:
+        geo_resp = requests.get(
+            "https://api.geoapify.com/v1/geocode/search",
+            params={"text": f"{destination}, {country}", "limit": 1, "apiKey": api_key},
+            timeout=10,
+        )
+        if geo_resp.status_code != 200:
+            logger.debug(f"Geoapify geocode returned HTTP {geo_resp.status_code} for '{destination}'")
+            return []
+
+        features = geo_resp.json().get("features", [])
+        if not features:
+            return []
+
+        coords = features[0].get("geometry", {}).get("coordinates", [])
+        if len(coords) < 2:
+            return []
+        lon, lat = coords[0], coords[1]
+
+        places_resp = requests.get(
+            "https://api.geoapify.com/v2/places",
+            params={
+                "categories": "tourism.sights,tourism.attraction,heritage,natural",
+                "filter": f"circle:{lon},{lat},15000",
+                "limit": max_results,
+                "apiKey": api_key,
+            },
+            timeout=10,
+        )
+        if places_resp.status_code != 200:
+            logger.debug(f"Geoapify places returned HTTP {places_resp.status_code} for '{destination}'")
+            return []
+
+        place_features = places_resp.json().get("features", [])
+        lines: List[str] = []
+        seen_names = set()
+        for feat in place_features:
+            props = feat.get("properties", {})
+            name = (props.get("name") or props.get("address_line1") or "").strip()
+            if not name or name.lower() in seen_names:
+                continue
+            seen_names.add(name.lower())
+            cats = ", ".join(props.get("categories", [])[:3])
+            addr = (props.get("formatted") or props.get("address_line2") or "").strip()
+            entry = f"- {name}"
+            if cats:
+                entry += f" [{cats}]"
+            if addr and addr.lower() != name.lower():
+                entry += f" — {addr}"
+            lines.append(entry)
+
+        if not lines:
+            return []
+
+        logger.info(f"[+] Geoapify Places returned {len(lines)} POIs for '{destination}, {country}'")
+        return [
+            RawSource(
+                url=f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=13/{lat}/{lon}",
+                publisher="Geoapify Places (OpenStreetMap)",
+                title=f"Verified Tourist Attractions & Landmarks near {destination}, {country}",
+                content="\n".join(lines),
+            )
+        ]
+    except Exception as exc:
+        logger.debug(f"Geoapify Places note for '{destination}': {exc}")
+        return []
+
+
 def gather_multi_source_data(
     destination: str,
     country: str,
@@ -347,40 +496,38 @@ def gather_multi_source_data(
 ) -> List[RawSource]:
     """
     Gathers factual evidence from multiple reliable channels.
-    Combines Tavily web search results with Wikipedia knowledge bases.
+    Combines Wikipedia, Wikivoyage, Geoapify Places, and Tavily (with DuckDuckGo fallback).
     """
     raw_sources: List[RawSource] = []
     seen_urls = set()
 
-    # Query 1: Destination and Country encyclopedic overview
-    wiki_sources = search_wikipedia_articles(f"{destination} {country}", max_results=2)
-    for src in wiki_sources:
-        if src.url not in seen_urls:
-            seen_urls.add(src.url)
-            raw_sources.append(src)
-
-    # Query 2: Tavily search for destination, country, and tourism overview
-    tavily_overview = search_tavily(f"{destination} {country} tourism history attractions travel guide", max_results=3)
-    for src in tavily_overview:
-        if src.url not in seen_urls:
-            seen_urls.add(src.url)
-            raw_sources.append(src)
-
-    # Query 3: Targeted query for unique angle
-    angle_query = f"{destination} {country} {unique_angle[:60]}"
-    tavily_angle = search_tavily(angle_query, max_results=2)
-    for src in tavily_angle:
-        if src.url not in seen_urls:
-            seen_urls.add(src.url)
-            raw_sources.append(src)
-
-    # Fallback: If Tavily returned nothing, fetch additional related Wikipedia articles
-    if len(raw_sources) < 2:
-        extra_wiki = search_wikipedia_articles(f"{destination} tourism culture", max_results=2)
-        for src in extra_wiki:
+    def _add_sources(sources: List[RawSource]) -> None:
+        for src in sources:
             if src.url not in seen_urls:
                 seen_urls.add(src.url)
                 raw_sources.append(src)
+
+    # Query 1: Destination and Country encyclopedic overview (Wikipedia)
+    _add_sources(search_wikipedia_articles(f"{destination} {country}", max_results=2))
+
+    # Query 2: Travel-guide practical details (Wikivoyage — no API key needed)
+    _add_sources(search_wikivoyage(destination, country, max_results=2))
+
+    # Query 3: Verified nearby tourist sights & landmarks (Geoapify Places if key configured)
+    _add_sources(search_geoapify_places(destination, country, max_results=8))
+
+    # Query 4: Tavily search (auto-falls back to DuckDuckGo if unconfigured or rate-limited)
+    _add_sources(
+        search_tavily(f"{destination} {country} tourism history attractions travel guide", max_results=3)
+    )
+
+    # Query 5: Targeted query for unique angle
+    angle_query = f"{destination} {country} {unique_angle[:60]}"
+    _add_sources(search_tavily(angle_query, max_results=2))
+
+    # Fallback: If combined sources are still sparse, fetch additional Wikipedia articles
+    if len(raw_sources) < 2:
+        _add_sources(search_wikipedia_articles(f"{destination} tourism culture", max_results=2))
 
     logger.info(f"[+] Total distinct research sources collected: {len(raw_sources)} for '{destination}'")
     return raw_sources
