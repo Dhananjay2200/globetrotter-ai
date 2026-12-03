@@ -48,67 +48,58 @@ export default function Footer({ onOpenPrivacy, onGoHome }) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="px-3 sm:px-6 lg:px-8 pb-6 mt-14">
-      <div className="max-w-7xl mx-auto spatial-glass rounded-3xl px-6 sm:px-8 py-10">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8 pb-8 border-b border-[var(--divider)]">
-          {/* Brand */}
-          <div className="max-w-md">
-            <button
-              type="button"
-              onClick={onGoHome}
-              className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
-            >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6A3483] to-[#4A2160] text-[#F2B84B] flex items-center justify-center shadow-sm">
-                <Compass className="w-4 h-4" />
-              </span>
-              <span className="font-editorial text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
-                World Tourist
-              </span>
-            </button>
-            <p className="mt-2.5 text-sm text-[var(--text-secondary)] leading-relaxed">
-              Global Destination Journalism &amp; Cultural Travel Guides — researched dispatches, heritage itineraries, and landscape guides from every region.
-            </p>
-          </div>
+    <footer className="px-3 sm:px-6 lg:px-8 pb-8 pt-6 mt-8">
+      <div className="max-w-7xl mx-auto spatial-glass rounded-[28px] lg:rounded-full px-6 py-4 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+        <button
+          type="button"
+          onClick={onGoHome}
+          className="inline-flex items-center gap-2 text-[var(--text-primary)] font-editorial text-sm font-bold hover:text-[var(--accent)] transition-colors cursor-pointer shrink-0"
+        >
+          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#6A3483] to-[#4A2160] text-[#F2B84B] flex items-center justify-center shadow-sm">
+            <Compass className="w-3.5 h-3.5" />
+          </span>
+          <span>World Tourism</span>
+        </button>
 
-          {/* Social Links */}
-          <div className="flex flex-col sm:items-end gap-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              Follow World Tourist
-            </span>
-            <div className="flex items-center gap-2.5">
-              {SOCIAL_LINKS.map((item) => (
-                <a
-                  key={item.name}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`World Tourist on ${item.name}`}
-                  title={item.name}
-                  className={`w-10 h-10 rounded-full spatial-pill text-[var(--text-secondary)] flex items-center justify-center transition-all ${item.hoverClass}`}
-                >
-                  {item.icon}
-                </a>
-              ))}
-            </div>
-          </div>
+        <div className="text-center leading-relaxed">
+          <span>&copy; {currentYear} World Tourism · Developed by </span>
+          <a
+            href="https://kalpitevolution.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#F2B84B] font-semibold hover:underline"
+          >
+            Kalpit Evolution
+          </a>
         </div>
 
-        {/* Bottom Copyright & Privacy Row */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
-          <span>
-            &copy; {currentYear} World Tourist (worldtourism.in). All rights reserved.
-          </span>
+        <div className="flex items-center gap-3 flex-wrap justify-center">
+          <div className="flex items-center gap-2">
+            {SOCIAL_LINKS.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`World Tourism on ${item.name}`}
+                title={item.name}
+                className={`w-8 h-8 rounded-full spatial-pill text-[var(--text-secondary)] flex items-center justify-center transition-all ${item.hoverClass}`}
+              >
+                {item.icon}
+              </a>
+            ))}
+          </div>
 
-          <div className="flex items-center gap-5">
+          {onOpenPrivacy && (
             <button
               type="button"
               onClick={onOpenPrivacy}
               className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[#F2B84B]" />
-              <span>Privacy Policy</span>
+              <span>Privacy</span>
             </button>
-          </div>
+          )}
         </div>
       </div>
     </footer>
