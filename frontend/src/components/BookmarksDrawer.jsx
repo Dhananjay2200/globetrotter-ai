@@ -12,12 +12,12 @@ export default function BookmarksDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/40 backdrop-blur-xs">
-      <div className="w-full max-w-md bg-[#FAF9F6] h-full border-l border-[#E5E7EB] flex flex-col shadow-xl">
-        <div className="px-6 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
+      <div className="w-full max-w-md spatial-glass h-full flex flex-col shadow-2xl">
+        <div className="px-6 py-4 border-b border-[var(--divider)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Bookmark className="w-5 h-5 text-[#0D9488]" />
-            <h2 className="font-editorial text-xl font-bold text-[#1C1917]">
+            <Bookmark className="w-5 h-5 text-[var(--accent)]" />
+            <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               Saved Stories ({bookmarks.length})
             </h2>
           </div>
@@ -25,7 +25,7 @@ export default function BookmarksDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close saved stories"
-            className="p-1.5 rounded-full hover:bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -33,12 +33,12 @@ export default function BookmarksDrawer({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           {bookmarks.length === 0 ? (
-            <div className="text-center py-14 px-4 bg-white border border-[#E5E7EB] rounded-2xl">
-              <Bookmark className="w-8 h-8 text-[#0D9488]/40 mx-auto mb-3" />
-              <p className="font-editorial text-lg font-semibold text-[#1C1917] mb-1">
+            <div className="text-center py-14 px-4 spatial-card rounded-2xl">
+              <Bookmark className="w-8 h-8 text-[var(--accent)]/50 mx-auto mb-3" />
+              <p className="font-editorial text-lg font-semibold text-[var(--text-primary)] mb-1">
                 No saved stories yet
               </p>
-              <p className="text-sm text-[#57534E]">
+              <p className="text-sm text-[var(--text-secondary)]">
                 Tap the bookmark icon on any dispatch to save it for later reading.
               </p>
             </div>
@@ -53,7 +53,7 @@ export default function BookmarksDrawer({
               return (
                 <div
                   key={item.slug}
-                  className="bg-white border border-[#E5E7EB] rounded-2xl p-3 flex gap-3.5 items-center hover:border-[#0D9488]/60 transition-colors"
+                  className="spatial-card rounded-2xl p-3 flex gap-3.5 items-center"
                 >
                   <img
                     src={imgUrl}

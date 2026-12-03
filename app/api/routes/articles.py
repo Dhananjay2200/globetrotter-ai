@@ -23,6 +23,8 @@ class ArticleSummaryResponse(BaseModel):
     word_count: int
     status: str
     quality_score: Optional[float]
+    likes_count: int = 0
+    shares_count: int = 0
     published_at: Optional[str] = None
     created_at: str
 
@@ -89,7 +91,7 @@ def generate_article(
 @router.get("", response_model=List[ArticleSummaryResponse])
 def list_articles(
     status: Optional[str] = Query(None, description="Filter by status (draft, quality_passed, published)"),
-    limit: int = Query(250, ge=1, le=500),
+    limit: int = Query(250, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
@@ -109,6 +111,8 @@ def list_articles(
             word_count=a.word_count,
             status=a.status,
             quality_score=a.quality_score,
+            likes_count=int(getattr(a, "likes_count", 0) or 0),
+            shares_count=int(getattr(a, "shares_count", 0) or 0),
             published_at=a.published_at.isoformat() if a.published_at else None,
             created_at=a.created_at.isoformat(),
         )

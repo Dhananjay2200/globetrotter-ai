@@ -6,6 +6,8 @@ import {
   getExcerpt,
   getFallbackImageUrl,
 } from '../utils/editorial';
+import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
+import PostEngagementBar from './PostEngagementBar';
 
 function CardImage({ post, className }) {
   const [failed, setFailed] = useState(false);
@@ -30,7 +32,7 @@ function CardImage({ post, className }) {
   );
 }
 
-function LargeEditorialCard({ post, isBookmarked, onToggleBookmark, onOpenPost }) {
+function LargeEditorialCard({ post, isBookmarked, onToggleBookmark, onOpenPost, onOpenComments }) {
   const dateStr = formatPublishedDate(post.published_at);
   const location = formatLocation(post);
   const excerpt = getExcerpt(post, 150);
@@ -38,74 +40,68 @@ function LargeEditorialCard({ post, isBookmarked, onToggleBookmark, onOpenPost }
   return (
     <article
       onClick={() => onOpenPost(post)}
-      className="group bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#0D9488]/50 transition-all cursor-pointer h-full"
+      className={`group spatial-card rounded-3xl overflow-hidden flex flex-col justify-between cursor-pointer h-full ${getCategoryStyle(post.category).card}`}
     >
       <div>
-        <div className="relative h-60 sm:h-72 overflow-hidden bg-[#FAF9F6]">
+        <div className="relative h-60 sm:h-72 m-2.5 rounded-2xl overflow-hidden bg-slate-100">
           <CardImage
             post={post}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleBookmark(post);
-            }}
-            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark story'}
-            className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-white/95 border border-[#E5E7EB] flex items-center justify-center text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
-          >
-            <Bookmark
-              className={`w-4 h-4 ${
-                isBookmarked ? 'fill-[#0D9488] text-[#0D9488]' : 'text-[#57534E]'
-              }`}
-            />
-          </button>
         </div>
 
         <div className="p-6">
           {post.category && (
-            <span className="inline-block px-2.5 py-1 rounded-full bg-[#0D9488]/10 text-[#0D9488] text-xs font-semibold mb-3">
-              {post.category}
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mb-3 ${getCategoryStyle(post.category).badge}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${getCategoryStyle(post.category).dot}`} />
+              {getShortCategoryLabel(post.category)}
             </span>
           )}
-          <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[#1C1917] leading-snug mb-2.5 group-hover:text-[#0D9488] transition-colors">
+          <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug mb-2.5 group-hover:text-[var(--accent)] transition-colors">
             {post.title}
           </h3>
           {excerpt && (
-            <p className="text-sm text-[#57534E] leading-relaxed line-clamp-3">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
               {excerpt}
             </p>
           )}
         </div>
       </div>
 
-      <div className="px-6 pb-5 pt-2 flex flex-wrap items-center gap-4 text-xs text-[#57534E] border-t border-[#E5E7EB]/60">
-        {location && (
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 text-[#0D9488]" />
-            {location}
-          </span>
-        )}
-        {dateStr && (
-          <span className="inline-flex items-center gap-1 ml-auto">
-            <Calendar className="w-3.5 h-3.5" />
-            {dateStr}
-          </span>
-        )}
+      <div className="px-6 pb-4 pt-2 flex flex-col border-t border-[var(--divider)]">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+          {location && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#F2B84B]" />
+              {location}
+            </span>
+          )}
+          {dateStr && (
+            <span className="inline-flex items-center gap-1 ml-auto">
+              <Calendar className="w-3.5 h-3.5" />
+              {dateStr}
+            </span>
+          )}
+        </div>
+        <PostEngagementBar
+          post={post}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={onToggleBookmark}
+          onOpenComments={onOpenComments}
+        />
       </div>
     </article>
   );
 }
 
-function CompactHorizontalCard({ post, isBookmarked, onToggleBookmark, onOpenPost }) {
+function CompactHorizontalCard({ post, isBookmarked, onToggleBookmark, onOpenPost, onOpenComments }) {
   const dateStr = formatPublishedDate(post.published_at);
   const location = formatLocation(post);
 
   return (
     <article
       onClick={() => onOpenPost(post)}
-      className="group bg-white border border-[#E5E7EB] rounded-2xl p-3.5 sm:p-4 flex items-stretch gap-4 hover:border-[#0D9488]/50 transition-all cursor-pointer"
+      className={`group spatial-card rounded-3xl p-3.5 sm:p-4 flex items-stretch gap-4 cursor-pointer ${getCategoryStyle(post.category).card}`}
     >
       <div className="w-28 sm:w-32 h-24 sm:h-28 rounded-xl overflow-hidden bg-[#FAF9F6] shrink-0">
         <CardImage
@@ -118,38 +114,24 @@ function CompactHorizontalCard({ post, isBookmarked, onToggleBookmark, onOpenPos
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             {post.category ? (
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0D9488] truncate">
-                {post.category}
+              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold truncate ${getCategoryStyle(post.category).badge}`}>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${getCategoryStyle(post.category).dot}`} />
+                <span className="truncate">{getShortCategoryLabel(post.category)}</span>
               </span>
             ) : (
               <span />
             )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleBookmark(post);
-              }}
-              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark story'}
-              className="p-1 rounded-full hover:bg-[#FAF9F6] text-[#57534E] cursor-pointer shrink-0"
-            >
-              <Bookmark
-                className={`w-4 h-4 ${
-                  isBookmarked ? 'fill-[#0D9488] text-[#0D9488]' : 'text-[#57534E]'
-                }`}
-              />
-            </button>
           </div>
 
-          <h3 className="font-editorial text-base sm:text-lg font-bold text-[#1C1917] leading-snug line-clamp-2 group-hover:text-[#0D9488] transition-colors">
+          <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
             {post.title}
           </h3>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E] mt-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] mt-2">
           {location && (
             <span className="inline-flex items-center gap-1 truncate">
-              <MapPin className="w-3 h-3 text-[#0D9488] shrink-0" />
+              <MapPin className="w-3 h-3 text-[#F2B84B] shrink-0" />
               <span className="truncate">{location}</span>
             </span>
           )}
@@ -160,6 +142,12 @@ function CompactHorizontalCard({ post, isBookmarked, onToggleBookmark, onOpenPos
             </span>
           )}
         </div>
+        <PostEngagementBar
+          post={post}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={onToggleBookmark}
+          onOpenComments={onOpenComments}
+        />
       </div>
     </article>
   );
@@ -170,6 +158,7 @@ export default function EditorialGrid({
   isBookmarked,
   onToggleBookmark,
   onOpenPost,
+  onOpenComments,
 }) {
   if (!posts || posts.length === 0) return null;
 
@@ -189,6 +178,7 @@ export default function EditorialGrid({
             isBookmarked={isBookmarked(leadFeatured.slug)}
             onToggleBookmark={onToggleBookmark}
             onOpenPost={onOpenPost}
+            onOpenComments={onOpenComments}
           />
         </div>
 
@@ -201,6 +191,7 @@ export default function EditorialGrid({
                 isBookmarked={isBookmarked(item.slug)}
                 onToggleBookmark={onToggleBookmark}
                 onOpenPost={onOpenPost}
+                onOpenComments={onOpenComments}
               />
             ))}
           </div>
@@ -218,6 +209,7 @@ export default function EditorialGrid({
                   isBookmarked={isBookmarked(post.slug)}
                   onToggleBookmark={onToggleBookmark}
                   onOpenPost={onOpenPost}
+                  onOpenComments={onOpenComments}
                 />
               </div>
             ) : (
@@ -227,6 +219,7 @@ export default function EditorialGrid({
                   isBookmarked={isBookmarked(post.slug)}
                   onToggleBookmark={onToggleBookmark}
                   onOpenPost={onOpenPost}
+                  onOpenComments={onOpenComments}
                 />
               </div>
             )

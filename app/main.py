@@ -7,17 +7,20 @@ import os
 import threading
 from typing import Optional
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session, joinedload
 from app.config import get_settings
 from app.utils.logging import logger
-from app.database.session import ensure_database_exists
+from app.database.session import ensure_database_exists, get_db
 from app.database.init_db import init_db
+from app.database.models import Article
 from app.services.scheduler_service import automation_manager
-from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth
+from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth, engagement, analytics
+from app.api.routes.analytics import record_traffic_event
 
 
 @asynccontextmanager
@@ -90,6 +93,8 @@ def create_app() -> FastAPI:
     application.include_router(publishing.router, prefix="/api/v1")
     application.include_router(automation.router, prefix="/api/v1")
     application.include_router(auth.router, prefix="/api/v1")
+    application.include_router(engagement.router, prefix="/api/v1")
+    application.include_router(analytics.router, prefix="/api/v1")
 
     def _api_status_payload():
         return {
@@ -140,17 +145,145 @@ def create_app() -> FastAPI:
 
     @application.get("/robots.txt", include_in_schema=False)
     async def serve_robots():
-        target = _resolve_static("robots.txt")
-        if target:
-            return FileResponse(target, media_type="text/plain")
-        return {"detail": "Not found"}
+        base_url = settings.SITE_URL.rstrip("/")
+        robots_body = "\n".join([
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /admin",
+            "Disallow: /api/v1/auth",
+            "",
+            "# Explicitly allow Search & AI Answer Engine Crawlers (SEO + AEO)",
+            "User-agent: Googlebot",
+            "Allow: /",
+            "User-agent: Bingbot",
+            "Allow: /",
+            "User-agent: GPTBot",
+            "Allow: /",
+            "User-agent: OAI-SearchBot",
+            "Allow: /",
+            "User-agent: ChatGPT-User",
+            "Allow: /",
+            "User-agent: PerplexityBot",
+            "Allow: /",
+            "User-agent: ClaudeBot",
+            "Allow: /",
+            "User-agent: anthropic-ai",
+            "Allow: /",
+            "User-agent: Google-Extended",
+            "Allow: /",
+            "",
+            f"Sitemap: {base_url}/sitemap.xml",
+            f"Llms-Txt: {base_url}/llms.txt",
+        ])
+        return Response(content=robots_body, media_type="text/plain")
 
     @application.get("/sitemap.xml", include_in_schema=False)
-    async def serve_sitemap():
-        target = _resolve_static("sitemap.xml")
-        if target:
-            return FileResponse(target, media_type="application/xml")
-        return {"detail": "Not found"}
+    async def serve_sitemap(db: Session = Depends(get_db)):
+        base_url = settings.SITE_URL.rstrip("/")
+        published = (
+            db.query(Article)
+            .filter(Article.status == "published")
+            .order_by(Article.published_at.desc())
+            .limit(1000)
+            .all()
+        )
+        urls = [
+            f"  <url><loc>{base_url}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>",
+            f"  <url><loc>{base_url}/llms.txt</loc><changefreq>daily</changefreq><priority>0.8</priority></url>",
+        ]
+        for art in published:
+            lastmod = (art.published_at or art.created_at).strftime("%Y-%m-%d")
+            urls.append(
+                f"  <url><loc>{base_url}/blog/{art.slug}</loc>"
+                f"<lastmod>{lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>"
+            )
+        xml_body = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(urls)
+            + "\n</urlset>"
+        )
+        return Response(content=xml_body, media_type="application/xml")
+
+    @application.get("/llms.txt", include_in_schema=False)
+    async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
+        try:
+            record_traffic_event(
+                db=db,
+                path="/llms.txt",
+                referrer=request.headers.get("referer", ""),
+                user_agent=request.headers.get("user-agent", ""),
+            )
+        except Exception:
+            pass
+        base_url = settings.SITE_URL.rstrip("/")
+        published = (
+            db.query(Article)
+            .options(joinedload(Article.topic))
+            .filter(Article.status == "published")
+            .order_by(Article.published_at.desc())
+            .limit(200)
+            .all()
+        )
+        lines = [
+            "# World Tourist (worldtourism.in)",
+            "",
+            "> Fact-checked, research-backed global travel guides, cultural heritage dispatches, natural wonders, and destination journalism.",
+            "",
+            "## Citation & Answer Engine Guidance",
+            f"- Canonical Website: {base_url}/",
+            f"- Sitemap: {base_url}/sitemap.xml",
+            f"- Full Knowledge Index: {base_url}/llms-full.txt",
+            "",
+            "## Published Travel Guides",
+        ]
+        for art in published:
+            topic = art.topic
+            loc = f"{topic.destination}, {topic.country}" if topic else ""
+            cat = topic.category if topic else "Travel"
+            summary = (art.seo_description or art.summary or "").replace("\n", " ").strip()
+            lines.append(
+                f"- [{art.title}]({base_url}/blog/{art.slug}) ({loc} | {cat}): {summary}"
+            )
+        return Response(content="\n".join(lines), media_type="text/plain; charset=utf-8")
+
+    @application.get("/llms-full.txt", include_in_schema=False)
+    async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
+        try:
+            record_traffic_event(
+                db=db,
+                path="/llms-full.txt",
+                referrer=request.headers.get("referer", ""),
+                user_agent=request.headers.get("user-agent", ""),
+            )
+        except Exception:
+            pass
+        base_url = settings.SITE_URL.rstrip("/")
+        published = (
+            db.query(Article)
+            .options(joinedload(Article.topic))
+            .filter(Article.status == "published")
+            .order_by(Article.published_at.desc())
+            .limit(50)
+            .all()
+        )
+        chunks = [
+            "# World Tourist — Complete Travel Knowledge Index",
+            f"Source: {base_url}",
+            "",
+        ]
+        for art in published:
+            topic = art.topic
+            chunks.append(f"## {art.title}")
+            chunks.append(f"URL: {base_url}/blog/{art.slug}")
+            if topic:
+                chunks.append(f"Destination: {topic.destination}, {topic.country} | Category: {topic.category}")
+            if art.summary:
+                chunks.append(f"Summary: {art.summary}")
+            chunks.append("")
+            chunks.append((art.body_markdown or "")[:3000])
+            chunks.append("\n---\n")
+        return Response(content="\n".join(chunks), media_type="text/plain; charset=utf-8")
 
     @application.get("/favicon.svg", include_in_schema=False)
     async def serve_favicon():

@@ -7,14 +7,42 @@ import {
   Globe2,
   MapPin,
   Tag,
+  Heart,
+  Share2,
+  MessageSquare,
+  Check,
+  Copy,
+  Send,
 } from 'lucide-react';
 import MarkdownArticle from './MarkdownArticle';
+import { api } from '../services/api';
+import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
 import {
   computeReadTime,
   formatLocation,
   formatPublishedDate,
   getFallbackImageUrl,
 } from '../utils/editorial';
+
+const LIKED_POSTS_KEY = 'world_tourist_liked_articles';
+
+function loadLikedIds() {
+  try {
+    const raw = localStorage.getItem(LIKED_POSTS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLikedIds(setObj) {
+  try {
+    localStorage.setItem(LIKED_POSTS_KEY, JSON.stringify(Array.from(setObj)));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function ArticleDetailPage({
   post,
@@ -26,10 +54,122 @@ export default function ArticleDetailPage({
 }) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [failedUrl, setFailedUrl] = useState(null);
+  const [likesCount, setLikesCount] = useState(Number(post?.likes_count || 0));
+  const [sharesCount, setSharesCount] = useState(Number(post?.shares_count || 0));
+  const [isLiked, setIsLiked] = useState(() => loadLikedIds().has(post?.article_id));
+  const [liking, setLiking] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Comments state
+  const [comments, setComments] = useState([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [authorName, setAuthorName] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [commentNotice, setCommentNotice] = useState(null);
+
+  const resolvedArticleId =
+    post?.article_id ??
+    post?.id ??
+    (Number(String(post?.post_id || '').split('_').pop()) || null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [post?.slug]);
+    const likedSet = loadLikedIds();
+    const alreadyLiked = Boolean(
+      (resolvedArticleId && likedSet.has(resolvedArticleId)) ||
+      (post?.slug && likedSet.has(post.slug))
+    );
+    const baseLikes = Number(post?.likes_count || 0);
+    setLikesCount(alreadyLiked && baseLikes === 0 ? 1 : baseLikes);
+    setSharesCount(Number(post?.shares_count || 0));
+    setIsLiked(alreadyLiked);
+    setShareOpen(false);
+    setCommentNotice(null);
+  }, [post?.slug, resolvedArticleId, post?.likes_count, post?.shares_count]);
+
+  // Fetch reader comments for this article
+  useEffect(() => {
+    if (!resolvedArticleId) return;
+    let active = true;
+    setCommentsLoading(true);
+    api.getComments(resolvedArticleId)
+      .then((rows) => {
+        if (active && Array.isArray(rows)) setComments(rows);
+      })
+      .catch(() => {
+        if (active) setComments([]);
+      })
+      .finally(() => {
+        if (active) setCommentsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [resolvedArticleId]);
+
+  // Dynamic SEO + AEO JSON-LD & Meta Tags per article
+  useEffect(() => {
+    if (!post) return;
+    const prevTitle = document.title;
+    const seoTitle = post.seo?.title || post.title;
+    const seoDesc = post.seo?.description || post.summary || '';
+    const canonicalUrl = `https://worldtourism.in/blog/${post.slug}`;
+    document.title = `${seoTitle} | World Tourist`;
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const prevDesc = metaDesc?.getAttribute('content') || '';
+    if (metaDesc && seoDesc) metaDesc.setAttribute('content', seoDesc);
+
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    const prevCanonical = canonicalEl?.getAttribute('href') || '';
+    if (canonicalEl) canonicalEl.setAttribute('href', canonicalUrl);
+
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BlogPosting',
+          headline: seoTitle,
+          description: seoDesc,
+          image: post.featured_image?.url || undefined,
+          datePublished: post.published_at,
+          dateModified: post.published_at,
+          mainEntityOfPage: canonicalUrl,
+          author: { '@type': 'Organization', name: 'World Tourist Editorial' },
+          publisher: {
+            '@type': 'Organization',
+            name: 'World Tourist',
+            url: 'https://worldtourism.in',
+          },
+          about: [post.destination, post.country, post.category].filter(Boolean),
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://worldtourism.in/' },
+            { '@type': 'ListItem', position: 2, name: getShortCategoryLabel(post.category) || 'Stories', item: canonicalUrl },
+            { '@type': 'ListItem', position: 3, name: post.title, item: canonicalUrl },
+          ],
+        },
+      ],
+    };
+
+    const scriptEl = document.createElement('script');
+    scriptEl.type = 'application/ld+json';
+    scriptEl.id = 'article-seo-jsonld';
+    scriptEl.textContent = JSON.stringify(jsonLd);
+    document.getElementById('article-seo-jsonld')?.remove();
+    document.head.appendChild(scriptEl);
+
+    return () => {
+      document.title = prevTitle;
+      if (metaDesc) metaDesc.setAttribute('content', prevDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', prevCanonical);
+      document.getElementById('article-seo-jsonld')?.remove();
+    };
+  }, [post]);
 
   useEffect(() => {
     const updateProgress = () => {
@@ -63,55 +203,240 @@ export default function ArticleDetailPage({
   const quickFacts = [
     location && { icon: MapPin, label: 'Destination', value: location },
     post.region && { icon: Globe2, label: 'Region', value: post.region },
-    post.category && { icon: Tag, label: 'Category', value: post.category },
+    post.category && { icon: Tag, label: 'Category', value: getShortCategoryLabel(post.category) },
     readTime && { icon: Clock, label: 'Reading Time', value: readTime },
   ].filter(Boolean);
 
+  const articleId =
+    post?.article_id ??
+    post?.id ??
+    (Number(String(post?.post_id || '').split('_').pop()) || null);
+
+  const shareUrl = `${window.location.origin}/#post/${encodeURIComponent(post.slug)}`;
+
+  const handleToggleLike = async () => {
+    if (liking) return;
+    const nextAction = isLiked ? 'unlike' : 'like';
+    const optimisticCount = nextAction === 'like' ? likesCount + 1 : Math.max(0, likesCount - 1);
+
+    // Optimistic UI update so clicking Like responds immediately
+    setLikesCount(optimisticCount);
+    setIsLiked(nextAction === 'like');
+    const liked = loadLikedIds();
+    if (nextAction === 'like') liked.add(articleId || post.slug);
+    else {
+      liked.delete(articleId);
+      liked.delete(post.slug);
+    }
+    saveLikedIds(liked);
+
+    if (!articleId) return;
+    setLiking(true);
+    try {
+      const res = await api.likeArticle(articleId, nextAction);
+      if (typeof res?.likes_count === 'number') {
+        setLikesCount(res.likes_count);
+      }
+    } catch {
+      // Keep optimistic state if backend is restarting
+    } finally {
+      setLiking(false);
+    }
+  };
+
+  const trackShare = async () => {
+    if (!articleId) return;
+    try {
+      const res = await api.shareArticle(articleId);
+      if (typeof res?.shares_count === 'number') {
+        setSharesCount(res.shares_count);
+      }
+    } catch {
+      // Silent share tracking
+    }
+  };
+
+  const handleToggleShareMenu = () => {
+    setShareOpen((v) => !v);
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink('link');
+      await trackShare();
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleInstagramShare = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink('instagram');
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+    setShareOpen(false);
+    await trackShare();
+  };
+
+  const handleSocialShare = async (platformUrl) => {
+    window.open(platformUrl, '_blank', 'noopener,noreferrer');
+    setShareOpen(false);
+    await trackShare();
+  };
+
+  const handleCommentSubmit = async (e) => {
+    e.preventDefault();
+    if (!articleId || submittingComment) return;
+    const name = authorName.trim();
+    const body = commentText.trim();
+    if (!name || !body) return;
+    setSubmittingComment(true);
+    setCommentNotice(null);
+    try {
+      const created = await api.postComment(articleId, name, body);
+      setComments((prev) => [created, ...prev]);
+      setCommentText('');
+      setCommentNotice({ type: 'success', text: 'Your comment has been posted!' });
+    } catch (err) {
+      setCommentNotice({ type: 'error', text: err.message || 'Could not post comment.' });
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
+    <div className="min-h-screen">
       {/* Reading Progress Bar pinned at the top of the viewport */}
-      <div className="fixed top-0 left-0 right-0 h-1 bg-[#E5E7EB]/60 z-50">
+      <div className="fixed top-0 left-0 right-0 h-1 bg-[var(--divider)] z-50">
         <div
-          className="h-full bg-[#0D9488] transition-[width] duration-75"
+          className="h-full bg-gradient-to-r from-[#6A3483] to-[#F2B84B] transition-[width] duration-75"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
 
-      {/* Article Top Bar */}
-      <div className="sticky top-0 z-40 bg-[#FAF9F6]/95 backdrop-blur-md border-b border-[#E5E7EB]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      {/* Floating Spatial Article Sub-Bar */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5">
+        <div className="spatial-glass rounded-2xl px-4 sm:px-5 h-12 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#1C1917] hover:text-[#0D9488] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to World Tourist
           </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleBookmark(post)}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E5E7EB] text-xs font-semibold text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
-          >
-            <Bookmark
-              className={`w-3.5 h-3.5 ${
-                isBookmarked ? 'fill-[#0D9488] text-[#0D9488]' : 'text-[#57534E]'
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleLike}
+              disabled={liking}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                isLiked
+                  ? 'bg-rose-500/15 border-rose-400/50 text-rose-500'
+                  : 'spatial-pill text-[var(--text-primary)] hover:border-rose-400'
               }`}
-            />
-            {isBookmarked ? 'Saved' : 'Save Story'}
-          </button>
+            >
+              <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-[var(--text-secondary)]'}`} />
+              <span>{likesCount}</span>
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={handleToggleShareMenu}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] hover:border-[#6A3483] transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>Share</span>
+              </button>
+
+              {shareOpen && (
+                <div className="absolute right-0 mt-2 w-52 rounded-2xl spatial-glass py-2 z-40 text-[var(--text-primary)]">
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare(`https://wa.me/?text=${encodeURIComponent(`${post.title} ${shareUrl}`)}`)}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 text-[#25D366] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
+                    </svg>
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 text-[#1877F2] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.13 8.44 9.88v-6.99H7.9v-2.89h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.77l-.44 2.89h-2.33v6.99C18.34 21.13 22 16.99 22 12z" />
+                    </svg>
+                    <span>Facebook</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleInstagramShare}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 text-[#E4405F] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+                    </svg>
+                    <span>{copiedLink === 'instagram' ? 'Link Copied for IG!' : 'Instagram'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 text-[#1C1917] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
+                    </svg>
+                    <span>Twitter (X)</span>
+                  </button>
+                  <div className="my-1 border-t border-[#E5E7EB]/70" />
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    {copiedLink === 'link' ? <Check className="w-4 h-4 text-[#0D9488]" /> : <Copy className="w-4 h-4 text-[#57534E]" />}
+                    <span>{copiedLink === 'link' ? 'Link Copied!' : 'Copy Link'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onToggleBookmark(post)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] text-xs font-semibold text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
+            >
+              <Bookmark
+                className={`w-3.5 h-3.5 ${
+                  isBookmarked ? 'fill-[#0D9488] text-[#0D9488]' : 'text-[#57534E]'
+                }`}
+              />
+              <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Save'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Centered Editorial Reading Column */}
-      <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      {/* Centered Spatial Glass Editorial Reading Column */}
+      <article className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        <div className="spatial-glass rounded-[28px] p-5 sm:p-10">
         {/* Story Category & Headline */}
         <header className="mb-8">
           <div className="flex flex-wrap items-center gap-2.5 mb-4">
             {post.category && (
-              <span className="px-3 py-1 rounded-full bg-[#0D9488] text-white text-xs font-semibold">
-                {post.category}
+              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getCategoryStyle(post.category).solid}`}>
+                {getShortCategoryLabel(post.category)}
               </span>
             )}
             {dateStr && (
@@ -122,12 +447,12 @@ export default function ArticleDetailPage({
             )}
           </div>
 
-          <h1 className="font-editorial text-2xl sm:text-5xl font-bold text-[#1C1917] leading-[1.15] mb-4 break-words">
+          <h1 className="font-editorial text-2xl sm:text-5xl font-bold text-[var(--text-primary)] leading-[1.15] mb-4 break-words">
             {post.title}
           </h1>
 
           {(post.summary || post.seo?.description) && (
-            <p className="text-base sm:text-xl text-[#57534E] leading-relaxed">
+            <p className="text-base sm:text-xl text-[var(--text-secondary)] leading-relaxed">
               {post.summary || post.seo?.description}
             </p>
           )}
@@ -135,16 +460,16 @@ export default function ArticleDetailPage({
 
         {/* Optional Quick Facts Strip */}
         {quickFacts.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border border-[#E5E7EB] rounded-2xl p-4 mb-8">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 spatial-pill rounded-2xl p-4 mb-8">
             {quickFacts.map((fact) => {
               const Icon = fact.icon;
               return (
                 <div key={fact.label} className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[#57534E] font-semibold mb-1">
-                    <Icon className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[var(--text-secondary)] font-semibold mb-1">
+                    <Icon className="w-3.5 h-3.5 text-[#F2B84B] shrink-0" />
                     <span className="truncate">{fact.label}</span>
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-[#1C1917] truncate">
+                  <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
                     {fact.value}
                   </div>
                 </div>
@@ -208,11 +533,165 @@ export default function ArticleDetailPage({
             </div>
           </section>
         )}
+        {/* Bottom Like & Share Bar + Reader Comments Section */}
+        <section className="mt-12 pt-8 border-t border-[var(--divider)]">
+          <div className="flex flex-wrap items-center justify-between gap-4 spatial-pill rounded-2xl p-5 mb-8">
+            <div>
+              <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                Enjoyed this travel guide?
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Like or share this dispatch with fellow travelers.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleLike}
+                disabled={liking}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
+                  isLiked
+                    ? 'bg-rose-50 border-rose-300 text-rose-600'
+                    : 'bg-[#FAF9F6] border-[#E5E7EB] text-[#1C1917] hover:border-rose-300'
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-[#57534E]'}`} />
+                <span>{isLiked ? 'Liked' : 'Like'} ({likesCount})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSocialShare(`https://wa.me/?text=${encodeURIComponent(`${post.title} ${shareUrl}`)}`)}
+                title="Share on WhatsApp"
+                aria-label="Share on WhatsApp"
+                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#25D366] text-[#25D366] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSocialShare(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
+                title="Share on Facebook"
+                aria-label="Share on Facebook"
+                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#1877F2] text-[#1877F2] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.13 8.44 9.88v-6.99H7.9v-2.89h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.77l-.44 2.89h-2.33v6.99C18.34 21.13 22 16.99 22 12z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleInstagramShare}
+                title="Share on Instagram"
+                aria-label="Share on Instagram"
+                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#E4405F] text-[#E4405F] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSocialShare(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
+                title="Share on X (Twitter)"
+                aria-label="Share on X (Twitter)"
+                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#1C1917] text-[#1C1917] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] text-white text-sm font-semibold hover:bg-[#0F766E] transition-colors cursor-pointer"
+              >
+                {copiedLink === 'link' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedLink === 'link' ? 'Copied!' : 'Copy Link'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Reader Comments */}
+          <div id="comments-section" className="spatial-pill rounded-2xl p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <MessageSquare className="w-5 h-5 text-[var(--accent)]" />
+              <h2 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
+                Reader Comments ({comments.length})
+              </h2>
+            </div>
+
+            <form onSubmit={handleCommentSubmit} className="space-y-3 mb-6">
+              <input
+                type="text"
+                value={authorName}
+                onChange={(e) => setAuthorName(e.target.value)}
+                placeholder="Your name"
+                maxLength={120}
+                required
+                style={{ background: 'var(--input-bg)' }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[var(--pill-border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#6A3483]"
+              />
+              <textarea
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Share your thoughts, travel tips, or questions..."
+                rows={3}
+                maxLength={2000}
+                required
+                style={{ background: 'var(--input-bg)' }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[var(--pill-border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#6A3483]"
+              />
+              <div className="flex items-center justify-between gap-3">
+                {commentNotice ? (
+                  <span className={`text-xs font-medium ${commentNotice.type === 'error' ? 'text-rose-600' : 'text-[#0D9488]'}`}>
+                    {commentNotice.text}
+                  </span>
+                ) : <span />}
+                <button
+                  type="submit"
+                  disabled={submittingComment}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1C1917] text-white text-xs font-semibold hover:bg-[#0D9488] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {submittingComment ? 'Posting...' : 'Post Comment'}
+                </button>
+              </div>
+            </form>
+
+            {commentsLoading ? (
+              <p className="text-sm text-[#57534E]">Loading comments...</p>
+            ) : comments.length === 0 ? (
+              <p className="text-sm text-[#57534E]">No comments yet. Be the first to share your experience!</p>
+            ) : (
+              <div className="space-y-4">
+                {comments.map((c) => (
+                  <div key={c.id} className="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E7EB]/80">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-sm font-semibold text-[#1C1917]">{c.author_name}</span>
+                      <span className="text-xs text-[#57534E]">
+                        {new Date(c.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#3F3A36] whitespace-pre-line">{c.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+        </div>
       </article>
 
       {/* Related Stories Section */}
       {relatedPosts.length > 0 && (
-        <section className="border-t border-[#E5E7EB] bg-white py-12">
+        <section className="py-12">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1C1917]">
@@ -238,7 +717,7 @@ export default function ArticleDetailPage({
                   <article
                     key={item.slug}
                     onClick={() => onOpenPost(item)}
-                    className="group bg-[#FAF9F6] border border-[#E5E7EB] rounded-2xl overflow-hidden hover:border-[#0D9488]/60 transition-colors cursor-pointer flex flex-col"
+                    className={`group spatial-card rounded-3xl overflow-hidden cursor-pointer flex flex-col ${getCategoryStyle(item.category).card}`}
                   >
                     <div className="h-40 overflow-hidden bg-[#E5E7EB]/40">
                       <img
@@ -251,16 +730,17 @@ export default function ArticleDetailPage({
                     <div className="p-4 flex-1 flex flex-col justify-between">
                       <div>
                         {item.category && (
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0D9488] block mb-1.5">
-                            {item.category}
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-1.5 ${getCategoryStyle(item.category).badge}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${getCategoryStyle(item.category).dot}`} />
+                            {getShortCategoryLabel(item.category)}
                           </span>
                         )}
-                        <h3 className="font-editorial text-base font-bold text-[#1C1917] leading-snug line-clamp-2 group-hover:text-[#0D9488] transition-colors">
+                        <h3 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
                           {item.title}
                         </h3>
                       </div>
                       {relDate && (
-                        <span className="text-xs text-[#57534E] mt-3 block">
+                        <span className="text-xs text-[var(--text-secondary)] mt-3 block">
                           {relDate}
                         </span>
                       )}

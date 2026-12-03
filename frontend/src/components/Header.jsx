@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Compass, Search, Bookmark, X, Globe2, Layers, Menu } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Compass, Search, Bookmark, X, Globe2, Layers, Menu, ChevronDown, Sun, Moon } from 'lucide-react';
+import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
 
 export default function Header({
   searchQuery,
@@ -15,12 +16,42 @@ export default function Header({
   onGoHome,
   filterMode,
   onFilterModeChange,
+  theme = 'light',
+  onToggleTheme,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
+  const [regDropdownOpen, setRegDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const regDropdownRef = useRef(null);
 
   const pills = filterMode === 'regions' ? regions : categories;
   const activeValue = filterMode === 'regions' ? activeRegion : activeCategory;
   const handleSelectPill = filterMode === 'regions' ? onSelectRegion : onSelectCategory;
+
+  useEffect(() => {
+    if (!catDropdownOpen && !regDropdownOpen) return;
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setCatDropdownOpen(false);
+      }
+      if (regDropdownRef.current && !regDropdownRef.current.contains(e.target)) {
+        setRegDropdownOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setCatDropdownOpen(false);
+        setRegDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [catDropdownOpen, regDropdownOpen]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -43,9 +74,9 @@ export default function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#FAF9F6]/95 backdrop-blur-md border-b border-[#E5E7EB]">
-        {/* Primary Editorial Masthead */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-0 lg:h-18 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+      <header className="sticky top-3 z-40 px-3 sm:px-6 lg:px-8 pt-2">
+        {/* Floating Spatial Glass Masthead */}
+        <div className="max-w-7xl mx-auto spatial-glass rounded-3xl px-4 sm:px-6 py-3 lg:py-0 lg:h-18 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
           {/* Top Row: Brand Logo + Mobile Actions (Saved & 3-line Menu) */}
           <div className="flex items-center justify-between gap-3">
             <button
@@ -53,30 +84,41 @@ export default function Header({
               onClick={onGoHome}
               className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0 min-w-0"
             >
-              <span className="w-9 h-9 rounded-xl bg-[#0D9488] text-white flex items-center justify-center shadow-xs group-hover:bg-[#0F766E] transition-colors shrink-0">
+              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6A3483] to-[#4A2160] text-[#F2B84B] flex items-center justify-center shadow-md shadow-[#26102F]/25 group-hover:scale-105 transition-transform shrink-0">
                 <Compass className="w-5 h-5" />
               </span>
               <div className="min-w-0">
-                <span className="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917] block leading-none">
+                <span className="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] block leading-none">
                   World Tourist
                 </span>
-                <span className="text-[10px] uppercase tracking-[0.2em] text-[#57534E] font-medium hidden sm:block mt-0.5">
+                <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-semibold hidden sm:block mt-0.5">
                   Destinations &amp; Culture
                 </span>
               </div>
             </button>
 
-            {/* Mobile-only Saved + 3-line Hamburger */}
+            {/* Mobile-only Theme Toggle + Saved + 3-line Hamburger */}
             <div className="flex items-center gap-2 lg:hidden shrink-0">
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] hover:border-[#F2B84B] transition-colors cursor-pointer"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onOpenBookmarks}
                 aria-label="Open saved stories"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-[#E5E7EB] text-xs font-medium text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full spatial-pill text-xs font-medium text-[var(--text-primary)] hover:border-[#6A3483] transition-colors cursor-pointer"
               >
-                <Bookmark className="w-4 h-4 text-[#0D9488]" />
+                <Bookmark className="w-4 h-4 text-[#6A3483] dark:text-[#F2B84B]" />
                 {bookmarkCount > 0 && (
-                  <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#0D9488] text-white leading-none">
+                  <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#6A3483] text-white leading-none">
                     {bookmarkCount}
                   </span>
                 )}
@@ -87,7 +129,7 @@ export default function Header({
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open regions and categories sidebar"
                 aria-expanded={sidebarOpen}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-[#E5E7EB] text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-2xl spatial-pill text-[var(--text-primary)] hover:border-[#6A3483] transition-colors cursor-pointer"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -97,21 +139,22 @@ export default function Header({
           {/* Search Input (full width on mobile below brand row, inline on desktop) */}
           <div className="w-full lg:flex-1 lg:max-w-md">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search destinations, countries, stories…"
                 aria-label="Search stories"
-                className="w-full pl-10 pr-9 py-2 rounded-full bg-white border border-[#E5E7EB] text-sm text-[#1C1917] placeholder:text-[#57534E]/70 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/15 transition-all"
+                style={{ background: 'var(--input-bg)' }}
+                className="w-full pl-10 pr-9 py-2 rounded-full border border-[var(--pill-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#6A3483] focus:ring-2 focus:ring-[#6A3483]/20 transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -119,85 +162,165 @@ export default function Header({
             </div>
           </div>
 
-          {/* Desktop Saved Bookmarks Action */}
-          <button
-            type="button"
-            onClick={onOpenBookmarks}
-            className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#E5E7EB] text-sm font-medium text-[#1C1917] hover:border-[#0D9488] hover:text-[#0D9488] transition-colors shrink-0 cursor-pointer"
-          >
-            <Bookmark className="w-4 h-4 text-[#0D9488]" />
-            <span>Saved</span>
-            {bookmarkCount > 0 && (
-              <span className="px-1.5 py-0.5 text-xs font-semibold rounded-full bg-[#0D9488] text-white leading-none">
-                {bookmarkCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Desktop-only Sticky Region / Category Pill Bar (mobile uses the 3-line sidebar) */}
-        <div className="hidden lg:block border-t border-[#E5E7EB]/80 bg-[#FAF9F6]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3">
-            {/* Switcher between Regions & Categories */}
-            <div className="inline-flex rounded-full bg-white border border-[#E5E7EB] p-0.5 shrink-0">
+          {/* Desktop Regions & Categories Dropdowns + Saved Bookmarks */}
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            <div className="relative" ref={regDropdownRef}>
               <button
                 type="button"
-                onClick={() => onFilterModeChange('regions')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                  filterMode === 'regions'
-                    ? 'bg-[#1C1917] text-white'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
+                onClick={() => {
+                  setRegDropdownOpen((v) => !v);
+                  setCatDropdownOpen(false);
+                }}
+                aria-expanded={regDropdownOpen}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
+                  activeRegion && activeRegion !== 'All'
+                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
+                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
                 }`}
               >
-                <Globe2 className="w-3.5 h-3.5" />
-                Regions
-              </button>
-              <button
-                type="button"
-                onClick={() => onFilterModeChange('categories')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                  filterMode === 'categories'
-                    ? 'bg-[#1C1917] text-white'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                Categories
-              </button>
-            </div>
-
-            {/* Horizontal Scrollable Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pill-scrollbar py-0.5">
-              <button
-                type="button"
-                onClick={() => handleSelectPill('All')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
-                  activeValue === 'All'
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                    : 'bg-white text-[#57534E] border-[#E5E7EB] hover:border-[#0D9488]/60 hover:text-[#1C1917]'
-                }`}
-              >
-                All {filterMode === 'regions' ? 'Regions' : 'Categories'}
+                <Globe2 className="w-4 h-4" />
+                <span>
+                  {activeRegion && activeRegion !== 'All' ? activeRegion : 'Regions'}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${regDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
-              {pills.map((item) => {
-                const isSelected = activeValue === item;
-                return (
+              {regDropdownOpen && (
+                <div className="absolute right-0 mt-3 w-64 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
                   <button
-                    key={item}
                     type="button"
-                    onClick={() => handleSelectPill(item)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                        : 'bg-white text-[#57534E] border-[#E5E7EB] hover:border-[#0D9488]/60 hover:text-[#1C1917]'
+                    onClick={() => {
+                      onFilterModeChange('regions');
+                      onSelectRegion('All');
+                      setRegDropdownOpen(false);
+                    }}
+                    className={`w-full px-4 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      activeRegion === 'All'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--accent-soft)]'
                     }`}
                   >
-                    {item}
+                    All Regions
                   </button>
-                );
-              })}
+                  <div className="my-1 border-t border-[var(--divider)]" />
+                  {regions.map((reg) => {
+                    const selected = activeRegion === reg;
+                    return (
+                      <button
+                        key={reg}
+                        type="button"
+                        onClick={() => {
+                          onFilterModeChange('regions');
+                          onSelectRegion(reg);
+                          setRegDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[#6A3483] text-white font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {reg}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatDropdownOpen((v) => !v);
+                  setRegDropdownOpen(false);
+                }}
+                aria-expanded={catDropdownOpen}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
+                  activeCategory && activeCategory !== 'All'
+                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
+                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>
+                  {activeCategory && activeCategory !== 'All'
+                    ? getShortCategoryLabel(activeCategory)
+                    : 'Categories'}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${catDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {catDropdownOpen && (
+                <div className="absolute right-0 mt-3 w-60 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFilterModeChange('categories');
+                      onSelectCategory('All');
+                      setCatDropdownOpen(false);
+                    }}
+                    className={`w-full px-4 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      activeCategory === 'All'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--accent-soft)]'
+                    }`}
+                  >
+                    All Categories
+                  </button>
+                  <div className="my-1 border-t border-[var(--divider)]" />
+                  {categories.map((cat) => {
+                    const selected = activeCategory === cat;
+                    const catStyle = getCategoryStyle(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          onFilterModeChange('categories');
+                          onSelectCategory(cat);
+                          setCatDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                          selected
+                            ? 'bg-[#6A3483] text-white font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : catStyle.dot}`} />
+                        <span>{getShortCategoryLabel(cat)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenBookmarks}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full spatial-pill text-sm font-medium text-[var(--text-primary)] hover:border-[#6A3483] transition-colors shrink-0 cursor-pointer"
+            >
+              <Bookmark className="w-4 h-4 text-[#6A3483]" />
+              <span>Saved</span>
+              {bookmarkCount > 0 && (
+                <span className="px-1.5 py-0.5 text-xs font-semibold rounded-full bg-[#6A3483] text-white leading-none">
+                  {bookmarkCount}
+                </span>
+              )}
+            </button>
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] hover:border-[#F2B84B] transition-colors shrink-0 cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -281,6 +404,7 @@ export default function Header({
 
               {pills.map((item) => {
                 const isSelected = activeValue === item;
+                const label = filterMode === 'categories' ? getShortCategoryLabel(item) : item;
                 return (
                   <button
                     key={item}
@@ -292,7 +416,7 @@ export default function Header({
                         : 'bg-white text-[#57534E] border-[#E5E7EB] hover:border-[#0D9488]/60 hover:text-[#1C1917]'
                     }`}
                   >
-                    {item}
+                    {label}
                   </button>
                 );
               })}

@@ -17,6 +17,8 @@ from app.database.models import (
     ResearchSource,
     ImageAsset,
     PublishingJob,
+    ArticleComment,
+    TrafficEvent,
 )
 from app.utils.logging import logger
 
@@ -49,6 +51,21 @@ def init_db() -> bool:
 
         # Step 3: Create all registered SQLAlchemy tables
         Base.metadata.create_all(bind=engine)
+
+        # Step 4: Safely add new columns to existing tables (non-destructive upgrade)
+        with engine.connect() as conn:
+            if "postgresql" in engine.dialect.name:
+                conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.commit()
+            elif "sqlite" in engine.dialect.name:
+                cols = {row[1] for row in conn.execute(text("PRAGMA table_info(articles);")).fetchall()}
+                if "likes_count" not in cols:
+                    conn.execute(text("ALTER TABLE articles ADD COLUMN likes_count INTEGER NOT NULL DEFAULT 0;"))
+                if "shares_count" not in cols:
+                    conn.execute(text("ALTER TABLE articles ADD COLUMN shares_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.commit()
+
         logger.info("[+] Database tables successfully created / verified:")
         for table_name in Base.metadata.tables.keys():
             logger.info(f"    - {table_name}")

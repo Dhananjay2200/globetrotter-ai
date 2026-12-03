@@ -18,7 +18,7 @@ function renderInline(text) {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       tokens.push(
-        <strong key={`b-${keyIdx++}`} className="font-semibold text-[#1C1917]">
+        <strong key={`b-${keyIdx++}`} className="font-semibold text-[var(--text-primary)]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -37,7 +37,7 @@ function renderInline(text) {
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#0D9488] underline decoration-[#0D9488]/40 underline-offset-4 hover:text-[#0F766E] transition-colors"
+            className="text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 hover:text-[#F2B84B] transition-colors"
           >
             {linkMatch[1]}
           </a>
@@ -71,7 +71,7 @@ export default function MarkdownArticle({ markdown }) {
   const flushParagraph = (key) => {
     if (paragraphBuffer.length > 0) {
       blocks.push(
-        <p key={`p-${key}`} className="text-[#1C1917]/90 text-base sm:text-[17px] leading-relaxed mb-5">
+        <p key={`p-${key}`} className="text-[var(--text-primary)]/90 text-base sm:text-[17px] leading-relaxed mb-5">
           {renderInline(paragraphBuffer.join(' '))}
         </p>
       );
@@ -83,8 +83,8 @@ export default function MarkdownArticle({ markdown }) {
     if (listBuffer.length > 0) {
       const ListTag = listOrdered ? 'ol' : 'ul';
       const listClass = listOrdered
-        ? 'list-decimal ml-6 mb-6 space-y-2 text-[#1C1917]/90 text-base sm:text-[17px] leading-relaxed'
-        : 'list-disc ml-6 mb-6 space-y-2 text-[#1C1917]/90 text-base sm:text-[17px] leading-relaxed marker:text-[#0D9488]';
+        ? 'list-decimal ml-6 mb-6 space-y-2 text-[var(--text-primary)]/90 text-base sm:text-[17px] leading-relaxed'
+        : 'list-disc ml-6 mb-6 space-y-2 text-[var(--text-primary)]/90 text-base sm:text-[17px] leading-relaxed marker:text-[#F2B84B]';
 
       blocks.push(
         <ListTag key={`list-${key}`} className={listClass}>
@@ -125,7 +125,7 @@ export default function MarkdownArticle({ markdown }) {
       blocks.push(
         <h2
           key={`h2-${idx}`}
-          className="font-editorial text-2xl sm:text-[28px] font-bold text-[#1C1917] mt-10 mb-4 pb-2 border-b border-[#E5E7EB] leading-snug"
+          className="font-editorial text-2xl sm:text-[28px] font-bold text-[var(--text-primary)] mt-10 mb-4 pb-2 border-b border-[var(--divider)] leading-snug"
         >
           {headingText}
         </h2>
@@ -143,7 +143,7 @@ export default function MarkdownArticle({ markdown }) {
       blocks.push(
         <h3
           key={`h3-${idx}`}
-          className="font-editorial text-xl font-semibold text-[#1C1917] mt-7 mb-3 leading-snug"
+          className="font-editorial text-xl font-semibold text-[var(--text-primary)] mt-7 mb-3 leading-snug"
         >
           {line.slice(4)}
         </h3>
@@ -157,7 +157,7 @@ export default function MarkdownArticle({ markdown }) {
       blocks.push(
         <blockquote
           key={`bq-${idx}`}
-          className="border-l-4 border-[#0D9488] bg-white px-5 py-4 my-6 rounded-r-xl border-y border-r border-[#E5E7EB] text-[#57534E] italic text-base sm:text-lg leading-relaxed"
+          className="border-l-4 border-[#F2B84B] spatial-pill px-5 py-4 my-6 rounded-r-xl text-[var(--text-secondary)] italic text-base sm:text-lg leading-relaxed"
         >
           {renderInline(line.slice(2))}
         </blockquote>

@@ -46,14 +46,14 @@ export function GridSkeleton() {
 
 export function EmptyState({ searchQuery, activeRegion, activeCategory, onReset }) {
   return (
-    <div className="bg-white border border-[#E5E7EB] rounded-2xl p-10 sm:p-14 text-center max-w-xl mx-auto my-8">
-      <div className="w-12 h-12 rounded-full bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center mx-auto mb-4">
+    <div className="spatial-glass rounded-3xl p-10 sm:p-14 text-center max-w-xl mx-auto my-8">
+      <div className="w-12 h-12 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center mx-auto mb-4">
         <SearchX className="w-6 h-6" />
       </div>
-      <h3 className="font-editorial text-2xl font-bold text-[#1C1917] mb-2">
+      <h3 className="font-editorial text-2xl font-bold text-[var(--text-primary)] mb-2">
         No stories match your filter
       </h3>
-      <p className="text-sm text-[#57534E] leading-relaxed mb-6">
+      <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-6">
         {searchQuery
           ? `We couldn't find any published stories matching "${searchQuery}".`
           : `No published dispatches found for ${activeRegion !== 'All' ? activeRegion : activeCategory}.`}
@@ -61,7 +61,7 @@ export function EmptyState({ searchQuery, activeRegion, activeCategory, onReset 
       <button
         type="button"
         onClick={onReset}
-        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D9488] text-white text-sm font-semibold hover:bg-[#0F766E] transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#6A3483] text-white text-sm font-semibold hover:bg-[#4A2160] transition-colors cursor-pointer"
       >
         Reset all filters
       </button>

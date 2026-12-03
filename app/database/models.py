@@ -136,6 +136,10 @@ class Article(Base):
     website_post_id = Column(String(100), nullable=True, index=True)
     website_url = Column(String(1000), nullable=True)
 
+    # Reader Engagement Counters
+    likes_count = Column(Integer, default=0, nullable=False)
+    shares_count = Column(Integer, default=0, nullable=False)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     published_at = Column(DateTime(timezone=True), nullable=True)
 
@@ -144,6 +148,7 @@ class Article(Base):
     sources = relationship("ResearchSource", back_populates="article", cascade="all, delete-orphan")
     images = relationship("ImageAsset", back_populates="article", cascade="all, delete-orphan")
     publishing_jobs = relationship("PublishingJob", back_populates="article", cascade="all, delete-orphan")
+    comments = relationship("ArticleComment", back_populates="article", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_articles_status_published_at", "status", "published_at"),
@@ -228,3 +233,46 @@ class PublishingJob(Base):
 
     def __repr__(self):
         return f"<PublishingJob(id={self.id}, status='{self.status}', idempotency_key='{self.idempotency_key}')>"
+
+
+class ArticleComment(Base):
+    """
+    Reader comments on published articles with admin hide/delete moderation.
+    """
+    __tablename__ = "article_comments"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    article_id = Column(Integer, ForeignKey("articles.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_name = Column(String(120), nullable=False)
+    content = Column(Text, nullable=False)
+    is_hidden = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    article = relationship("Article", back_populates="comments")
+
+    __table_args__ = (
+        Index("idx_comments_article_visible", "article_id", "is_hidden", "created_at"),
+    )
+
+    def __repr__(self):
+        return f"<ArticleComment(id={self.id}, article_id={self.article_id}, author='{self.author_name}')>"
+
+
+class TrafficEvent(Base):
+    """
+    Tracks website and AI-engine visits (e.g. ChatGPT, Perplexity, Google, Gemini, Claude, Direct)
+    so the Admin Panel can display where and when the site is accessed.
+    """
+    __tablename__ = "traffic_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source_name = Column(String(100), nullable=False, index=True)
+    source_type = Column(String(50), nullable=False, index=True)  # ai_search, ai_crawler, search_engine, social, direct, referral
+    referrer = Column(String(1000), nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    path = Column(String(500), nullable=False)
+    article_slug = Column(String(500), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+    def __repr__(self):
+        return f"<TrafficEvent(id={self.id}, source='{self.source_name}', path='{self.path}')>"

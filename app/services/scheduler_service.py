@@ -41,7 +41,7 @@ def _pid_is_alive(pid: Optional[int]) -> bool:
         return False
     except PermissionError:
         return True
-    except OSError:
+    except (OSError, SystemError, ValueError):
         return False
 
 

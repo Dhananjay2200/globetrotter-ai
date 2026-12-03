@@ -16,6 +16,17 @@ import {
 } from './components/States';
 
 const BOOKMARKS_KEY = 'world_tourist_bookmarks';
+const THEME_KEY = 'world_tourist_theme';
+
+function loadInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function isAdminLocation() {
   const hash = window.location.hash.toLowerCase();
@@ -42,6 +53,7 @@ function loadSavedBookmarks() {
 
 export default function App() {
   const [portal, setPortal] = useState(() => (isAdminLocation() ? 'admin' : 'user'));
+  const [theme, setTheme] = useState(loadInitialTheme);
   const [posts, setPosts] = useState([]);
   const [metadata, setMetadata] = useState({ regions: [], categories: [] });
   const [loading, setLoading] = useState(true);
@@ -52,6 +64,7 @@ export default function App() {
   const [filterMode, setFilterMode] = useState('regions'); // 'regions' | 'categories'
   const [activeRegion, setActiveRegion] = useState('All');
   const [activeCategory, setActiveCategory] = useState('All');
+  const [showAllBlogs, setShowAllBlogs] = useState(false);
 
   // Detail View, Privacy Modal & Bookmarks States
   const [selectedPost, setSelectedPost] = useState(null);
@@ -60,6 +73,17 @@ export default function App() {
   const [privacyOpen, setPrivacyOpen] = useState(
     () => window.location.pathname.toLowerCase().includes('/privacy')
   );
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
@@ -332,10 +356,39 @@ export default function App() {
     }
   };
 
+  // Track public site & article visits (ChatGPT, Google, Perplexity, Direct, etc.)
+  useEffect(() => {
+    if (portal !== 'user') return;
+    const slug = selectedPost?.slug || null;
+    const path = slug ? `/blog/${slug}` : window.location.pathname || '/';
+    api.trackVisit({
+      path,
+      referrer: document.referrer || '',
+      article_slug: slug,
+    }).catch(() => {});
+  }, [portal, selectedPost?.slug]);
+
   const handleResetFilters = () => {
     setSearchQuery('');
     setActiveRegion('All');
     setActiveCategory('All');
+    setShowAllBlogs(false);
+    handleClosePost();
+  };
+
+  const handleHeaderSearchChange = (q) => {
+    setSearchQuery(q);
+    if (selectedPost) handleClosePost();
+  };
+
+  const handleHeaderSelectRegion = (reg) => {
+    setActiveRegion(reg);
+    if (selectedPost) handleClosePost();
+  };
+
+  const handleHeaderSelectCategory = (cat) => {
+    setActiveCategory(cat);
+    if (selectedPost) handleClosePost();
   };
 
   const relatedPosts = useMemo(() => {
@@ -357,7 +410,24 @@ export default function App() {
   // Article Detail View (accessible both from World Tourist feed and Admin preview)
   if (selectedPost) {
     return (
-      <>
+      <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
+        <Header
+          searchQuery={searchQuery}
+          onSearchChange={handleHeaderSearchChange}
+          regions={metadata.regions}
+          categories={metadata.categories}
+          activeRegion={activeRegion}
+          onSelectRegion={handleHeaderSelectRegion}
+          activeCategory={activeCategory}
+          onSelectCategory={handleHeaderSelectCategory}
+          bookmarkCount={bookmarks.length}
+          onOpenBookmarks={() => setBookmarksOpen(true)}
+          onGoHome={handleResetFilters}
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
         <ArticleDetailPage
           post={selectedPost}
           relatedPosts={relatedPosts}
@@ -369,7 +439,7 @@ export default function App() {
         <Footer
           onOpenPrivacy={() => setPrivacyOpen(true)}
           onGoHome={() => {
-            handleClosePost();
+            handleResetFilters();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -384,7 +454,7 @@ export default function App() {
           isOpen={privacyOpen}
           onClose={() => setPrivacyOpen(false)}
         />
-      </>
+      </div>
     );
   }
 
@@ -400,11 +470,23 @@ export default function App() {
     );
   }
 
-  const heroPost = filteredPosts[0] || null;
-  const gridPosts = filteredPosts.slice(1);
+  const isFilteredView =
+    Boolean(searchQuery.trim()) ||
+    activeRegion !== 'All' ||
+    activeCategory !== 'All';
+  const HOME_BLOG_LIMIT = 8;
+  const visiblePosts =
+    !isFilteredView && !showAllBlogs
+      ? filteredPosts.slice(0, HOME_BLOG_LIMIT)
+      : filteredPosts;
+  const hasMoreOnHome =
+    !isFilteredView && !showAllBlogs && filteredPosts.length > HOME_BLOG_LIMIT;
+
+  const heroPost = visiblePosts[0] || null;
+  const gridPosts = visiblePosts.slice(1);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] flex flex-col">
+    <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -419,6 +501,8 @@ export default function App() {
         onGoHome={handleResetFilters}
         filterMode={filterMode}
         onFilterModeChange={setFilterMode}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
@@ -447,16 +531,22 @@ export default function App() {
               isBookmarked={isBookmarked(heroPost?.slug)}
               onToggleBookmark={toggleBookmark}
               onOpenPost={handleOpenPost}
+              onOpenComments={async (p) => {
+                await handleOpenPost(p);
+                setTimeout(() => {
+                  document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+              }}
             />
 
             {gridPosts.length > 0 && (
               <>
-                <div className="flex items-baseline justify-between mb-6 pb-3 border-b border-[#E5E7EB]">
-                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1C1917]">
+                <div className="flex items-baseline justify-between mb-6 pb-3 border-b border-[var(--divider)]">
+                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                     Latest Dispatches
                   </h2>
-                  <span className="text-xs sm:text-sm text-[#57534E]">
-                    Showing {filteredPosts.length}{' '}
+                  <span className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    Showing {visiblePosts.length} of {filteredPosts.length}{' '}
                     {filteredPosts.length === 1 ? 'story' : 'stories'}
                   </span>
                 </div>
@@ -466,7 +556,25 @@ export default function App() {
                   isBookmarked={isBookmarked}
                   onToggleBookmark={toggleBookmark}
                   onOpenPost={handleOpenPost}
+                  onOpenComments={async (p) => {
+                    await handleOpenPost(p);
+                    setTimeout(() => {
+                      document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                    }, 150);
+                  }}
                 />
+
+                {hasMoreOnHome && (
+                  <div className="mt-10 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBlogs(true)}
+                      className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:bg-[#6A3483] hover:text-white transition-all cursor-pointer"
+                    >
+                      View All Stories ({filteredPosts.length})
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </>

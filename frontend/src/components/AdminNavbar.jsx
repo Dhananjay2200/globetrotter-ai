@@ -1,7 +1,8 @@
 import React from 'react';
 import { 
   ShieldCheck, LayoutDashboard, FileText, Sparkles, 
-  History, Eye, Activity, Zap, Compass, LogOut 
+  History, Eye, Activity, Zap, Compass, LogOut,
+  MessageSquare, BarChart2
 } from 'lucide-react';
 
 export default function AdminNavbar({ 
@@ -98,6 +99,30 @@ export default function AdminNavbar({
             <History className="w-4 h-4" />
             <span>Publishing Jobs</span>
           </button>
+
+          <button
+            onClick={() => setAdminTab('comments')}
+            className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              adminTab === 'comments'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Comments</span>
+          </button>
+
+          <button
+            onClick={() => setAdminTab('traffic')}
+            className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              adminTab === 'traffic'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <BarChart2 className="w-4 h-4" />
+            <span>Traffic &amp; AI</span>
+          </button>
         </nav>
 
         {/* Actions */}
@@ -147,6 +172,18 @@ export default function AdminNavbar({
           className={`p-1.5 ${adminTab === 'jobs' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
         >
           Jobs
+        </button>
+        <button
+          onClick={() => setAdminTab('comments')}
+          className={`p-1.5 ${adminTab === 'comments' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
+        >
+          Comments
+        </button>
+        <button
+          onClick={() => setAdminTab('traffic')}
+          className={`p-1.5 ${adminTab === 'traffic' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
+        >
+          Traffic
         </button>
       </div>
     </header>

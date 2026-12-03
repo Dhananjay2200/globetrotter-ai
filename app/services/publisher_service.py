@@ -189,6 +189,8 @@ def format_blog_payload(article: Article, topic: Topic, images: List[ImageAsset]
             for src in sources
         ],
         "quality_score": article.quality_score,
+        "likes_count": int(getattr(article, "likes_count", 0) or 0),
+        "shares_count": int(getattr(article, "shares_count", 0) or 0),
         "published_at": article.published_at.isoformat() if article.published_at else datetime.now(timezone.utc).isoformat(),
         "website_url": article.website_url or f"/blog/{article.slug}",
     }

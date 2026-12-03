@@ -124,8 +124,68 @@ export const api = {
   },
 
   // Articles & Pipeline
-  async getArticles(limit = 250) {
-    return fetchJson(`/articles?limit=${limit}`, { cache: 'no-store' });
+  async getArticles(limit = 500, offset = 0) {
+    return fetchJson(`/articles?limit=${limit}&offset=${offset}`, { cache: 'no-store' });
+  },
+
+  // Reader Engagement (Likes, Shares, Comments) & Traffic Analytics
+  async likeArticle(articleId, action = 'like') {
+    return fetchJson(`/engagement/articles/${articleId}/like`, {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ action }),
+    });
+  },
+
+  async shareArticle(articleId) {
+    return fetchJson(`/engagement/articles/${articleId}/share`, {
+      method: 'POST',
+      cache: 'no-store',
+    });
+  },
+
+  async getComments(articleId) {
+    return fetchJson(`/engagement/articles/${articleId}/comments`, { cache: 'no-store' });
+  },
+
+  async postComment(articleId, authorName, content) {
+    return fetchJson(`/engagement/articles/${articleId}/comments`, {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ author_name: authorName, content }),
+    });
+  },
+
+  async getAdminComments(articleId = null) {
+    const q = articleId ? `?article_id=${articleId}` : '';
+    return fetchJson(`/engagement/admin/comments${q}`, { cache: 'no-store' });
+  },
+
+  async setCommentVisibility(commentId, isHidden) {
+    return fetchJson(`/engagement/admin/comments/${commentId}/visibility`, {
+      method: 'PATCH',
+      cache: 'no-store',
+      body: JSON.stringify({ is_hidden: Boolean(isHidden) }),
+    });
+  },
+
+  async deleteComment(commentId) {
+    return fetchJson(`/engagement/admin/comments/${commentId}`, {
+      method: 'DELETE',
+      cache: 'no-store',
+    });
+  },
+
+  async trackVisit(payload) {
+    return fetchJson('/analytics/track', {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getTrafficAnalytics(days = 30, limit = 50) {
+    return fetchJson(`/analytics/traffic?days=${days}&limit=${limit}`, { cache: 'no-store' });
   },
 
   async getArticleDetail(articleId) {
