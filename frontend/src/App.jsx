@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ArrowUp } from 'lucide-react';
 import { api } from './services/api';
 import AdminPortal from './views/AdminPortal';
 import Header from './components/Header';
@@ -67,6 +67,14 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [archiveView, setArchiveView] = useState(() => window.location.hash === '#stories');
   const [storiesPage, setStoriesPage] = useState(1);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop((window.scrollY || 0) > 360);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Detail View, Privacy Modal & Bookmarks States
   const [selectedPost, setSelectedPost] = useState(null);
@@ -703,6 +711,18 @@ export default function App() {
         isOpen={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
       />
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll to top"
+          title="Back to top"
+          className="fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full spatial-glass-elevated border border-[#F2B84B]/50 text-[#F2B84B] flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer"
+        >
+          <ArrowUp className="w-5 h-5" />
+        </button>
+      )}
     </div>
   );
 }
