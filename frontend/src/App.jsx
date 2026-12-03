@@ -564,14 +564,21 @@ export default function App() {
                   }}
                 />
 
-                {hasMoreOnHome && (
+                {!isFilteredView && filteredPosts.length > HOME_BLOG_LIMIT && (
                   <div className="mt-10 flex justify-center">
                     <button
                       type="button"
-                      onClick={() => setShowAllBlogs(true)}
+                      onClick={() => {
+                        if (showAllBlogs) {
+                          setShowAllBlogs(false);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        } else {
+                          setShowAllBlogs(true);
+                        }
+                      }}
                       className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:bg-[#6A3483] hover:text-white transition-all cursor-pointer"
                     >
-                      View All Stories ({filteredPosts.length})
+                      {showAllBlogs ? 'View Less' : `View All Stories (${filteredPosts.length})`}
                     </button>
                   </div>
                 )}
