@@ -193,7 +193,7 @@ def get_published_feed(
     request: Request,
     category: Optional[str] = Query(None, description="Filter by category"),
     country: Optional[str] = Query(None, description="Filter by country"),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):

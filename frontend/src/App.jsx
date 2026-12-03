@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from './services/api';
 import AdminPortal from './views/AdminPortal';
 import Header from './components/Header';
@@ -64,7 +65,8 @@ export default function App() {
   const [filterMode, setFilterMode] = useState('regions'); // 'regions' | 'categories'
   const [activeRegion, setActiveRegion] = useState('All');
   const [activeCategory, setActiveCategory] = useState('All');
-  const [showAllBlogs, setShowAllBlogs] = useState(false);
+  const [archiveView, setArchiveView] = useState(() => window.location.hash === '#stories');
+  const [storiesPage, setStoriesPage] = useState(1);
 
   // Detail View, Privacy Modal & Bookmarks States
   const [selectedPost, setSelectedPost] = useState(null);
@@ -87,7 +89,7 @@ export default function App() {
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
-      api.getFeed({ limit: 150, offset: 0 }),
+      api.getFeed({ limit: 1000, offset: 0 }),
       api.getMetadata().catch(() => null),
     ]);
 
@@ -193,6 +195,7 @@ export default function App() {
 
       setPortal('user');
       const hash = window.location.hash;
+      setArchiveView(hash === '#stories');
       if (hash.startsWith('#post/')) {
         const slug = decodeURIComponent(hash.slice('#post/'.length));
         const localMatch = posts.find((p) => p.slug === slug);
@@ -368,11 +371,27 @@ export default function App() {
     }).catch(() => {});
   }, [portal, selectedPost?.slug]);
 
+  const handleOpenArchive = () => {
+    setStoriesPage(1);
+    setArchiveView(true);
+    window.location.hash = 'stories';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCloseArchive = () => {
+    setArchiveView(false);
+    if (window.location.hash === '#stories') {
+      window.history.pushState('', document.title, window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleResetFilters = () => {
     setSearchQuery('');
     setActiveRegion('All');
     setActiveCategory('All');
-    setShowAllBlogs(false);
+    setStoriesPage(1);
+    if (archiveView) handleCloseArchive();
     handleClosePost();
   };
 
@@ -475,12 +494,21 @@ export default function App() {
     activeRegion !== 'All' ||
     activeCategory !== 'All';
   const HOME_BLOG_LIMIT = 8;
-  const visiblePosts =
-    !isFilteredView && !showAllBlogs
-      ? filteredPosts.slice(0, HOME_BLOG_LIMIT)
-      : filteredPosts;
-  const hasMoreOnHome =
-    !isFilteredView && !showAllBlogs && filteredPosts.length > HOME_BLOG_LIMIT;
+  const STORIES_PER_PAGE = 100;
+  const visiblePosts = !isFilteredView
+    ? filteredPosts.slice(0, HOME_BLOG_LIMIT)
+    : filteredPosts;
+
+  const totalStoryPages = Math.max(1, Math.ceil(filteredPosts.length / STORIES_PER_PAGE));
+  const safeStoryPage = Math.min(storiesPage, totalStoryPages);
+  const storyStart = (safeStoryPage - 1) * STORIES_PER_PAGE;
+  const archivePosts = filteredPosts.slice(storyStart, storyStart + STORIES_PER_PAGE);
+
+  const changeStoryPage = (nextPage) => {
+    const clamped = Math.max(1, Math.min(nextPage, totalStoryPages));
+    setStoriesPage(clamped);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const heroPost = visiblePosts[0] || null;
   const gridPosts = visiblePosts.slice(1);
@@ -524,6 +552,80 @@ export default function App() {
             activeCategory={activeCategory}
             onReset={handleResetFilters}
           />
+        ) : archiveView ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-4">
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={handleCloseArchive}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F2B84B] hover:underline cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Home</span>
+                </button>
+                <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--text-primary)]">
+                  All World Tourism Stories
+                </h1>
+              </div>
+
+              <span className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                Showing {filteredPosts.length === 0 ? 0 : storyStart + 1}–{Math.min(storyStart + STORIES_PER_PAGE, filteredPosts.length)} of {filteredPosts.length} stories · Page {safeStoryPage} of {totalStoryPages}
+              </span>
+            </div>
+
+            <EditorialGrid
+              posts={archivePosts}
+              isBookmarked={isBookmarked}
+              onToggleBookmark={toggleBookmark}
+              onOpenPost={handleOpenPost}
+              onOpenComments={async (p) => {
+                await handleOpenPost(p);
+                setTimeout(() => {
+                  document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+              }}
+            />
+
+            {totalStoryPages > 1 && (
+              <nav aria-label="Stories Pagination" className="pt-6 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => changeStoryPage(safeStoryPage - 1)}
+                  disabled={safeStoryPage <= 1}
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Prev</span>
+                </button>
+
+                {Array.from({ length: totalStoryPages }, (_, i) => i + 1).map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => changeStoryPage(pageNum)}
+                    className={`w-9 h-9 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      pageNum === safeStoryPage
+                        ? 'bg-[#6A3483] text-white'
+                        : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => changeStoryPage(safeStoryPage + 1)}
+                  disabled={safeStoryPage >= totalStoryPages}
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </nav>
+            )}
+          </div>
         ) : (
           <>
             <HeroSection
@@ -568,17 +670,10 @@ export default function App() {
                   <div className="mt-10 flex justify-center">
                     <button
                       type="button"
-                      onClick={() => {
-                        if (showAllBlogs) {
-                          setShowAllBlogs(false);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        } else {
-                          setShowAllBlogs(true);
-                        }
-                      }}
+                      onClick={handleOpenArchive}
                       className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:bg-[#6A3483] hover:text-white transition-all cursor-pointer"
                     >
-                      {showAllBlogs ? 'View Less' : `View All Stories (${filteredPosts.length})`}
+                      View More ({filteredPosts.length})
                     </button>
                   </div>
                 )}
