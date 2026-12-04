@@ -1553,7 +1553,31 @@ export default function AdminPortal({
                             IST
                           </td>
                           <td className="py-2 pr-4 font-semibold text-white">{ev.source_name}</td>
-                          <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
+                          <td className="py-2 pr-4">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase whitespace-nowrap ${
+                                ev.source_type === 'ai_crawler'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : ev.source_type === 'ai_search'
+                                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                                    : ev.source_type === 'search_crawler'
+                                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                      : ev.source_type === 'search_engine'
+                                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                        : 'text-amber-300'
+                              }`}
+                            >
+                              {ev.source_type === 'ai_crawler'
+                                ? 'AI FETCH'
+                                : ev.source_type === 'ai_search'
+                                  ? 'AI USER'
+                                  : ev.source_type === 'search_crawler'
+                                    ? 'BOT FETCH'
+                                    : ev.source_type === 'search_engine'
+                                      ? 'SEARCH'
+                                      : ev.source_type}
+                            </span>
+                          </td>
                           <td className="py-2 pr-4 text-slate-200 whitespace-nowrap">{ev.device_name || 'Unknown'}</td>
                           <td className="py-2 pr-4 text-sky-300 whitespace-nowrap">{ev.location || 'Unknown'}</td>
                           <td className="py-2 pr-4 font-mono text-emerald-300 whitespace-nowrap">{ev.duration || '0s'}</td>

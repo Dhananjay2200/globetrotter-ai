@@ -15,12 +15,17 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload
 from app.config import get_settings
 from app.utils.logging import logger
-from app.database.session import ensure_database_exists, get_db
+from app.database.session import SessionLocal, ensure_database_exists, get_db
 from app.database.init_db import init_db
 from app.database.models import Article
 from app.services.scheduler_service import automation_manager
 from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth, engagement, analytics
-from app.api.routes.analytics import record_traffic_event
+from app.api.routes.analytics import (
+    classify_traffic_source,
+    detect_device_name,
+    detect_location,
+    record_traffic_event,
+)
 
 
 @asynccontextmanager
@@ -134,6 +139,35 @@ def create_app() -> FastAPI:
     if os.path.exists(assets_dir):
         application.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+    @application.middleware("http")
+    async def track_ai_crawler_fetches(request: Request, call_next):
+        response = await call_next(request)
+        try:
+            path = request.url.path or "/"
+            if (
+                request.method == "GET"
+                and path not in ("/llms.txt", "/llms-full.txt")
+                and not path.startswith(("/assets/", "/api/v1/analytics", "/api/v1/auth", "/api/v1/automation", "/favicon"))
+            ):
+                ua = request.headers.get("user-agent", "")
+                _, stype = classify_traffic_source(user_agent=ua, path=path)
+                if stype in ("ai_crawler", "search_crawler"):
+                    db = SessionLocal()
+                    try:
+                        record_traffic_event(
+                            db=db,
+                            path=path,
+                            referrer=request.headers.get("referer", ""),
+                            user_agent=ua,
+                            device_name=detect_device_name(ua),
+                            location=detect_location(request),
+                        )
+                    finally:
+                        db.close()
+        except Exception:
+            pass
+        return response
+
     def _resolve_static(filename: str) -> Optional[str]:
         dist_file = os.path.join(dist_dir, filename)
         if os.path.isfile(dist_file):
@@ -213,6 +247,7 @@ def create_app() -> FastAPI:
                 path="/llms.txt",
                 referrer=request.headers.get("referer", ""),
                 user_agent=request.headers.get("user-agent", ""),
+                location=detect_location(request),
             )
         except Exception:
             pass
@@ -255,6 +290,7 @@ def create_app() -> FastAPI:
                 path="/llms-full.txt",
                 referrer=request.headers.get("referer", ""),
                 user_agent=request.headers.get("user-agent", ""),
+                location=detect_location(request),
             )
         except Exception:
             pass
