@@ -414,7 +414,7 @@ def get_traffic_analytics(
         .all()
     )
 
-    ai_visits = sum(cnt for _, stype, cnt in source_rows if stype in ("ai_search", "ai_crawler"))
+    ai_visits = sum(cnt for _, stype, cnt in source_rows if stype in ("ai_search", "ai_crawler", "search_crawler"))
     search_visits = sum(cnt for _, stype, cnt in source_rows if stype in ("search_engine", "search_crawler"))
 
     return {

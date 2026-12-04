@@ -1475,7 +1475,7 @@ export default function AdminPortal({
                 </div>
               </div>
               <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-xs text-slate-400">AI Tools (ChatGPT, Perplexity, Gemini, Claude)</div>
+                <div className="text-xs text-slate-400">AI Tools &amp; Bot Fetches (ChatGPT, Perplexity, Crawlers)</div>
                 <div className="text-2xl font-bold text-amber-400 mt-1">
                   {trafficData?.ai_visits ?? 0}
                 </div>
