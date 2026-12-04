@@ -17,6 +17,14 @@ from app.database.session import get_db
 from app.database.models import TrafficEvent
 
 router = APIRouter(prefix="/analytics", tags=["Traffic & AI Source Analytics"])
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _to_ist_iso(dt: datetime) -> str:
+    if dt is None:
+        return ""
+    aware = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    return aware.astimezone(IST).isoformat()
 
 
 def classify_traffic_source(referrer: str = "", user_agent: str = "") -> tuple[str, str]:
@@ -248,7 +256,7 @@ def get_traffic_analytics(
                 "referrer": ev.referrer,
                 "device_name": ev.device_name or detect_device_name(ev.user_agent or ""),
                 "location": ev.location or "Unknown",
-                "created_at": ev.created_at.isoformat(),
+                "created_at": _to_ist_iso(ev.created_at),
             }
             for ev in recent_rows
         ],

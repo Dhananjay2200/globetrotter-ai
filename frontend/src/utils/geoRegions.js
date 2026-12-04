@@ -233,26 +233,20 @@ export function isDateMatch(dateStr, dateFilter = 'all', customDate = null) {
   if (!dateFilter || dateFilter === 'all' || dateFilter === 'All Dates') return true;
   if (!dateStr) return false;
 
-  const postDate = new Date(dateStr);
+  const normalized =
+    typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(dateStr) && !/(Z|[+-]\d{2}:\d{2})$/i.test(dateStr)
+      ? `${dateStr}Z`
+      : dateStr;
+  const postDate = new Date(normalized);
   if (isNaN(postDate.getTime())) return false;
 
   const now = new Date();
   const diffMs = now.getTime() - postDate.getTime();
   const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  const toIstYmd = (dt) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt);
 
   if (dateFilter === 'today' || dateFilter === 'Today') {
-    // Check if published on the same calendar day or within the last 24 hours
-    const isSameDay = (
-      postDate.getFullYear() === now.getFullYear() &&
-      postDate.getMonth() === now.getMonth() &&
-      postDate.getDate() === now.getDate()
-    );
-    const isSameUTCDay = (
-      postDate.getUTCFullYear() === now.getUTCFullYear() &&
-      postDate.getUTCMonth() === now.getUTCMonth() &&
-      postDate.getUTCDate() === now.getUTCDate()
-    );
-    return isSameDay || isSameUTCDay || (diffDays >= 0 && diffDays <= 1.0);
+    return toIstYmd(postDate) === toIstYmd(now);
   }
 
   if (dateFilter === 'week' || dateFilter === 'This Week' || dateFilter === 'Past 7 Days') {
@@ -264,9 +258,7 @@ export function isDateMatch(dateStr, dateFilter = 'all', customDate = null) {
   }
 
   if (dateFilter === 'custom' && customDate) {
-    const postDateYMD = postDate.toISOString().slice(0, 10);
-    const postLocalDate = `${postDate.getFullYear()}-${String(postDate.getMonth() + 1).padStart(2, '0')}-${String(postDate.getDate()).padStart(2, '0')}`;
-    return postDateYMD === customDate || postLocalDate === customDate;
+    return toIstYmd(postDate) === customDate;
   }
 
   return true;
