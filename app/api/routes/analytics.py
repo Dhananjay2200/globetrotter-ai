@@ -9,7 +9,7 @@ import json
 import threading
 import time
 from typing import Optional, List, Dict, Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 from urllib.request import urlopen
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -31,31 +31,79 @@ def _to_ist_iso(dt: datetime) -> str:
     return aware.astimezone(IST).isoformat()
 
 
-def classify_traffic_source(referrer: str = "", user_agent: str = "") -> tuple[str, str]:
+def classify_traffic_source(referrer: str = "", user_agent: str = "", path: str = "") -> tuple[str, str]:
     """
     Classifies incoming visit into (source_name, source_type).
-    Detects AI chat referrers (ChatGPT, Perplexity, Gemini, Claude, Copilot),
-    AI crawlers (GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, Google-Extended),
-    Search engines (Google, Bing, DuckDuckGo, Yahoo), Social, and Direct.
+    Detects AI chat referrers & UTM tags (ChatGPT, Perplexity, Gemini, Claude, Copilot, Grok),
+    AI crawlers (GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, Google-Extended, etc.),
+    Search engines & bots, Social, and Direct.
     """
     ref = (referrer or "").strip().lower()
     ua = (user_agent or "").strip().lower()
+    raw_path = (path or "").strip()
 
     # 1. AI Crawlers / Answer-Engine Bots
     if "oai-searchbot" in ua or "chatgpt-user" in ua or "gptbot" in ua:
         return "ChatGPT (AI Crawler)", "ai_crawler"
-    if "perplexitybot" in ua:
+    if "perplexitybot" in ua or "perplexity-user" in ua:
         return "Perplexity (AI Crawler)", "ai_crawler"
-    if "claudebot" in ua or "anthropic-ai" in ua:
+    if "claudebot" in ua or "claude-web" in ua or "anthropic-ai" in ua:
         return "Claude (AI Crawler)", "ai_crawler"
     if "google-extended" in ua:
         return "Gemini / Google-Extended", "ai_crawler"
+    if "meta-externalagent" in ua or "facebookbot" in ua:
+        return "Meta AI (AI Crawler)", "ai_crawler"
+    if "applebot-extended" in ua:
+        return "Apple AI (AI Crawler)", "ai_crawler"
+    if "amazonbot" in ua:
+        return "Amazonbot (AI Crawler)", "ai_crawler"
+    if "bytespider" in ua:
+        return "Bytespider (AI Crawler)", "ai_crawler"
+    if "ccbot" in ua:
+        return "CCBot (AI Crawler)", "ai_crawler"
+    if "cohere-ai" in ua:
+        return "Cohere (AI Crawler)", "ai_crawler"
+    if "youbot" in ua:
+        return "You.com (AI Crawler)", "ai_crawler"
+    if "grok" in ua or "xai" in ua:
+        return "Grok / xAI (AI Crawler)", "ai_crawler"
+
+    # 2. Search Engine Crawlers
     if "googlebot" in ua:
         return "Googlebot", "search_crawler"
     if "bingbot" in ua:
         return "Bingbot", "search_crawler"
+    if "duckduckbot" in ua:
+        return "DuckDuckBot", "search_crawler"
+    if "applebot" in ua:
+        return "Applebot", "search_crawler"
+    if "yandexbot" in ua:
+        return "YandexBot", "search_crawler"
+    if any(b in ua for b in ("bot/", "crawler", "spider")):
+        return "Web Crawler", "search_crawler"
 
-    # 2. Referrer-based AI & Search & Social detection
+    # 3. URL Query Parameters (ChatGPT/Perplexity/Gemini often strip Referer and pass utm_source)
+    if "?" in raw_path:
+        qs = parse_qs(urlparse(raw_path).query)
+        tag = " ".join(qs.get("utm_source", []) + qs.get("ref", []) + qs.get("source", [])).lower()
+        if "chatgpt" in tag or "openai" in tag:
+            return "ChatGPT", "ai_search"
+        if "perplexity" in tag:
+            return "Perplexity", "ai_search"
+        if "gemini" in tag or "bard" in tag:
+            return "Gemini", "ai_search"
+        if "claude" in tag or "anthropic" in tag:
+            return "Claude", "ai_search"
+        if "copilot" in tag:
+            return "Copilot", "ai_search"
+        if "grok" in tag:
+            return "Grok", "ai_search"
+        if "google" in tag:
+            return "Google", "search_engine"
+        if "bing" in tag:
+            return "Bing", "search_engine"
+
+    # 4. Referrer-based AI & Search & Social detection
     if ref:
         host = urlparse(ref).netloc.replace("www.", "")
         if "chatgpt.com" in host or "chat.openai.com" in host:
@@ -68,6 +116,8 @@ def classify_traffic_source(referrer: str = "", user_agent: str = "") -> tuple[s
             return "Claude", "ai_search"
         if "copilot.microsoft.com" in host:
             return "Copilot", "ai_search"
+        if "grok.com" in host or "x.ai" in host:
+            return "Grok", "ai_search"
         if "you.com" in host or "phind.com" in host:
             return host.split(".")[0].capitalize(), "ai_search"
         if "google." in host:
@@ -81,7 +131,7 @@ def classify_traffic_source(referrer: str = "", user_agent: str = "") -> tuple[s
         if any(s in host for s in ("t.co", "twitter.com", "x.com", "facebook.com", "l.facebook.com", "instagram.com", "linkedin.com", "reddit.com", "pinterest.com", "whatsapp.com")):
             return "Social Media", "social"
         if "worldtourism.in" in host or "localhost" in host or "127.0.0.1" in host:
-            return "Internal / Direct", "direct"
+            return "Direct", "direct"
         if host:
             return host, "referral"
 
@@ -93,9 +143,9 @@ def detect_device_name(user_agent: str = "") -> str:
     low = ua.lower()
     if not low:
         return "Unknown Device"
-    if any(b in low for b in ("gptbot", "oai-searchbot", "chatgpt-user", "perplexitybot", "claudebot", "anthropic-ai", "google-extended")):
+    if any(b in low for b in ("gptbot", "oai-searchbot", "chatgpt-user", "perplexitybot", "perplexity-user", "claudebot", "claude-web", "anthropic-ai", "google-extended", "meta-externalagent", "applebot-extended", "cohere-ai", "youbot")):
         return "AI Crawler"
-    if any(b in low for b in ("googlebot", "bingbot", "bot/", "crawler", "spider")):
+    if any(b in low for b in ("googlebot", "bingbot", "duckduckbot", "applebot", "yandexbot", "amazonbot", "bytespider", "ccbot", "bot/", "crawler", "spider")):
         return "Search Bot"
 
     if "iphone" in low:
@@ -279,7 +329,7 @@ def record_traffic_event(
     if is_heartbeat:
         return None
 
-    source_name, source_type = classify_traffic_source(referrer=referrer, user_agent=user_agent)
+    source_name, source_type = classify_traffic_source(referrer=referrer, user_agent=user_agent, path=path)
     ev = TrafficEvent(
         source_name=source_name[:100],
         source_type=source_type[:50],
@@ -315,7 +365,7 @@ def track_visit(
     db: Session = Depends(get_db),
 ):
     ua = request.headers.get("user-agent", "")
-    ref = payload.referrer or request.headers.get("referer", "")
+    ref = payload.referrer or ""
     ev = record_traffic_event(
         db=db,
         path=payload.path,

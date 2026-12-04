@@ -371,7 +371,8 @@ export default function App() {
   useEffect(() => {
     if (portal !== 'user') return;
     const slug = selectedPost?.slug || null;
-    const path = slug ? `/blog/${slug}` : window.location.pathname || '/';
+    const qs = window.location.search || '';
+    const path = `${slug ? `/blog/${slug}` : window.location.pathname || '/'}${qs}`;
     api.trackVisit({
       path,
       referrer: document.referrer || '',
