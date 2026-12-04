@@ -49,24 +49,36 @@ export default function Gauge({ label, value = 0, max = 100, unit = '' }) {
                 strokeLinecap="round"
               />
             ))}
-
-            {/* Animated Needle */}
-            <motion.g
-              initial={shouldReduceMotion ? { rotate: targetAngle } : { rotate: -120 }}
-              animate={{ rotate: targetAngle }}
-              transition={
-                shouldReduceMotion
-                  ? { duration: 0 }
-                  : { type: 'spring', stiffness: 90, damping: 13, mass: 1.1 }
-              }
-              style={{ originX: '70px', originY: '70px' }}
-            >
-              <polygon points="68,74 72,74 70.6,23 69.4,23" fill="var(--signal)" />
-            </motion.g>
-
-            {/* Brass Center Cap */}
-            <circle cx="70" cy="70" r="6.5" fill="#d4a64a" stroke="#221908" strokeWidth="1.5" />
           </svg>
+
+          {/* Animated Car-Speedometer Needle Pivoting Around Exact Center */}
+          <motion.div
+            aria-hidden="true"
+            initial={shouldReduceMotion ? { rotate: targetAngle } : { rotate: -120 }}
+            animate={{ rotate: targetAngle }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 90, damping: 13, mass: 1.1 }
+            }
+            style={{ transformOrigin: '50% 50%' }}
+            className="absolute inset-0 pointer-events-none"
+          >
+            <svg viewBox="0 0 140 140" className="w-full h-full">
+              <polygon points="67.5,78 72.5,78 70.7,22 69.3,22" fill="var(--signal)" />
+            </svg>
+          </motion.div>
+
+          {/* Brass Center Cap */}
+          <span
+            aria-hidden="true"
+            className="absolute w-3.5 h-3.5 rounded-full pointer-events-none"
+            style={{
+              background: 'radial-gradient(circle at 35% 30%, #f3d78a 0%, #d4a64a 60%, #73541a 100%)',
+              border: '1.5px solid #221908',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.8)',
+            }}
+          />
 
           {/* Digital Value Readout at Bottom of Dial */}
           <div className="absolute bottom-3.5 text-center">
