@@ -799,6 +799,13 @@ export default function AdminPortal({
                   </div>
                 )}
 
+                {adminDateFilter !== 'all' && (
+                  <span className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold whitespace-nowrap">
+                    {filteredArticles.length} {filteredArticles.length === 1 ? 'article' : 'articles'}
+                    {adminDateFilter === 'custom' && adminCustomDate ? ` on ${adminCustomDate}` : ''}
+                  </span>
+                )}
+
                 {/* Date Sorting Order */}
                 <button
                   type="button"
@@ -1253,6 +1260,8 @@ export default function AdminPortal({
                         <th className="py-2 pr-4">Time</th>
                         <th className="py-2 pr-4">Source</th>
                         <th className="py-2 pr-4">Type</th>
+                        <th className="py-2 pr-4">Device</th>
+                        <th className="py-2 pr-4">Location</th>
                         <th className="py-2 pr-4">Path / Article</th>
                       </tr>
                     </thead>
@@ -1264,6 +1273,8 @@ export default function AdminPortal({
                           </td>
                           <td className="py-2 pr-4 font-semibold text-white">{ev.source_name}</td>
                           <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
+                          <td className="py-2 pr-4 text-slate-200 whitespace-nowrap">{ev.device_name || 'Unknown'}</td>
+                          <td className="py-2 pr-4 text-sky-300 whitespace-nowrap">{ev.location || 'Unknown'}</td>
                           <td className="py-2 pr-4 font-mono text-teal-400 truncate max-w-xs">{ev.path}</td>
                         </tr>
                       ))}

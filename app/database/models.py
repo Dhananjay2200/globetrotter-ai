@@ -272,6 +272,8 @@ class TrafficEvent(Base):
     user_agent = Column(String(500), nullable=True)
     path = Column(String(500), nullable=False)
     article_slug = Column(String(500), nullable=True, index=True)
+    device_name = Column(String(120), nullable=True)
+    location = Column(String(200), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     def __repr__(self):

@@ -177,10 +177,14 @@ export const api = {
   },
 
   async trackVisit(payload) {
+    let timezone = '';
+    try {
+      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {}
     return fetchJson('/analytics/track', {
       method: 'POST',
       cache: 'no-store',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ timezone, ...payload }),
     });
   },
 

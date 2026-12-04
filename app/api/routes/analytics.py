@@ -76,14 +76,86 @@ def classify_traffic_source(referrer: str = "", user_agent: str = "") -> tuple[s
     return "Direct", "direct"
 
 
+def detect_device_name(user_agent: str = "") -> str:
+    ua = (user_agent or "").strip()
+    low = ua.lower()
+    if not low:
+        return "Unknown Device"
+    if any(b in low for b in ("gptbot", "oai-searchbot", "chatgpt-user", "perplexitybot", "claudebot", "anthropic-ai", "google-extended")):
+        return "AI Crawler"
+    if any(b in low for b in ("googlebot", "bingbot", "bot/", "crawler", "spider")):
+        return "Search Bot"
+
+    if "iphone" in low:
+        os_name = "iPhone"
+    elif "ipad" in low:
+        os_name = "iPad"
+    elif "android" in low:
+        os_name = "Android"
+    elif "windows" in low:
+        os_name = "Windows"
+    elif "macintosh" in low or "mac os" in low:
+        os_name = "macOS"
+    elif "linux" in low:
+        os_name = "Linux"
+    else:
+        os_name = "Desktop"
+
+    if "edg/" in low:
+        browser = "Edge"
+    elif "opr/" in low or "opera" in low:
+        browser = "Opera"
+    elif "chrome/" in low or "crios/" in low:
+        browser = "Chrome"
+    elif "firefox/" in low or "fxios/" in low:
+        browser = "Firefox"
+    elif "safari/" in low:
+        browser = "Safari"
+    else:
+        browser = "Browser"
+
+    return f"{os_name} · {browser}"
+
+
+def detect_location(request: Request, timezone_name: str = "") -> str:
+    country = (
+        request.headers.get("cf-ipcountry")
+        or request.headers.get("x-vercel-ip-country")
+        or request.headers.get("x-country-code")
+        or request.headers.get("x-geo-country")
+        or ""
+    ).strip()
+    city = (
+        request.headers.get("x-vercel-ip-city")
+        or request.headers.get("x-geo-city")
+        or ""
+    ).strip()
+    if country and country.upper() != "XX":
+        return f"{city}, {country}" if city else country
+
+    tz = (timezone_name or "").strip()
+    if tz:
+        return tz.replace("_", " ")
+
+    forwarded = request.headers.get("x-forwarded-for") or request.headers.get("x-real-ip") or ""
+    ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "")
+    if ip in ("127.0.0.1", "::1", "localhost"):
+        return "Localhost"
+    return ip or "Unknown"
+
+
 def record_traffic_event(
     db: Session,
     path: str,
     referrer: str = "",
     user_agent: str = "",
     article_slug: Optional[str] = None,
+    device_name: Optional[str] = None,
+    location: Optional[str] = None,
 ) -> TrafficEvent:
     source_name, source_type = classify_traffic_source(referrer=referrer, user_agent=user_agent)
+    resolved_device = (device_name or detect_device_name(user_agent))[:120]
+    resolved_location = (location or "Unknown")[:200]
     ev = TrafficEvent(
         source_name=source_name[:100],
         source_type=source_type[:50],
@@ -91,6 +163,8 @@ def record_traffic_event(
         user_agent=(user_agent or "")[:500] or None,
         path=(path or "/")[:500],
         article_slug=(article_slug or "")[:500] or None,
+        device_name=resolved_device,
+        location=resolved_location,
     )
     db.add(ev)
     db.commit()
@@ -102,6 +176,7 @@ class TrackVisitRequest(BaseModel):
     path: str = Field(default="/", max_length=500)
     referrer: Optional[str] = Field(default="", max_length=1000)
     article_slug: Optional[str] = Field(default=None, max_length=500)
+    timezone: Optional[str] = Field(default="", max_length=120)
 
 
 @router.post("/track")
@@ -118,6 +193,8 @@ def track_visit(
         referrer=ref,
         user_agent=ua,
         article_slug=payload.article_slug,
+        device_name=detect_device_name(ua),
+        location=detect_location(request, payload.timezone or ""),
     )
     return {"recorded": True, "source_name": ev.source_name, "source_type": ev.source_type}
 
@@ -169,6 +246,8 @@ def get_traffic_analytics(
                 "path": ev.path,
                 "article_slug": ev.article_slug,
                 "referrer": ev.referrer,
+                "device_name": ev.device_name or detect_device_name(ev.user_agent or ""),
+                "location": ev.location or "Unknown",
                 "created_at": ev.created_at.isoformat(),
             }
             for ev in recent_rows

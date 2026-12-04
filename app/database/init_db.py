@@ -57,6 +57,8 @@ def init_db() -> bool:
             if "postgresql" in engine.dialect.name:
                 conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0;"))
                 conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS device_name VARCHAR(120);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS location VARCHAR(200);"))
                 conn.commit()
             elif "sqlite" in engine.dialect.name:
                 cols = {row[1] for row in conn.execute(text("PRAGMA table_info(articles);")).fetchall()}
@@ -64,6 +66,11 @@ def init_db() -> bool:
                     conn.execute(text("ALTER TABLE articles ADD COLUMN likes_count INTEGER NOT NULL DEFAULT 0;"))
                 if "shares_count" not in cols:
                     conn.execute(text("ALTER TABLE articles ADD COLUMN shares_count INTEGER NOT NULL DEFAULT 0;"))
+                tcols = {row[1] for row in conn.execute(text("PRAGMA table_info(traffic_events);")).fetchall()}
+                if "device_name" not in tcols:
+                    conn.execute(text("ALTER TABLE traffic_events ADD COLUMN device_name VARCHAR(120);"))
+                if "location" not in tcols:
+                    conn.execute(text("ALTER TABLE traffic_events ADD COLUMN location VARCHAR(200);"))
                 conn.commit()
 
         logger.info("[+] Database tables successfully created / verified:")
