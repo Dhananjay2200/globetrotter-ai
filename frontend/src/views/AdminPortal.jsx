@@ -682,7 +682,7 @@ export default function AdminPortal({
           <div className="space-y-6">
             {/* Analog Gauges + Nixie Odometers */}
             <section aria-label="Console Telemetry" className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <div className="xl:col-span-7 flex md:grid md:grid-cols-3 gap-4 overflow-x-auto pb-2 md:pb-0 snap-x snap-mandatory">
+              <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Gauge
                   label="Visitors (30d)"
                   value={trafficData?.total_visits || 0}

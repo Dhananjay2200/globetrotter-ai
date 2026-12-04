@@ -19,7 +19,7 @@ export default function Gauge({ label, value = 0, max = 100, unit = '' }) {
 
   return (
     <div
-      className="console-panel stitched-panel rounded-2xl p-4 flex flex-col items-center justify-between gap-2 min-w-[210px] snap-start shrink-0 md:shrink"
+      className="console-panel stitched-panel rounded-2xl p-4 flex flex-col items-center justify-center gap-3 w-full min-w-0"
       role="meter"
       aria-label={label}
       aria-valuemin={0}
@@ -35,7 +35,7 @@ export default function Gauge({ label, value = 0, max = 100, unit = '' }) {
         className="p-1.5 rounded-full shadow-[0_8px_18px_rgba(0,0,0,0.65)]"
         style={{ background: 'var(--bezel-metal)' }}
       >
-        <div className="relative w-32 h-32 rounded-full bg-[#10141b] shadow-[inset_0_4px_12px_rgba(0,0,0,0.95)] flex items-center justify-center overflow-hidden">
+        <div className="relative w-28 h-28 xl:w-32 xl:h-32 rounded-full bg-[#10141b] shadow-[inset_0_4px_12px_rgba(0,0,0,0.95)] flex items-center justify-center overflow-hidden">
           <svg viewBox="0 0 140 140" className="w-full h-full" aria-hidden="true">
             {ticks.map((t, i) => (
               <line
