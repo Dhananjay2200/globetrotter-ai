@@ -5,8 +5,12 @@ Claude, Google, Bing, Social, Direct, AI crawlers) for Admin Panel visibility.
 """
 
 from datetime import datetime, timezone, timedelta
+import json
+import threading
+import time
 from typing import Optional, List, Dict, Any
 from urllib.parse import urlparse
+from urllib.request import urlopen
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -125,29 +129,108 @@ def detect_device_name(user_agent: str = "") -> str:
     return f"{os_name} · {browser}"
 
 
+_COUNTRY_CODE_NAMES = {
+    "IN": "India", "US": "United States", "GB": "United Kingdom", "UK": "United Kingdom",
+    "CA": "Canada", "AU": "Australia", "DE": "Germany", "FR": "France",
+    "SG": "Singapore", "AE": "United Arab Emirates", "JP": "Japan", "NL": "Netherlands",
+    "BR": "Brazil", "IT": "Italy", "ES": "Spain", "CH": "Switzerland",
+}
+_TIMEZONE_LOCATIONS = {
+    "Asia/Kolkata": "India",
+    "Asia/Calcutta": "India",
+    "America/New_York": "New York, United States",
+    "America/Chicago": "Illinois, United States",
+    "America/Denver": "Colorado, United States",
+    "America/Los_Angeles": "California, United States",
+    "Europe/London": "England, United Kingdom",
+    "Europe/Paris": "France",
+    "Europe/Berlin": "Germany",
+    "Asia/Dubai": "Dubai, United Arab Emirates",
+    "Asia/Singapore": "Singapore",
+    "Asia/Tokyo": "Tokyo, Japan",
+    "Australia/Sydney": "New South Wales, Australia",
+}
+_geo_lock = threading.Lock()
+_geo_cache: Dict[str, tuple[float, str]] = {}
+
+
+def _format_duration(seconds: int) -> str:
+    sec = max(0, int(seconds or 0))
+    if sec < 60:
+        return f"{sec}s"
+    mins, rem_sec = divmod(sec, 60)
+    if mins < 60:
+        return f"{mins}m {rem_sec:02d}s"
+    hrs, rem_min = divmod(mins, 60)
+    return f"{hrs}h {rem_min:02d}m"
+
+
+def _is_private_ip(ip: str) -> bool:
+    if not ip or ip in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return True
+    return ip.startswith(("10.", "192.168.", "172.16.", "172.17.", "172.18.", "172.19.", "172.2", "172.30.", "172.31."))
+
+
+def _lookup_ip_state_country(ip: str) -> str:
+    if _is_private_ip(ip):
+        return ""
+    now = time.time()
+    with _geo_lock:
+        cached = _geo_cache.get(ip)
+        if cached and cached[0] > now:
+            return cached[1]
+    loc = ""
+    try:
+        with urlopen(f"http://ip-api.com/json/{ip}?fields=status,regionName,country", timeout=1.5) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if payload.get("status") == "success":
+                region = (payload.get("regionName") or "").strip()
+                country = (payload.get("country") or "").strip()
+                if region and country:
+                    loc = f"{region}, {country}"
+                elif country:
+                    loc = country
+    except Exception:
+        loc = ""
+    if loc:
+        with _geo_lock:
+            _geo_cache[ip] = (now + 86400, loc)
+    return loc
+
+
 def detect_location(request: Request, timezone_name: str = "") -> str:
-    country = (
+    country_raw = (
         request.headers.get("cf-ipcountry")
         or request.headers.get("x-vercel-ip-country")
         or request.headers.get("x-country-code")
         or request.headers.get("x-geo-country")
         or ""
     ).strip()
-    city = (
-        request.headers.get("x-vercel-ip-city")
-        or request.headers.get("x-geo-city")
+    region = (
+        request.headers.get("cf-region")
+        or request.headers.get("x-vercel-ip-country-region")
+        or request.headers.get("x-geo-region")
+        or request.headers.get("x-geo-state")
         or ""
     ).strip()
-    if country and country.upper() != "XX":
-        return f"{city}, {country}" if city else country
-
-    tz = (timezone_name or "").strip()
-    if tz:
-        return tz.replace("_", " ")
+    if country_raw and country_raw.upper() != "XX":
+        country = _COUNTRY_CODE_NAMES.get(country_raw.upper(), country_raw)
+        return f"{region}, {country}" if region else country
 
     forwarded = request.headers.get("x-forwarded-for") or request.headers.get("x-real-ip") or ""
     ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "")
-    if ip in ("127.0.0.1", "::1", "localhost"):
+    geo_loc = _lookup_ip_state_country(ip)
+    if geo_loc:
+        return geo_loc
+
+    tz = (timezone_name or "").strip()
+    if tz in _TIMEZONE_LOCATIONS:
+        return _TIMEZONE_LOCATIONS[tz]
+    if "/" in tz:
+        region_part = tz.split("/", 1)[1].replace("_", " ")
+        return region_part
+
+    if _is_private_ip(ip):
         return "Localhost"
     return ip or "Unknown"
 
@@ -160,10 +243,43 @@ def record_traffic_event(
     article_slug: Optional[str] = None,
     device_name: Optional[str] = None,
     location: Optional[str] = None,
-) -> TrafficEvent:
-    source_name, source_type = classify_traffic_source(referrer=referrer, user_agent=user_agent)
+    session_id: Optional[str] = None,
+    is_heartbeat: bool = False,
+) -> Optional[TrafficEvent]:
+    now_utc = datetime.now(timezone.utc)
     resolved_device = (device_name or detect_device_name(user_agent))[:120]
     resolved_location = (location or "Unknown")[:200]
+    sid = (session_id or "").strip()[:100] or None
+
+    if sid:
+        cutoff = now_utc - timedelta(hours=12)
+        existing = (
+            db.query(TrafficEvent)
+            .filter(TrafficEvent.session_id == sid, TrafficEvent.created_at >= cutoff)
+            .order_by(TrafficEvent.created_at.desc())
+            .first()
+        )
+        if existing:
+            created = existing.created_at
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            elapsed = max(0, int((now_utc - created).total_seconds()))
+            existing.duration_seconds = max(existing.duration_seconds or 0, elapsed)
+            existing.last_seen_at = now_utc
+            if path:
+                existing.path = path[:500]
+            if article_slug:
+                existing.article_slug = article_slug[:500]
+            if existing.location in (None, "", "Unknown", "Localhost") and resolved_location not in ("Unknown", "Localhost"):
+                existing.location = resolved_location
+            db.commit()
+            db.refresh(existing)
+            return existing
+
+    if is_heartbeat:
+        return None
+
+    source_name, source_type = classify_traffic_source(referrer=referrer, user_agent=user_agent)
     ev = TrafficEvent(
         source_name=source_name[:100],
         source_type=source_type[:50],
@@ -173,6 +289,9 @@ def record_traffic_event(
         article_slug=(article_slug or "")[:500] or None,
         device_name=resolved_device,
         location=resolved_location,
+        session_id=sid,
+        duration_seconds=0,
+        last_seen_at=now_utc,
     )
     db.add(ev)
     db.commit()
@@ -185,6 +304,8 @@ class TrackVisitRequest(BaseModel):
     referrer: Optional[str] = Field(default="", max_length=1000)
     article_slug: Optional[str] = Field(default=None, max_length=500)
     timezone: Optional[str] = Field(default="", max_length=120)
+    session_id: Optional[str] = Field(default=None, max_length=100)
+    is_heartbeat: bool = False
 
 
 @router.post("/track")
@@ -203,8 +324,17 @@ def track_visit(
         article_slug=payload.article_slug,
         device_name=detect_device_name(ua),
         location=detect_location(request, payload.timezone or ""),
+        session_id=payload.session_id,
+        is_heartbeat=payload.is_heartbeat,
     )
-    return {"recorded": True, "source_name": ev.source_name, "source_type": ev.source_type}
+    if not ev:
+        return {"recorded": False}
+    return {
+        "recorded": True,
+        "source_name": ev.source_name,
+        "source_type": ev.source_type,
+        "duration_seconds": ev.duration_seconds or 0,
+    }
 
 
 @router.get("/traffic")
@@ -256,6 +386,8 @@ def get_traffic_analytics(
                 "referrer": ev.referrer,
                 "device_name": ev.device_name or detect_device_name(ev.user_agent or ""),
                 "location": ev.location or "Unknown",
+                "duration_seconds": ev.duration_seconds or 0,
+                "duration": _format_duration(ev.duration_seconds or 0),
                 "created_at": _to_ist_iso(ev.created_at),
             }
             for ev in recent_rows

@@ -178,13 +178,20 @@ export const api = {
 
   async trackVisit(payload) {
     let timezone = '';
+    let session_id = null;
     try {
       timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      session_id = sessionStorage.getItem('wt_visit_sid');
+      if (!session_id) {
+        session_id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('wt_visit_sid', session_id);
+      }
     } catch {}
     return fetchJson('/analytics/track', {
       method: 'POST',
       cache: 'no-store',
-      body: JSON.stringify({ timezone, ...payload }),
+      keepalive: Boolean(payload?.is_heartbeat),
+      body: JSON.stringify({ timezone, session_id, ...payload }),
     });
   },
 

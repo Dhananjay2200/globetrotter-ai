@@ -377,6 +377,30 @@ export default function App() {
       referrer: document.referrer || '',
       article_slug: slug,
     }).catch(() => {});
+
+    const sendDurationPing = () => {
+      api.trackVisit({
+        path,
+        article_slug: slug,
+        is_heartbeat: true,
+      }).catch(() => {});
+    };
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') sendDurationPing();
+    }, 30000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') sendDurationPing();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', sendDurationPing);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', sendDurationPing);
+    };
   }, [portal, selectedPost?.slug]);
 
   const handleOpenArchive = () => {

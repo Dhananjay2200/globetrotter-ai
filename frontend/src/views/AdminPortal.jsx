@@ -1262,6 +1262,7 @@ export default function AdminPortal({
                         <th className="py-2 pr-4">Type</th>
                         <th className="py-2 pr-4">Device</th>
                         <th className="py-2 pr-4">Location</th>
+                        <th className="py-2 pr-4">Duration</th>
                         <th className="py-2 pr-4">Path / Article</th>
                       </tr>
                     </thead>
@@ -1288,6 +1289,7 @@ export default function AdminPortal({
                           <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
                           <td className="py-2 pr-4 text-slate-200 whitespace-nowrap">{ev.device_name || 'Unknown'}</td>
                           <td className="py-2 pr-4 text-sky-300 whitespace-nowrap">{ev.location || 'Unknown'}</td>
+                          <td className="py-2 pr-4 font-mono text-emerald-300 whitespace-nowrap">{ev.duration || '0s'}</td>
                           <td className="py-2 pr-4 font-mono text-teal-400 truncate max-w-xs">{ev.path}</td>
                         </tr>
                       ))}

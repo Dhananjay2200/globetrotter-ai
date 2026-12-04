@@ -59,6 +59,9 @@ def init_db() -> bool:
                 conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
                 conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS device_name VARCHAR(120);"))
                 conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS location VARCHAR(200);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS session_id VARCHAR(100);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS duration_seconds INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;"))
                 conn.commit()
             elif "sqlite" in engine.dialect.name:
                 cols = {row[1] for row in conn.execute(text("PRAGMA table_info(articles);")).fetchall()}
@@ -71,6 +74,12 @@ def init_db() -> bool:
                     conn.execute(text("ALTER TABLE traffic_events ADD COLUMN device_name VARCHAR(120);"))
                 if "location" not in tcols:
                     conn.execute(text("ALTER TABLE traffic_events ADD COLUMN location VARCHAR(200);"))
+                if "session_id" not in tcols:
+                    conn.execute(text("ALTER TABLE traffic_events ADD COLUMN session_id VARCHAR(100);"))
+                if "duration_seconds" not in tcols:
+                    conn.execute(text("ALTER TABLE traffic_events ADD COLUMN duration_seconds INTEGER NOT NULL DEFAULT 0;"))
+                if "last_seen_at" not in tcols:
+                    conn.execute(text("ALTER TABLE traffic_events ADD COLUMN last_seen_at DATETIME;"))
                 conn.commit()
 
         logger.info("[+] Database tables successfully created / verified:")
