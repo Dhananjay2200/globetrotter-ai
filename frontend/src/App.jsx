@@ -9,10 +9,6 @@ import ArticleDetailPage from './components/ArticleDetailPage';
 import BookmarksDrawer from './components/BookmarksDrawer';
 import Footer from './components/Footer';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
-import UtilityAndNavbar from './components/portal/UtilityAndNavbar';
-import HeroLeadBlock from './components/portal/HeroLeadBlock';
-import PortalSections from './components/portal/PortalSections';
-import PortalFooter from './components/portal/PortalFooter';
 import {
   EmptyState,
   ErrorBanner,
@@ -58,17 +54,7 @@ function loadSavedBookmarks() {
 
 export default function App() {
   const [portal, setPortal] = useState(() => (isAdminLocation() ? 'admin' : 'user'));
-  const [theme, setTheme] = useState(() => {
-    const param = new URLSearchParams(window.location.search).get('theme');
-    if (param === 'light' || param === 'dark') return param;
-    return loadInitialTheme();
-  });
-  const [lang, setLang] = useState(() => {
-    const param = new URLSearchParams(window.location.search).get('lang');
-    if (param === 'en' || param === 'hi' || param === 'gu') return param;
-    return localStorage.getItem('world_tourist_lang') || 'en';
-  });
-  const [activeNavSection, setActiveNavSection] = useState('Destinations');
+  const [theme, setTheme] = useState(loadInitialTheme);
   const [posts, setPosts] = useState([]);
   const [metadata, setMetadata] = useState({ regions: [], categories: [] });
   const [loading, setLoading] = useState(true);
@@ -106,35 +92,6 @@ export default function App() {
       // Ignore storage errors
     }
   }, [theme]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-lang', lang);
-    document.documentElement.setAttribute('lang', lang);
-    try {
-      localStorage.setItem('world_tourist_lang', lang);
-    } catch {
-      // Ignore storage errors
-    }
-  }, [lang]);
-
-  const handleSelectNavSection = (secId) => {
-    setActiveNavSection(secId);
-    if (archiveView) handleCloseArchive();
-    const targetMap = {
-      Destinations: 'sec-Destinations',
-      'Visa & Travel News': 'sec-Visa',
-      Food: 'sec-Food',
-      Adventure: 'sec-Adventure',
-      Culture: 'sec-Destinations',
-      'Budget Travel': 'sec-Budget Travel',
-      Photos: 'sec-Photos',
-      Videos: 'sec-Videos',
-    };
-    const domId = targetMap[secId];
-    if (domId) {
-      setTimeout(() => document.getElementById(domId)?.scrollIntoView({ behavior: 'smooth' }), 60);
-    }
-  };
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
@@ -591,34 +548,33 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
-      <UtilityAndNavbar
-        lang={lang}
-        onChangeLang={setLang}
+      <Header
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        regions={metadata.regions}
+        categories={metadata.categories}
+        activeRegion={activeRegion}
+        onSelectRegion={setActiveRegion}
+        activeCategory={activeCategory}
+        onSelectCategory={setActiveCategory}
+        bookmarkCount={bookmarks.length}
+        onOpenBookmarks={() => setBookmarksOpen(true)}
+        onGoHome={handleResetFilters}
+        filterMode={filterMode}
+        onFilterModeChange={setFilterMode}
         theme={theme}
         onToggleTheme={toggleTheme}
-        activeSection={activeNavSection}
-        onSelectSection={handleSelectNavSection}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        bookmarksCount={bookmarks.length}
-        onOpenBookmarks={() => setBookmarksOpen(true)}
-        onGoHome={() => {
-          handleResetFilters();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        breakingPosts={posts.slice(0, 8)}
-        onOpenPost={handleOpenPost}
       />
 
-      <main className="flex-1 w-full">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {error && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <div className="mb-8">
             <ErrorBanner message={error} onRetry={loadContent} />
           </div>
         )}
 
         {loading ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+          <div className="space-y-8">
             <HeroSkeleton />
             <GridSkeleton />
           </div>
@@ -629,8 +585,8 @@ export default function App() {
             activeCategory={activeCategory}
             onReset={handleResetFilters}
           />
-        ) : archiveView || isFilteredView ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        ) : archiveView ? (
+          <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-4">
               <div className="space-y-1">
                 <button
@@ -705,28 +661,62 @@ export default function App() {
           </div>
         ) : (
           <>
-            <HeroLeadBlock
-              lang={lang}
-              leadPost={heroPost}
-              sidePosts={posts.slice(1, 5)}
+            <HeroSection
+              post={heroPost}
+              isBookmarked={isBookmarked(heroPost?.slug)}
+              onToggleBookmark={toggleBookmark}
               onOpenPost={handleOpenPost}
+              onOpenComments={async (p) => {
+                await handleOpenPost(p);
+                setTimeout(() => {
+                  document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+              }}
             />
 
-            <PortalSections
-              lang={lang}
-              posts={filteredPosts}
-              onOpenPost={handleOpenPost}
-              onSelectSection={handleSelectNavSection}
-              onOpenAll={handleOpenArchive}
-            />
+            {gridPosts.length > 0 && (
+              <>
+                <div className="flex items-baseline justify-between mb-6 pb-3 border-b border-[var(--divider)]">
+                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+                    Latest Dispatches
+                  </h2>
+                  <span className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    Showing {visiblePosts.length} of {filteredPosts.length}{' '}
+                    {filteredPosts.length === 1 ? 'story' : 'stories'}
+                  </span>
+                </div>
+
+                <EditorialGrid
+                  posts={gridPosts}
+                  isBookmarked={isBookmarked}
+                  onToggleBookmark={toggleBookmark}
+                  onOpenPost={handleOpenPost}
+                  onOpenComments={async (p) => {
+                    await handleOpenPost(p);
+                    setTimeout(() => {
+                      document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                    }, 150);
+                  }}
+                />
+
+                {!isFilteredView && filteredPosts.length > HOME_BLOG_LIMIT && (
+                  <div className="mt-10 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleOpenArchive}
+                      className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:bg-[#6A3483] hover:text-white transition-all cursor-pointer"
+                    >
+                      View More ({filteredPosts.length})
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </>
         )}
       </main>
 
-      <PortalFooter
-        lang={lang}
-        onChangeLang={setLang}
-        onSelectSection={handleSelectNavSection}
+      <Footer
         onOpenPrivacy={() => setPrivacyOpen(true)}
         onGoHome={() => {
           handleResetFilters();
