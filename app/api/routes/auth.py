@@ -287,7 +287,7 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
 
     _clear_failed_attempts(client_ip)
 
-    ttl_seconds = 86400
+    ttl_seconds = 86400 * 15
     token = generate_admin_token(settings.ADMIN_USERNAME, settings.JWT_SECRET_KEY, ttl_seconds=ttl_seconds)
 
     cookie_domain = (

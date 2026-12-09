@@ -16,20 +16,38 @@ const API_BASE = `${normalizedOrigin}/api/v1`;
 
 const LEGACY_TOKEN_KEY = 'globetrotter_admin_token';
 const LEGACY_USER_KEY = 'globetrotter_admin_user';
-
-// Held strictly in RAM so closing, refreshing, or leaving /admin always prompts login
-let inMemoryAdminToken = null;
+const ADMIN_LOGIN_AT_KEY = 'globetrotter_admin_login_at';
+const ADMIN_SESSION_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 
 function clearLegacyAdminStorage() {
   try {
     localStorage.removeItem(LEGACY_TOKEN_KEY);
     localStorage.removeItem(LEGACY_USER_KEY);
+    localStorage.removeItem(ADMIN_LOGIN_AT_KEY);
     sessionStorage.removeItem(LEGACY_TOKEN_KEY);
     sessionStorage.removeItem(LEGACY_USER_KEY);
   } catch {
     // Ignore storage access errors
   }
 }
+
+function getValidStoredAdminToken() {
+  try {
+    const token = localStorage.getItem(LEGACY_TOKEN_KEY);
+    const loginAt = Number(localStorage.getItem(ADMIN_LOGIN_AT_KEY) || 0);
+    if (token && loginAt > 0 && Date.now() - loginAt < ADMIN_SESSION_TTL_MS) {
+      return token;
+    }
+    if (token || loginAt) {
+      clearLegacyAdminStorage();
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+let inMemoryAdminToken = getValidStoredAdminToken();
 
 async function fetchJson(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
@@ -258,7 +276,7 @@ export const api = {
     return fetchJson('/auth/lockout-status', { cache: 'no-store' });
   },
 
-  // Admin Authentication (Memory-only on client so every /admin visit prompts credentials)
+  // Admin Authentication (Persisted for 15 days across reloads; cleared on Logout or 15-day expiry)
   async login(username, password) {
     clearLegacyAdminStorage();
     const data = await fetchJson('/auth/login', {
@@ -268,6 +286,12 @@ export const api = {
     });
     if (data.token) {
       inMemoryAdminToken = data.token;
+      try {
+        localStorage.setItem(LEGACY_TOKEN_KEY, data.token);
+        localStorage.setItem(ADMIN_LOGIN_AT_KEY, String(Date.now()));
+      } catch {
+        // ignore
+      }
     }
     return data;
   },
@@ -287,7 +311,7 @@ export const api = {
   },
 
   getStoredToken() {
-    clearLegacyAdminStorage();
+    inMemoryAdminToken = getValidStoredAdminToken();
     return inMemoryAdminToken;
   },
 

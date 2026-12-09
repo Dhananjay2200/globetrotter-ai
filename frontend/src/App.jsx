@@ -281,7 +281,6 @@ export default function App() {
   }, []);
 
   const exitToUserPortal = () => {
-    api.logout();
     setPortal('user');
     setSelectedPost(null);
     const targetPath = window.location.pathname.toLowerCase().includes('/admin')
