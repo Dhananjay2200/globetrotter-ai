@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bookmark, ChevronDown, Compass, Globe2, Moon, Search, Sun, Tag, X } from "lucide-react";
+import { Bookmark, ChevronDown, Compass, Globe2, Search, Tag, X } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
@@ -25,10 +25,6 @@ const css = `
   --wt-red:#D62828; --wt-teal:#0E7C86; --wt-deep:#0A3340;
   --wt-bar:#FFFFFF; --wt-bar-ink:#10242B; --wt-muted:#5B6F76;
   --wt-line:#DCE6E9; --wt-chip:#EEF4F5; --wt-strip:#0A3340; --wt-strip-ink:#EAF4F6;
-}
-[data-theme="dark"] .wt-header{
-  --wt-bar:#0F1A1E; --wt-bar-ink:#EAF2F4; --wt-muted:#93A8AF;
-  --wt-line:#223339; --wt-chip:#16262B; --wt-strip:#06191F; --wt-strip-ink:#CFE3E8;
 }
 .wt-scroll{scrollbar-width:none}
 .wt-scroll::-webkit-scrollbar{display:none}
@@ -224,21 +220,6 @@ export default function Header({
                     {bookmarkCount > 99 ? "99+" : bookmarkCount}
                   </motion.span>
                 )}
-              </AnimatePresence>
-            </IconButton>
-
-            <IconButton label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={onToggleTheme}>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={reduce ? false : { rotate: -60, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={reduce ? undefined : { rotate: 60, opacity: 0 }}
-                  transition={{ duration: 0.16, ease: EASE_OUT }}
-                  className="grid place-items-center"
-                >
-                  {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-                </motion.span>
               </AnimatePresence>
             </IconButton>
           </div>

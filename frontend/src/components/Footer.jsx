@@ -29,12 +29,6 @@ const css = `
   --f-panel:linear-gradient(135deg,#FDF4F1 0%,#F1F7F8 55%,#E6F1F3 100%);
   --f-shadow:0 10px 30px -14px rgba(10,51,64,.35);
 }
-[data-theme="dark"] .wt-footer{
-  --f-ink:#EAF2F4; --f-muted:#A7BCC2; --f-card:#14242A; --f-line:rgba(255,255,255,.10);
-  --f-red:#FF7A7A; --f-teal:#6FD0D9; --f-deep:#EAF2F4;
-  --f-panel:linear-gradient(135deg,#0F1A1E 0%,#10222A 55%,#0D1A1F 100%);
-  --f-shadow:0 10px 30px -14px rgba(0,0,0,.7);
-}
 .wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-muted);font-size:15px;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
 .wt-flink:hover{color:var(--f-red);transform:translateX(4px)}
 .wt-farrow{opacity:0;transform:translateX(-4px);transition:opacity .15s ease-out,transform .15s ease-out}
@@ -302,7 +296,18 @@ export default function Footer({
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)] sm:flex-row sm:text-left">
-          <span>&copy; {new Date().getFullYear()} Kalpit Evolution. All rights reserved.</span>
+          <span>
+            &copy; {new Date().getFullYear()}{" "}
+            <a
+              href="https://kalpitevolution.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--f-ink)] underline underline-offset-4 hover:text-[var(--f-red)]"
+            >
+              Kalpit Evolution
+            </a>
+            . All rights reserved.
+          </span>
           <button type="button" onClick={onOpenPrivacy} className="wt-flink wt-fbtn underline underline-offset-4">
             Privacy Policy
           </button>

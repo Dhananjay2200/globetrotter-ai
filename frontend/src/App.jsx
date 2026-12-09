@@ -14,20 +14,9 @@ const AdminPortal = lazy(() => import('./views/AdminPortal'));
 const ArticleDetailPage = lazy(() => import('./components/ArticleDetailPage'));
 
 const BOOKMARKS_KEY = 'world_tourist_bookmarks';
-const THEME_KEY = 'world_tourist_theme';
 const LIKED_POSTS_KEY = 'world_tourist_liked_articles';
 const HOME_FEED_LIMIT = 100;
 const ARCHIVE_PAGE_SIZE = 100;
-
-function loadInitialTheme() {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-}
 
 function isAdminLocation() {
   const hash = window.location.hash.toLowerCase();
@@ -72,7 +61,6 @@ function saveLikedIds(setObj) {
 
 export default function App() {
   const [portal, setPortal] = useState(() => (isAdminLocation() ? 'admin' : 'user'));
-  const [theme, setTheme] = useState(loadInitialTheme);
   const [posts, setPosts] = useState([]);
   const [totalPosts, setTotalPosts] = useState(0);
   const [metadata, setMetadata] = useState({ regions: [], categories: [] });
@@ -99,15 +87,8 @@ export default function App() {
   );
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Ignore storage errors
-    }
-  }, [theme]);
-
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    document.documentElement.setAttribute('data-theme', 'light');
+  }, []);
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
@@ -565,8 +546,6 @@ export default function App() {
           <AdminPortal
             onOpenArticle={handleSelectArticleFromAdmin}
             onExitAdmin={exitToUserPortal}
-            theme={theme}
-            onToggleTheme={toggleTheme}
           />
         </Suspense>
         {selectedPost && (
@@ -610,8 +589,6 @@ export default function App() {
         }}
         bookmarkCount={bookmarks.length}
         onOpenBookmarks={() => setBookmarksOpen(true)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onHome={goHome}
         headlines={headlines}
       />
