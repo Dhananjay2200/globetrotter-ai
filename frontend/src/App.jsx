@@ -544,8 +544,8 @@ export default function App() {
       <>
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm">Loading Admin Console…</div>}>
           <AdminPortal
-            onOpenArticle={handleSelectArticleFromAdmin}
-            onExitAdmin={exitToUserPortal}
+            onSelectArticle={handleSelectArticleFromAdmin}
+            onExitToUserPortal={exitToUserPortal}
           />
         </Suspense>
         {selectedPost && (

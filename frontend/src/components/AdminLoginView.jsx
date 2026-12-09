@@ -241,8 +241,9 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
         {/* Back to Blog Action */}
         <div className="pt-2 text-center">
           <button
+            type="button"
             onClick={onCancel}
-            className="text-xs text-slate-400 hover:text-teal-300 transition-colors inline-flex items-center space-x-1.5"
+            className="text-xs text-slate-400 hover:text-teal-300 transition-colors inline-flex items-center space-x-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Public Travel Blog</span>
