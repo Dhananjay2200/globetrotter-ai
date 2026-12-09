@@ -100,6 +100,15 @@ class Settings(BaseSettings):
     # Public Reader Google Sign-In
     GOOGLE_CLIENT_ID: str = ""
 
+    # SMTP Mail Configuration (for Footer Contact / Inquiry)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_USE_TLS: bool = True
+    CONTACT_TO_EMAIL: str = ""
+
     @property
     def cors_origins_list(self) -> List[str]:
         """Parses comma-separated CORS origins cleanly."""

@@ -19,6 +19,7 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
+import { api } from "../services/api";
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
 
@@ -106,20 +107,27 @@ export default function Footer({
 }) {
   const reduce = useReducedMotion();
   const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
   const [status, setStatus] = useState("idle"); // idle | sending | done | error
+  const [errorMsg, setErrorMsg] = useState("");
 
   async function submit(e) {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (!email.trim() || status === "sending") return;
     try {
       setStatus("sending");
+      setErrorMsg("");
       if (onSubscribe) {
-        await onSubscribe(email.trim());
+        await onSubscribe(email.trim(), message.trim());
+      } else {
+        await api.sendFooterContactMail(email.trim(), message.trim());
       }
       setStatus("done");
       setEmail("");
-    } catch {
+      setMessage("");
+    } catch (err) {
       setStatus("error");
+      setErrorMsg(err.message || "Could not send mail. Please try again.");
     }
   }
 
@@ -250,9 +258,17 @@ export default function Footer({
                   htmlFor="wt-news"
                   className="block text-[12px] font-bold uppercase tracking-wider text-[var(--f-teal)]"
                 >
-                  Travel stories in your inbox
+                  Send us a mail
                 </label>
-                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[var(--f-panel)] p-1.5 pl-4">
+                <input
+                  type="text"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Your message (optional)"
+                  aria-label="Your message"
+                  className="mt-2.5 h-9 w-full rounded-xl border border-[var(--f-line)] bg-[var(--f-panel)] px-3.5 text-xs text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
+                />
+                <div className="mt-2 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[var(--f-panel)] p-1.5 pl-4">
                   <input
                     id="wt-news"
                     type="email"
@@ -268,7 +284,7 @@ export default function Footer({
                   <button
                     type="submit"
                     disabled={status === "sending"}
-                    aria-label="Subscribe"
+                    aria-label="Send mail"
                     className="wt-fbtn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--f-red)] text-white transition-transform duration-150 hover:brightness-110 active:scale-95 disabled:opacity-60"
                   >
                     <ArrowRight size={18} aria-hidden="true" />
@@ -276,8 +292,8 @@ export default function Footer({
                 </div>
                 {status !== "idle" && (
                   <p role="status" className="mt-2 text-[13px] text-[var(--f-muted)]">
-                    {status === "done" && "Thanks, you are on the list for new travel dispatches."}
-                    {status === "error" && "Could not subscribe. Please try again."}
+                    {status === "done" && "Sent! Your message has been delivered."}
+                    {status === "error" && (errorMsg || "Could not send mail. Please try again.")}
                   </p>
                 )}
               </form>

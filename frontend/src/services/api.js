@@ -343,4 +343,12 @@ export const api = {
       // ignore
     }
   },
+
+  async sendFooterContactMail(email, message = '') {
+    return fetchJson('/auth/contact', {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ email, message }),
+    });
+  },
 };
