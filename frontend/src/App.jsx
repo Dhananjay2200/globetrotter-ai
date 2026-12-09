@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 import BookmarksDrawer from './components/BookmarksDrawer';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
+import ReaderLoginModal from './components/ReaderLoginModal';
 import { ErrorBanner, GridSkeleton, HeroSkeleton } from './components/States';
 import { normalizeArticle } from './lib/article';
 
@@ -82,6 +83,8 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
   const [likedIds, setLikedIds] = useState(loadLikedIds);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [reader, setReader] = useState(null);
+  const [readerLoginOpen, setReaderLoginOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(
     () => window.location.pathname.toLowerCase().includes('/privacy')
   );
@@ -262,6 +265,20 @@ export default function App() {
       window.removeEventListener('popstate', syncFromUrl);
     };
   }, [posts]);
+
+  useEffect(() => {
+    api.getReaderSession().then(setReader).catch(() => {});
+  }, []);
+
+  const handleReaderLogin = useCallback((user) => {
+    setReader(user);
+    setReaderLoginOpen(false);
+  }, []);
+
+  const handleReaderLogout = useCallback(async () => {
+    await api.logoutReader();
+    setReader(null);
+  }, []);
 
   const exitToUserPortal = () => {
     api.logout();
@@ -591,6 +608,9 @@ export default function App() {
         onOpenBookmarks={() => setBookmarksOpen(true)}
         onHome={goHome}
         headlines={headlines}
+        reader={reader}
+        onOpenLogin={() => setReaderLoginOpen(true)}
+        onLogoutReader={handleReaderLogout}
       />
 
       <main className="flex-1">
@@ -685,6 +705,12 @@ export default function App() {
       <PrivacyPolicyModal
         open={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
+      />
+
+      <ReaderLoginModal
+        open={readerLoginOpen}
+        onClose={() => setReaderLoginOpen(false)}
+        onSuccess={handleReaderLogin}
       />
     </div>
   );

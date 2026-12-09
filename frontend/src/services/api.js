@@ -290,4 +290,33 @@ export const api = {
     clearLegacyAdminStorage();
     return inMemoryAdminToken;
   },
+
+  // Public Reader Google Sign-In
+  async getGoogleAuthConfig() {
+    return fetchJson('/auth/google/config', { cache: 'no-store' });
+  },
+
+  async loginReaderWithGoogle(credential) {
+    return fetchJson('/auth/google', {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ credential }),
+    });
+  },
+
+  async getReaderSession() {
+    return fetchJson('/auth/reader/me', { cache: 'no-store' });
+  },
+
+  async logoutReader() {
+    try {
+      await fetch(`${API_BASE}/auth/reader/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+    } catch {
+      // ignore
+    }
+  },
 };

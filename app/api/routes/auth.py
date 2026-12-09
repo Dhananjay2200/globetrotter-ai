@@ -352,3 +352,161 @@ def verify_session(authorization: Optional[str] = Header(None)):
         )
 
     return VerifyResponse(valid=True, username=username)
+
+
+# ==============================================================================
+# PUBLIC READER GOOGLE SIGN-IN
+# ==============================================================================
+
+READER_COOKIE_NAME = "worldtourism_reader_session"
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str
+
+
+def _verify_google_id_token(credential: str, client_id: str) -> dict:
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+
+        return id_token.verify_oauth2_token(
+            credential, google_requests.Request(), client_id
+        )
+    except ImportError:
+        import requests as http_requests
+
+        resp = http_requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": credential},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            raise ValueError("Invalid Google token")
+        claims = resp.json()
+        if claims.get("aud") != client_id:
+            raise ValueError("Token audience mismatch")
+        if str(claims.get("email_verified")).lower() != "true":
+            raise ValueError("Email not verified")
+        claims["email_verified"] = True
+        return claims
+
+
+def _sign_reader_token(user_id: int, email: str, secret: str, expires_seconds: int = 86400 * 7) -> str:
+    payload = {
+        "sub": email,
+        "role": "READER",
+        "user_id": user_id,
+        "exp": int(time.time()) + expires_seconds,
+    }
+    payload_b64 = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
+    sig = hmac.new(secret.encode(), payload_b64.encode(), hashlib.sha256).hexdigest()
+    return f"{payload_b64}.{sig}"
+
+
+def _verify_reader_token(token: str, secret: str) -> Optional[dict]:
+    try:
+        payload_b64, sig = token.split(".", 1)
+        expected = hmac.new(secret.encode(), payload_b64.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        padded = payload_b64 + "=" * (-len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+        if payload.get("role") != "READER" or int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        return payload
+    except Exception:
+        return None
+
+
+@router.get("/google/config")
+def google_auth_config():
+    from app.config import Settings
+
+    cfg = Settings()
+    return {"client_id": cfg.GOOGLE_CLIENT_ID or ""}
+
+
+@router.post("/google")
+def google_login(req: GoogleLoginRequest, response: Response):
+    from app.config import Settings
+    from app.database.models import ReaderUser
+    from app.database.session import SessionLocal
+
+    cfg = Settings()
+    if not cfg.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=503,
+            detail="Google sign-in is not configured yet (set GOOGLE_CLIENT_ID in .env).",
+        )
+    try:
+        claims = _verify_google_id_token(req.credential, cfg.GOOGLE_CLIENT_ID)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Google sign-in could not be verified.") from exc
+
+    email = (claims.get("email") or "").strip().lower()
+    if not email or not claims.get("email_verified") or not claims.get("sub"):
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+
+    db = SessionLocal()
+    try:
+        user = db.query(ReaderUser).filter(ReaderUser.email == email).first()
+        if not user:
+            user = ReaderUser(email=email, name=claims.get("name"), google_sub=claims["sub"])
+            db.add(user)
+        elif user.google_sub and user.google_sub != claims["sub"]:
+            raise HTTPException(status_code=409, detail="This email is linked to a different Google account.")
+        else:
+            user.google_sub = claims["sub"]
+            user.name = user.name or claims.get("name")
+        db.commit()
+        db.refresh(user)
+        token = _sign_reader_token(user.id, user.email, cfg.JWT_SECRET_KEY)
+        cookie_domain = cfg.COOKIE_DOMAIN if cfg.APP_ENV == "production" and cfg.COOKIE_DOMAIN else None
+        response.set_cookie(
+            key=READER_COOKIE_NAME,
+            value=token,
+            httponly=True,
+            secure=cfg.cookie_secure_flag,
+            samesite=cfg.COOKIE_SAMESITE,
+            domain=cookie_domain,
+            max_age=86400 * 7,
+            path="/",
+        )
+        return {"user": {"email": user.email, "name": user.name or ""}}
+    finally:
+        db.close()
+
+
+@router.get("/reader/me")
+def reader_me(request: Request):
+    from app.config import Settings
+    from app.database.models import ReaderUser
+    from app.database.session import SessionLocal
+
+    cfg = Settings()
+    token = request.cookies.get(READER_COOKIE_NAME)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not signed in.")
+    claims = _verify_reader_token(token, cfg.JWT_SECRET_KEY)
+    if not claims:
+        raise HTTPException(status_code=401, detail="Session expired.")
+
+    db = SessionLocal()
+    try:
+        user = db.query(ReaderUser).filter(ReaderUser.id == claims.get("user_id")).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="Session expired.")
+        return {"email": user.email, "name": user.name or ""}
+    finally:
+        db.close()
+
+
+@router.post("/reader/logout")
+def reader_logout(response: Response):
+    from app.config import Settings
+
+    cfg = Settings()
+    cookie_domain = cfg.COOKIE_DOMAIN if cfg.APP_ENV == "production" and cfg.COOKIE_DOMAIN else None
+    response.delete_cookie(key=READER_COOKIE_NAME, domain=cookie_domain, path="/")
+    return {"status": "logged_out"}

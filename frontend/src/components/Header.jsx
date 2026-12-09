@@ -78,6 +78,9 @@ export default function Header({
   onToggleTheme = () => {},
   onHome = () => {},
   headlines = [],
+  reader = null,
+  onOpenLogin,
+  onLogoutReader,
 }) {
   const reduce = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
@@ -222,6 +225,25 @@ export default function Header({
                 )}
               </AnimatePresence>
             </IconButton>
+
+            {reader ? (
+              <button
+                type="button"
+                onClick={onLogoutReader}
+                title={`Signed in as ${reader.email} (click to sign out)`}
+                className="h-9 px-3.5 rounded-full border border-[var(--wt-teal)] bg-[var(--wt-chip)] text-xs font-semibold text-[var(--wt-deep)] hover:opacity-85 transition cursor-pointer truncate max-w-[140px]"
+              >
+                {reader.name || reader.email.split('@')[0]}
+              </button>
+            ) : onOpenLogin && (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="h-9 px-4 rounded-full bg-[var(--wt-deep)] text-white text-xs font-semibold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
+              >
+                Sign in
+              </button>
+            )}
           </div>
         </motion.div>
 

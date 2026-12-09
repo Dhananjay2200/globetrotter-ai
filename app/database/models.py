@@ -281,3 +281,14 @@ class TrafficEvent(Base):
 
     def __repr__(self):
         return f"<TrafficEvent(id={self.id}, source='{self.source_name}', path='{self.path}')>"
+
+
+class ReaderUser(Base):
+    """Public reader signed in with Google Mail ID."""
+    __tablename__ = "reader_users"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    email = Column(String(320), unique=True, nullable=False, index=True)
+    name = Column(String(160), nullable=True)
+    google_sub = Column(String(120), unique=True, nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = "admin123"
     JWT_SECRET_KEY: str = "globetrotter-super-secret-admin-key-2026"
 
+    # Public Reader Google Sign-In
+    GOOGLE_CLIENT_ID: str = ""
+
     @property
     def cors_origins_list(self) -> List[str]:
         """Parses comma-separated CORS origins cleanly."""
