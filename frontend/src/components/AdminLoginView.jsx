@@ -12,7 +12,7 @@ function formatCountdown(totalSec) {
 }
 
 export default function AdminLoginView({ onLoginSuccess, onCancel }) {
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -163,7 +163,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           
           {/* Username Field */}
           <div>
@@ -178,6 +178,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
                 disabled={isLocked || loading}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter admin username"
+                autoComplete="off"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono disabled:opacity-50"
                 required
               />
@@ -197,6 +198,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
                 disabled={isLocked || loading}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
+                autoComplete="new-password"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono disabled:opacity-50"
                 required
               />
