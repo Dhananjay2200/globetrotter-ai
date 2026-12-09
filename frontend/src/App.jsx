@@ -1,23 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, ArrowUp } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './services/api';
-import AdminPortal from './views/AdminPortal';
 import Header from './components/Header';
-import HeroSection from './components/HeroSection';
-import EditorialGrid from './components/EditorialGrid';
-import ArticleDetailPage from './components/ArticleDetailPage';
-import BookmarksDrawer from './components/BookmarksDrawer';
+import HomeView from './views/HomeView';
+import StoriesArchive from './views/StoriesArchive';
 import Footer from './components/Footer';
+import ScrollToTop from './components/ScrollToTop';
+import BookmarksDrawer from './components/BookmarksDrawer';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
-import {
-  EmptyState,
-  ErrorBanner,
-  GridSkeleton,
-  HeroSkeleton,
-} from './components/States';
+import { ErrorBanner, GridSkeleton, HeroSkeleton } from './components/States';
+import { normalizeArticle } from './lib/article';
+
+const AdminPortal = lazy(() => import('./views/AdminPortal'));
+const ArticleDetailPage = lazy(() => import('./components/ArticleDetailPage'));
 
 const BOOKMARKS_KEY = 'world_tourist_bookmarks';
 const THEME_KEY = 'world_tourist_theme';
+const LIKED_POSTS_KEY = 'world_tourist_liked_articles';
+const HOME_FEED_LIMIT = 100;
+const ARCHIVE_PAGE_SIZE = 100;
 
 function loadInitialTheme() {
   try {
@@ -52,33 +52,47 @@ function loadSavedBookmarks() {
   }
 }
 
+function loadLikedIds() {
+  try {
+    const raw = localStorage.getItem(LIKED_POSTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLikedIds(setObj) {
+  try {
+    localStorage.setItem(LIKED_POSTS_KEY, JSON.stringify(Array.from(setObj)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [portal, setPortal] = useState(() => (isAdminLocation() ? 'admin' : 'user'));
   const [theme, setTheme] = useState(loadInitialTheme);
   const [posts, setPosts] = useState([]);
+  const [totalPosts, setTotalPosts] = useState(0);
   const [metadata, setMetadata] = useState({ regions: [], categories: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterMode, setFilterMode] = useState('regions'); // 'regions' | 'categories'
-  const [activeRegion, setActiveRegion] = useState('All');
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeRegion, setActiveRegion] = useState('');
+  const [activeCategory, setActiveCategory] = useState('');
   const [archiveView, setArchiveView] = useState(() => window.location.hash === '#stories');
   const [storiesPage, setStoriesPage] = useState(1);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [archivePosts, setArchivePosts] = useState([]);
+  const [archiveTotal, setArchiveTotal] = useState(0);
+  const [archiveLoading, setArchiveLoading] = useState(false);
 
-  useEffect(() => {
-    const onScroll = () => setShowScrollTop((window.scrollY || 0) > 360);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Detail View, Privacy Modal & Bookmarks States
+  // Detail View, Privacy Modal, Likes & Bookmarks States
   const [selectedPost, setSelectedPost] = useState(null);
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
+  const [likedIds, setLikedIds] = useState(loadLikedIds);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(
     () => window.location.pathname.toLowerCase().includes('/privacy')
@@ -97,7 +111,7 @@ export default function App() {
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
-      api.getFeed({ limit: 1000, offset: 0 }),
+      api.getFeed({ limit: HOME_FEED_LIMIT, offset: 0 }),
       api.getMetadata().catch(() => null),
     ]);
 
@@ -107,15 +121,12 @@ export default function App() {
       ? metaData.tourism_categories
       : [];
 
-    const postRegions = Array.from(
-      new Set(fetchedPosts.map((p) => p.region).filter(Boolean))
-    );
-    const postCategories = Array.from(
-      new Set(fetchedPosts.map((p) => p.category).filter(Boolean))
-    );
+    const postRegions = Array.from(new Set(fetchedPosts.map((p) => p.region).filter(Boolean)));
+    const postCategories = Array.from(new Set(fetchedPosts.map((p) => p.category).filter(Boolean)));
 
     return {
       fetchedPosts,
+      total: Number(feedData?.total ?? fetchedPosts.length),
       regions: apiRegions.length > 0 ? apiRegions : postRegions,
       categories: apiCategories.length > 0 ? apiCategories : postCategories,
     };
@@ -127,6 +138,7 @@ export default function App() {
     try {
       const data = await fetchAndSyncContent();
       setPosts(data.fetchedPosts);
+      setTotalPosts(data.total);
       setMetadata({ regions: data.regions, categories: data.categories });
     } catch (err) {
       setError(err?.message || 'Unable to connect to the backend service.');
@@ -141,6 +153,7 @@ export default function App() {
       .then((data) => {
         if (!active) return;
         setPosts(data.fetchedPosts);
+        setTotalPosts(data.total);
         setMetadata({ regions: data.regions, categories: data.categories });
         setError(null);
       })
@@ -156,7 +169,38 @@ export default function App() {
     };
   }, [fetchAndSyncContent]);
 
-  // Silent live feed sync: automatically detects new Autopilot articles every 15s & on tab focus
+  // Server-paged archive loader for #stories
+  useEffect(() => {
+    if (portal !== 'user' || !archiveView) return;
+    let active = true;
+    setArchiveLoading(true);
+    const offset = (storiesPage - 1) * ARCHIVE_PAGE_SIZE;
+    api
+      .getFeed({
+        category: activeCategory || null,
+        limit: ARCHIVE_PAGE_SIZE,
+        offset,
+      })
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.posts) ? res.posts : [];
+        setArchivePosts(list);
+        setArchiveTotal(Number(res?.total ?? list.length));
+      })
+      .catch(() => {
+        if (!active) return;
+        setArchivePosts(posts);
+        setArchiveTotal(totalPosts || posts.length);
+      })
+      .finally(() => {
+        if (active) setArchiveLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [portal, archiveView, storiesPage, activeCategory, posts, totalPosts]);
+
+  // Silent live feed sync every 15s & on tab focus
   useEffect(() => {
     if (portal !== 'user') return undefined;
 
@@ -171,10 +215,11 @@ export default function App() {
           const nextSig = data.fetchedPosts.map((p) => `${p.slug}:${p.published_at || ''}`).join('|');
           return prevSig === nextSig ? prev : data.fetchedPosts;
         });
+        setTotalPosts(data.total);
         setMetadata({ regions: data.regions, categories: data.categories });
         setError(null);
       } catch {
-        // Silent background refresh keeps existing view intact on transient network blips
+        // Keep existing view intact on transient network blips
       }
     };
 
@@ -193,7 +238,7 @@ export default function App() {
     };
   }, [portal, fetchAndSyncContent]);
 
-  // Sync URL navigation (/admin, #admin, #post/<slug>)
+  // Sync URL navigation (/admin, #admin, #stories, #post/<slug>, /article/<slug>, /blog/<slug>)
   useEffect(() => {
     const syncFromUrl = async () => {
       if (isAdminLocation()) {
@@ -203,19 +248,25 @@ export default function App() {
 
       setPortal('user');
       const hash = window.location.hash;
+      const path = window.location.pathname;
       setArchiveView(hash === '#stories');
+
+      let slug = null;
       if (hash.startsWith('#post/')) {
-        const slug = decodeURIComponent(hash.slice('#post/'.length));
-        const localMatch = posts.find((p) => p.slug === slug);
-        if (localMatch) {
-          setSelectedPost(localMatch);
-          return;
-        }
+        slug = decodeURIComponent(hash.slice('#post/'.length));
+      } else if (path.startsWith('/article/')) {
+        slug = decodeURIComponent(path.slice('/article/'.length).replace(/\/+$/, ''));
+      } else if (path.startsWith('/blog/')) {
+        slug = decodeURIComponent(path.slice('/blog/'.length).replace(/\/+$/, ''));
+      }
+
+      if (slug) {
         try {
           const singlePost = await api.getPostBySlug(slug);
           setSelectedPost(singlePost);
         } catch {
-          setSelectedPost(null);
+          const localMatch = posts.find((p) => p.slug === slug);
+          setSelectedPost(localMatch || null);
         }
       } else {
         setSelectedPost(null);
@@ -231,7 +282,6 @@ export default function App() {
     };
   }, [posts]);
 
-  // Exit from Admin back to World Tourist public portal (clears admin session so re-entry prompts login)
   const exitToUserPortal = () => {
     api.logout();
     setPortal('user');
@@ -243,7 +293,6 @@ export default function App() {
     loadContent();
   };
 
-  // Preview or open article triggered from AdminPortal
   const handleSelectArticleFromAdmin = async (article) => {
     try {
       if (article.status === 'published' && article.slug) {
@@ -253,6 +302,7 @@ export default function App() {
         const detail = await api.getArticleDetail(article.id);
         setSelectedPost({
           id: detail.id,
+          article_id: detail.id,
           title: detail.title,
           slug: detail.slug,
           destination: detail.destination || 'Global',
@@ -296,14 +346,12 @@ export default function App() {
     }
   };
 
-  // Client-side bookmark persistence in localStorage
-  const toggleBookmark = useCallback((post) => {
+  const toggleBookmark = useCallback((item) => {
+    const post = item?.raw || item;
     if (!post?.slug) return;
     setBookmarks((prev) => {
       const exists = prev.some((b) => b.slug === post.slug);
-      const next = exists
-        ? prev.filter((b) => b.slug !== post.slug)
-        : [post, ...prev];
+      const next = exists ? prev.filter((b) => b.slug !== post.slug) : [post, ...prev];
       try {
         localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
       } catch {
@@ -318,16 +366,83 @@ export default function App() {
     [bookmarks]
   );
 
-  // Filter stories by region, category, and search query
+  const isArticleLiked = useCallback(
+    (item) => {
+      const post = item?.raw || item;
+      const artId = post?.article_id ?? post?.id ?? item?.articleId;
+      return Boolean((artId && likedIds.has(artId)) || (post?.slug && likedIds.has(post.slug)));
+    },
+    [likedIds]
+  );
+
+  const handleLikeArticle = useCallback(
+    async (item) => {
+      const post = item?.raw || item;
+      const artId = post?.article_id ?? post?.id ?? item?.articleId;
+      const slug = post?.slug ?? item?.slug;
+      const key = artId || slug;
+      if (!key) return;
+
+      const currentlyLiked = isArticleLiked(item);
+      const action = currentlyLiked ? 'unlike' : 'like';
+      const delta = currentlyLiked ? -1 : 1;
+
+      setLikedIds((prev) => {
+        const next = new Set(prev);
+        if (currentlyLiked) {
+          if (artId) next.delete(artId);
+          if (slug) next.delete(slug);
+        } else {
+          if (artId) next.add(artId);
+          if (slug) next.add(slug);
+        }
+        saveLikedIds(next);
+        return next;
+      });
+
+      const applyDelta = (list) =>
+        list.map((p) =>
+          p.slug === slug
+            ? { ...p, likes_count: Math.max(0, Number(p.likes_count || 0) + delta) }
+            : p
+        );
+      setPosts(applyDelta);
+      setArchivePosts(applyDelta);
+
+      if (artId && Number.isFinite(Number(artId))) {
+        try {
+          const res = await api.likeArticle(Number(artId), action);
+          if (typeof res?.likes_count === 'number') {
+            const syncExact = (list) =>
+              list.map((p) => (p.slug === slug ? { ...p, likes_count: res.likes_count } : p));
+            setPosts(syncExact);
+            setArchivePosts(syncExact);
+          }
+        } catch {
+          // Keep optimistic state if network blips
+        }
+      }
+    },
+    [isArticleLiked]
+  );
+
+  const handleShareArticle = useCallback(async (item) => {
+    const post = item?.raw || item;
+    const artId = post?.article_id ?? post?.id ?? item?.articleId;
+    if (artId && Number.isFinite(Number(artId))) {
+      try {
+        await api.shareArticle(Number(artId));
+      } catch {
+        // Non-fatal
+      }
+    }
+  }, []);
+
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return posts.filter((post) => {
-      if (activeRegion !== 'All' && post.region !== activeRegion) {
-        return false;
-      }
-      if (activeCategory !== 'All' && post.category !== activeCategory) {
-        return false;
-      }
+      if (activeRegion && post.region !== activeRegion) return false;
+      if (activeCategory && post.category !== activeCategory) return false;
       if (!q) return true;
       const haystack = [
         post.title,
@@ -345,7 +460,8 @@ export default function App() {
     });
   }, [posts, activeRegion, activeCategory, searchQuery]);
 
-  const handleOpenPost = async (post) => {
+  const handleOpenPost = async (item) => {
+    const post = item?.raw || item;
     if (!post?.slug) return;
     setSelectedPost(post);
     window.location.hash = `post/${encodeURIComponent(post.slug)}`;
@@ -356,7 +472,7 @@ export default function App() {
         setSelectedPost(fresh);
       }
     } catch {
-      // Already displaying feed post cleanly
+      // Keep partial post if offline
     }
   };
 
@@ -364,12 +480,14 @@ export default function App() {
     setSelectedPost(null);
     if (window.location.hash.startsWith('#post/')) {
       window.history.pushState('', document.title, window.location.pathname + window.location.search);
+    } else if (window.location.pathname.startsWith('/article/') || window.location.pathname.startsWith('/blog/')) {
+      window.history.pushState('', document.title, '/');
     }
   };
 
-  // Track public site & article visits (ChatGPT, Google, Perplexity, Direct, etc.)
+  // Track public site & article visits
   useEffect(() => {
-    if (portal !== 'user') return;
+    if (portal !== 'user') return undefined;
     const slug = selectedPost?.slug || null;
     const qs = window.location.search || '';
     const path = `${slug ? `/blog/${slug}` : window.location.pathname || '/'}${qs}`;
@@ -404,350 +522,193 @@ export default function App() {
     };
   }, [portal, selectedPost?.slug]);
 
-  const handleOpenArchive = () => {
+  const goHome = useCallback(() => {
+    setSelectedPost(null);
+    setArchiveView(false);
+    setStoriesPage(1);
+    setActiveRegion('');
+    setActiveCategory('');
+    setSearchQuery('');
+    if (window.location.hash || window.location.pathname !== '/') {
+      window.history.pushState('', document.title, '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const goToStories = useCallback(() => {
+    setSelectedPost(null);
     setStoriesPage(1);
     setArchiveView(true);
     window.location.hash = 'stories';
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleCloseArchive = () => {
-    setArchiveView(false);
-    if (window.location.hash === '#stories') {
-      window.history.pushState('', document.title, window.location.pathname + window.location.search);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const headlines = useMemo(
+    () =>
+      posts.slice(0, 8).map((p) => ({
+        title: p.title,
+        onClick: () => handleOpenPost(p),
+      })),
+    [posts]
+  );
 
-  const handleResetFilters = () => {
-    setSearchQuery('');
-    setActiveRegion('All');
-    setActiveCategory('All');
-    setStoriesPage(1);
-    if (archiveView) handleCloseArchive();
-    handleClosePost();
-  };
+  const normalizedArchive = useMemo(
+    () => (archivePosts.length ? archivePosts : filteredPosts).map(normalizeArticle),
+    [archivePosts, filteredPosts]
+  );
 
-  const handleHeaderSearchChange = (q) => {
-    setSearchQuery(q);
-    if (selectedPost) handleClosePost();
-  };
-
-  const handleHeaderSelectRegion = (reg) => {
-    setActiveRegion(reg);
-    if (selectedPost) handleClosePost();
-  };
-
-  const handleHeaderSelectCategory = (cat) => {
-    setActiveCategory(cat);
-    if (selectedPost) handleClosePost();
-  };
-
-  const relatedPosts = useMemo(() => {
-    if (!selectedPost) return [];
-    return posts
-      .filter((p) => p.slug !== selectedPost.slug)
-      .sort((a, b) => {
-        const aScore =
-          (a.region === selectedPost.region ? 2 : 0) +
-          (a.category === selectedPost.category ? 1 : 0);
-        const bScore =
-          (b.region === selectedPost.region ? 2 : 0) +
-          (b.category === selectedPost.category ? 1 : 0);
-        return bScore - aScore;
-      })
-      .slice(0, 3);
-  }, [posts, selectedPost]);
-
-  // Article Detail View (accessible both from World Tourist feed and Admin preview)
-  if (selectedPost) {
-    return (
-      <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
-        <Header
-          searchQuery={searchQuery}
-          onSearchChange={handleHeaderSearchChange}
-          regions={metadata.regions}
-          categories={metadata.categories}
-          activeRegion={activeRegion}
-          onSelectRegion={handleHeaderSelectRegion}
-          activeCategory={activeCategory}
-          onSelectCategory={handleHeaderSelectCategory}
-          bookmarkCount={bookmarks.length}
-          onOpenBookmarks={() => setBookmarksOpen(true)}
-          onGoHome={handleResetFilters}
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-        <ArticleDetailPage
-          post={selectedPost}
-          relatedPosts={relatedPosts}
-          isBookmarked={isBookmarked(selectedPost.slug)}
-          onToggleBookmark={toggleBookmark}
-          onBack={handleClosePost}
-          onOpenPost={handleOpenPost}
-        />
-        <Footer
-          onOpenPrivacy={() => setPrivacyOpen(true)}
-          onGoHome={() => {
-            handleResetFilters();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
-        <BookmarksDrawer
-          isOpen={bookmarksOpen}
-          bookmarks={bookmarks}
-          onClose={() => setBookmarksOpen(false)}
-          onSelectPost={handleOpenPost}
-          onRemoveBookmark={toggleBookmark}
-        />
-        <PrivacyPolicyModal
-          isOpen={privacyOpen}
-          onClose={() => setPrivacyOpen(false)}
-        />
-      </div>
-    );
-  }
-
-  // Hidden Admin View (reachable directly via /admin or #admin URL)
+  // Admin Portal
   if (portal === 'admin') {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        <AdminPortal
-          onSelectArticle={handleSelectArticleFromAdmin}
-          onExitToUserPortal={exitToUserPortal}
-        />
-      </div>
+      <>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm">Loading Admin Console…</div>}>
+          <AdminPortal
+            onOpenArticle={handleSelectArticleFromAdmin}
+            onExitAdmin={exitToUserPortal}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
+        {selectedPost && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--wt-page)]">
+            <Suspense fallback={<div className="p-8 text-center">Loading article…</div>}>
+              <ArticleDetailPage
+                post={selectedPost}
+                relatedPosts={posts.filter((p) => p.slug !== selectedPost.slug).slice(0, 3)}
+                isBookmarked={isBookmarked(selectedPost.slug)}
+                onToggleBookmark={() => toggleBookmark(selectedPost)}
+                onBack={() => setSelectedPost(null)}
+                onOpenPost={handleOpenPost}
+              />
+            </Suspense>
+          </div>
+        )}
+      </>
     );
   }
 
-  const isFilteredView =
-    Boolean(searchQuery.trim()) ||
-    activeRegion !== 'All' ||
-    activeCategory !== 'All';
-  const HOME_BLOG_LIMIT = 8;
-  const STORIES_PER_PAGE = 100;
-  const visiblePosts = !isFilteredView
-    ? filteredPosts.slice(0, HOME_BLOG_LIMIT)
-    : filteredPosts;
-
-  const totalStoryPages = Math.max(1, Math.ceil(filteredPosts.length / STORIES_PER_PAGE));
-  const safeStoryPage = Math.min(storiesPage, totalStoryPages);
-  const storyStart = (safeStoryPage - 1) * STORIES_PER_PAGE;
-  const archivePosts = filteredPosts.slice(storyStart, storyStart + STORIES_PER_PAGE);
-
-  const changeStoryPage = (nextPage) => {
-    const clamped = Math.max(1, Math.min(nextPage, totalStoryPages));
-    setStoriesPage(clamped);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const heroPost = visiblePosts[0] || null;
-  const gridPosts = visiblePosts.slice(1);
-
+  // Public World Tourist View
   return (
-    <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Header
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          if (selectedPost) handleClosePost();
+        }}
         regions={metadata.regions}
         categories={metadata.categories}
-        activeRegion={activeRegion}
-        onSelectRegion={setActiveRegion}
-        activeCategory={activeCategory}
-        onSelectCategory={setActiveCategory}
+        selectedRegion={activeRegion}
+        onRegionChange={(val) => {
+          setActiveRegion(val);
+          if (selectedPost) handleClosePost();
+        }}
+        selectedCategory={activeCategory}
+        onCategoryChange={(val) => {
+          setActiveCategory(val);
+          if (selectedPost) handleClosePost();
+        }}
         bookmarkCount={bookmarks.length}
         onOpenBookmarks={() => setBookmarksOpen(true)}
-        onGoHome={handleResetFilters}
-        filterMode={filterMode}
-        onFilterModeChange={setFilterMode}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onHome={goHome}
+        headlines={headlines}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-        {error && (
-          <div className="mb-8">
+      <main className="flex-1">
+        {selectedPost ? (
+          <Suspense fallback={<div className="wt-container py-10"><HeroSkeleton /></div>}>
+            <ArticleDetailPage
+              post={selectedPost}
+              relatedPosts={posts.filter((p) => p.slug !== selectedPost.slug).slice(0, 3)}
+              isBookmarked={isBookmarked(selectedPost.slug)}
+              onToggleBookmark={() => toggleBookmark(selectedPost)}
+              onBack={handleClosePost}
+              onOpenPost={handleOpenPost}
+            />
+          </Suspense>
+        ) : error ? (
+          <div className="wt-container py-10">
             <ErrorBanner message={error} onRetry={loadContent} />
           </div>
-        )}
-
-        {loading ? (
-          <div className="space-y-8">
+        ) : loading ? (
+          <div className="wt-container py-8 space-y-10">
             <HeroSkeleton />
             <GridSkeleton />
           </div>
-        ) : filteredPosts.length === 0 ? (
-          <EmptyState
-            searchQuery={searchQuery}
-            activeRegion={activeRegion}
-            activeCategory={activeCategory}
-            onReset={handleResetFilters}
-          />
         ) : archiveView ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-4">
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={handleCloseArchive}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F2B84B] hover:underline cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Home</span>
-                </button>
-                <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--text-primary)]">
-                  All World Tourism Stories
-                </h1>
-              </div>
-
-              <span className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                Showing {filteredPosts.length === 0 ? 0 : storyStart + 1}–{Math.min(storyStart + STORIES_PER_PAGE, filteredPosts.length)} of {filteredPosts.length} stories · Page {safeStoryPage} of {totalStoryPages}
-              </span>
+          archiveLoading && archivePosts.length === 0 ? (
+            <div className="wt-container py-8">
+              <GridSkeleton />
             </div>
-
-            <EditorialGrid
-              posts={archivePosts}
+          ) : (
+            <StoriesArchive
+              articles={normalizedArchive}
+              total={archiveTotal || normalizedArchive.length}
+              page={storiesPage}
+              pageSize={ARCHIVE_PAGE_SIZE}
+              onPageChange={setStoriesPage}
+              onBack={goHome}
               isBookmarked={isBookmarked}
+              isLiked={isArticleLiked}
+              onOpen={handleOpenPost}
               onToggleBookmark={toggleBookmark}
-              onOpenPost={handleOpenPost}
-              onOpenComments={async (p) => {
-                await handleOpenPost(p);
-                setTimeout(() => {
-                  document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
-                }, 150);
-              }}
+              onLike={handleLikeArticle}
+              onShare={handleShareArticle}
             />
-
-            {totalStoryPages > 1 && (
-              <nav aria-label="Stories Pagination" className="pt-6 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => changeStoryPage(safeStoryPage - 1)}
-                  disabled={safeStoryPage <= 1}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Prev</span>
-                </button>
-
-                {Array.from({ length: totalStoryPages }, (_, i) => i + 1).map((pageNum) => (
-                  <button
-                    key={pageNum}
-                    type="button"
-                    onClick={() => changeStoryPage(pageNum)}
-                    className={`w-9 h-9 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                      pageNum === safeStoryPage
-                        ? 'bg-[#6A3483] text-white'
-                        : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() => changeStoryPage(safeStoryPage + 1)}
-                  disabled={safeStoryPage >= totalStoryPages}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </nav>
-            )}
-          </div>
+          )
         ) : (
-          <>
-            <HeroSection
-              post={heroPost}
-              isBookmarked={isBookmarked(heroPost?.slug)}
-              onToggleBookmark={toggleBookmark}
-              onOpenPost={handleOpenPost}
-              onOpenComments={async (p) => {
-                await handleOpenPost(p);
-                setTimeout(() => {
-                  document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
-                }, 150);
-              }}
-            />
-
-            {gridPosts.length > 0 && (
-              <>
-                <div className="flex items-baseline justify-between mb-6 pb-3 border-b border-[var(--divider)]">
-                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-                    Latest Dispatches
-                  </h2>
-                  <span className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                    Showing {visiblePosts.length} of {filteredPosts.length}{' '}
-                    {filteredPosts.length === 1 ? 'story' : 'stories'}
-                  </span>
-                </div>
-
-                <EditorialGrid
-                  posts={gridPosts}
-                  isBookmarked={isBookmarked}
-                  onToggleBookmark={toggleBookmark}
-                  onOpenPost={handleOpenPost}
-                  onOpenComments={async (p) => {
-                    await handleOpenPost(p);
-                    setTimeout(() => {
-                      document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 150);
-                  }}
-                />
-
-                {!isFilteredView && filteredPosts.length > HOME_BLOG_LIMIT && (
-                  <div className="mt-10 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={handleOpenArchive}
-                      className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:bg-[#6A3483] hover:text-white transition-all cursor-pointer"
-                    >
-                      View More ({filteredPosts.length})
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </>
+          <HomeView
+            articles={filteredPosts}
+            visibleCount={12}
+            onViewMore={goToStories}
+            isBookmarked={isBookmarked}
+            isLiked={isArticleLiked}
+            onOpen={handleOpenPost}
+            onToggleBookmark={toggleBookmark}
+            onLike={handleLikeArticle}
+            onShare={handleShareArticle}
+          />
         )}
       </main>
 
       <Footer
-        onOpenPrivacy={() => setPrivacyOpen(true)}
-        onGoHome={() => {
-          handleResetFilters();
+        categories={metadata.categories}
+        onCategoryClick={(c) => {
+          setActiveCategory(c);
+          setArchiveView(false);
+          setSelectedPost(null);
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onAllStories={goToStories}
+        onHome={goHome}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+        social={{
+          youtube: import.meta.env.VITE_YOUTUBE_URL || 'https://www.youtube.com',
+          instagram: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com',
+          facebook: import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com',
+          x: import.meta.env.VITE_X_URL || 'https://x.com',
         }}
       />
 
+      <ScrollToTop />
+
       <BookmarksDrawer
-        isOpen={bookmarksOpen}
+        open={bookmarksOpen}
         bookmarks={bookmarks}
         onClose={() => setBookmarksOpen(false)}
-        onSelectPost={handleOpenPost}
-        onRemoveBookmark={toggleBookmark}
+        onOpenPost={(p) => {
+          setBookmarksOpen(false);
+          handleOpenPost(p);
+        }}
+        onRemoveBookmark={(p) => toggleBookmark(p)}
       />
 
       <PrivacyPolicyModal
-        isOpen={privacyOpen}
+        open={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
       />
-
-      {showScrollTop && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Scroll to top"
-          title="Back to top"
-          className="fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full spatial-glass-elevated border border-[#F2B84B]/50 text-[#F2B84B] flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer"
-        >
-          <ArrowUp className="w-5 h-5" />
-        </button>
-      )}
     </div>
   );
 }

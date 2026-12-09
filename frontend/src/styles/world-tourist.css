@@ -1,0 +1,19 @@
+/* Import once in main.jsx:  import "./styles/world-tourist.css";  (after tailwind) */
+@import url("https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700;800&display=swap");
+
+:root{
+  --wt-red:#D62828; --wt-teal:#0E7C86; --wt-teal-ink:#0E6B74; --wt-deep:#0A3340;
+  --wt-page:#F7FAFB; --wt-surface:#FFFFFF; --wt-ink:#10242B; --wt-body:#33494F; --wt-muted:#4F646B;
+  --wt-line:#DCE6E9; --wt-chip:#EEF4F5; --wt-shadow:0 10px 30px -16px rgba(10,51,64,.35);
+}
+[data-theme="dark"]{
+  --wt-red:#FF6B6B; --wt-teal:#4FC3CE; --wt-teal-ink:#6FD0D9; --wt-deep:#0A3340;
+  --wt-surface:#13222A; --wt-ink:#EAF2F4; --wt-body:#C3D3D8; --wt-muted:#93A8AF;
+  --wt-line:#223339; --wt-chip:#16262B; --wt-shadow:0 10px 30px -16px rgba(0,0,0,.7);
+}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--wt-page);color:var(--wt-ink);font-family:"Mukta","Noto Sans Gujarati",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+:focus-visible{outline:2px solid var(--wt-teal);outline-offset:3px}
+.wt-container{max-width:80rem;margin-inline:auto;padding-inline:1rem}
+@media (min-width:640px){.wt-container{padding-inline:1.5rem}}

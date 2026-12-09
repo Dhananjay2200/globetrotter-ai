@@ -1,113 +1,75 @@
-import React, { useEffect, useState } from 'react';
-import { Bookmark, MapPin, Calendar, Clock, ArrowUpRight } from 'lucide-react';
-import {
-  computeReadTime,
-  formatLocation,
-  formatPublishedDate,
-  getExcerpt,
-  getFallbackImageUrl,
-} from '../utils/editorial';
-import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
-import PostEngagementBar from './PostEngagementBar';
+import { Bookmark, Share2 } from "lucide-react";
+import { formatDate, placeOf, shareArticle } from "../lib/article";
+import { getShortCategoryLabel } from "../utils/categories";
+import { Placeholder } from "./ArticleCard";
 
-export default function HeroSection({ post, isBookmarked, onToggleBookmark, onOpenPost, onOpenComments }) {
-  const [imgError, setImgError] = useState(false);
+// lead: normalized article; top: up to 4 normalized articles shown beside it.
+export default function HeroSection({ lead, top = [], isBookmarked = () => false, onOpen, onToggleBookmark, onShare }) {
+  if (!lead) return null;
+  const saved = isBookmarked(lead.slug);
 
-  useEffect(() => {
-    setImgError(false);
-  }, [post?.slug, post?.featured_image?.url]);
-
-  if (!post) return null;
-
-  const fallbackImg = getFallbackImageUrl();
-  const coverSrc = !imgError && post.featured_image?.url ? post.featured_image.url : fallbackImg;
-  const location = formatLocation(post);
-  const dateStr = formatPublishedDate(post.published_at);
-  const readTime = computeReadTime(post);
-  const excerpt = getExcerpt(post, 190);
+  async function handleLeadShare() {
+    const r = await shareArticle({ slug: lead.slug, title: lead.title, summary: lead.summary });
+    if (r === "shared" || r === "copied") {
+      onShare?.(lead);
+    }
+  }
 
   return (
-    <section aria-label="Featured Story" className="mb-10">
-      <article className="group relative w-full min-h-[400px] sm:min-h-[490px] rounded-[28px] overflow-hidden border border-white/80 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] bg-slate-900">
-        {/* Background Cover Image */}
-        <img
-          src={coverSrc}
-          alt={post.featured_image?.alt_text || post.title}
-          onError={() => setImgError(true)}
-          onClick={() => onOpenPost(post)}
-          className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-700 cursor-pointer"
-        />
-
-        {/* Subtle Bottom Dark Gradient Overlay */}
-        <div
-          onClick={() => onOpenPost(post)}
-          className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent cursor-pointer"
-        />
-
-        {/* Bottom Floating Spatial Glass Content Dock */}
-        <div className="relative z-10 flex flex-col justify-end min-h-[400px] sm:min-h-[490px] p-4 sm:p-7">
-          <div
-            onClick={() => onOpenPost(post)}
-            className="spatial-glass-dark rounded-3xl p-5 sm:p-7 max-w-3xl cursor-pointer"
-          >
-          <div className="flex flex-wrap items-center gap-2.5 mb-3">
-            {post.category && (
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide ${getCategoryStyle(post.category).solid}`}>
-                {getShortCategoryLabel(post.category)}
-              </span>
-            )}
-            {post.region && (
-              <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-medium">
-                {post.region}
-              </span>
-            )}
-          </div>
-
-          <h1 className="font-editorial text-2xl sm:text-4xl lg:text-[42px] font-bold text-[#FFF8F1] leading-[1.15] mb-3 group-hover:text-[#F2B84B] transition-colors">
-            {post.title}
-          </h1>
-
-          {excerpt && (
-            <p className="text-white/85 text-sm sm:text-base leading-relaxed max-w-2xl mb-4 line-clamp-2">
-              {excerpt}
-            </p>
+    <section aria-label="Lead story" className="wt-container pt-6 sm:pt-8">
+      <div className="flex flex-wrap gap-7">
+        <article className="relative flex min-h-[420px] min-w-0 flex-[2_1_560px] items-end overflow-hidden rounded-xl bg-[var(--wt-deep)] sm:min-h-[520px]">
+          {lead.image ? (
+            <img src={lead.image} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
+          ) : (
+            <Placeholder className="absolute inset-0" />
           )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#06191F]/95 via-[#06191F]/55 to-transparent" />
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-white/80">
-            {location && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#F2B84B]" />
-                {location}
-              </span>
-            )}
-            {dateStr && (
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#F2B84B]" />
-                {dateStr}
-              </span>
-            )}
-            {readTime && (
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#F2B84B]" />
-                {readTime}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 text-[#F2B84B] font-semibold ml-auto">
-              Read Story
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
+          <div className="absolute right-3 top-3 flex gap-2">
+            <button type="button" aria-label={saved ? "Remove bookmark" : "Save story"} aria-pressed={saved} onClick={() => onToggleBookmark?.(lead)} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#10242B] transition-transform active:scale-95">
+              <Bookmark size={20} aria-hidden="true" className={saved ? "fill-[var(--wt-red)] stroke-[var(--wt-red)]" : ""} />
+            </button>
+            <button type="button" aria-label="Share story" onClick={handleLeadShare} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#10242B] transition-transform active:scale-95">
+              <Share2 size={20} aria-hidden="true" />
+            </button>
           </div>
 
-          <PostEngagementBar
-            post={post}
-            isBookmarked={isBookmarked}
-            onToggleBookmark={onToggleBookmark}
-            onOpenComments={onOpenComments}
-            variant="dark"
-          />
+          <div className="relative flex max-w-3xl flex-col gap-3 p-5 sm:p-8">
+            {lead.category && <span className="self-start rounded-sm bg-[var(--wt-red)] px-3 py-1 text-sm font-bold text-white">{getShortCategoryLabel(lead.category)}</span>}
+            <h1 className="text-[32px] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl">{lead.title}</h1>
+            {lead.summary && <p className="line-clamp-3 text-base leading-relaxed text-[#DCEBEE] sm:text-lg">{lead.summary}</p>}
+            <div className="flex flex-wrap items-center gap-4 text-[15px] text-[#DCEBEE]">
+              <span>{[placeOf(lead), formatDate(lead.publishedAt)].filter(Boolean).join(" | ")}</span>
+              <button type="button" onClick={() => onOpen?.(lead)} className="h-11 rounded-full border border-white/60 px-5 font-bold text-white transition-[background-color,transform] duration-150 hover:bg-white/15 active:scale-95">
+                Read the story
+              </button>
+            </div>
           </div>
-        </div>
-      </article>
+        </article>
+
+        {top.length > 0 && (
+          <aside className="min-w-0 flex-[1_1_320px]">
+            <h2 className="mb-1 inline-block pb-1 text-[22px] font-extrabold shadow-[0_3px_0_var(--wt-red)]">Top stories</h2>
+            <ul>
+              {top.slice(0, 4).map((t) => (
+                <li key={t.slug} className="border-b border-[var(--wt-line)]">
+                  <button type="button" onClick={() => onOpen?.(t)} className="flex w-full gap-3.5 py-4 text-left">
+                    <span className="h-[78px] w-[104px] shrink-0 overflow-hidden rounded">
+                      {t.image ? <img src={t.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <Placeholder className="h-full w-full" />}
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-1">
+                      {t.category && <span className="text-[13px] font-bold text-[var(--wt-teal-ink)]">{getShortCategoryLabel(t.category)}</span>}
+                      <span className="text-lg font-bold leading-tight hover:text-[var(--wt-red)]">{t.title}</span>
+                      <span className="text-sm text-[var(--wt-muted)]">{[placeOf(t), formatDate(t.publishedAt)].filter(Boolean).join(", ")}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
     </section>
   );
 }

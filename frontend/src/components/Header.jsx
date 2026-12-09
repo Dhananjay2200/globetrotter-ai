@@ -1,429 +1,421 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Compass, Search, Bookmark, X, Globe2, Layers, Menu, ChevronDown, Sun, Moon } from 'lucide-react';
-import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
+// frontend/src/components/Header.jsx
+// World Tourist header: three-tier news-portal layout (ticker strip, main bar, category tabs)
+// Visual layer only. Wire the props below to the state/handlers your current Header already uses.
+//
+// Props
+//   searchQuery, onSearchChange(value)        live search
+//   regions: string[]                         from your existing regions list
+//   categories: string[]                      from /api/v1/topics/categories
+//   selectedRegion, onRegionChange(value)     "" or null = all
+//   selectedCategory, onCategoryChange(value) "" or null = all
+//   bookmarkCount, onOpenBookmarks()          Saved Stories drawer trigger
+//   theme ("light" | "dark"), onToggleTheme() keeps data-theme + localStorage logic in your code
+//   onHome()                                  brand click (navigate to "/")
+//   headlines: { title: string, onClick?: fn }[]   latest dispatches for the ticker
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Bookmark, ChevronDown, Compass, Globe2, Moon, Search, Sun, Tag, X } from "lucide-react";
+import { getShortCategoryLabel } from "../utils/categories";
+
+const EASE_OUT = [0.23, 1, 0.32, 1];
+
+const css = `
+.wt-header{
+  --wt-red:#D62828; --wt-teal:#0E7C86; --wt-deep:#0A3340;
+  --wt-bar:#FFFFFF; --wt-bar-ink:#10242B; --wt-muted:#5B6F76;
+  --wt-line:#DCE6E9; --wt-chip:#EEF4F5; --wt-strip:#0A3340; --wt-strip-ink:#EAF4F6;
+}
+[data-theme="dark"] .wt-header{
+  --wt-bar:#0F1A1E; --wt-bar-ink:#EAF2F4; --wt-muted:#93A8AF;
+  --wt-line:#223339; --wt-chip:#16262B; --wt-strip:#06191F; --wt-strip-ink:#CFE3E8;
+}
+.wt-scroll{scrollbar-width:none}
+.wt-scroll::-webkit-scrollbar{display:none}
+@keyframes wt-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.wt-marquee{animation:wt-marquee 55s linear infinite;will-change:transform}
+.wt-ticker:hover .wt-marquee{animation-play-state:paused}
+@keyframes wt-pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.4);opacity:0}}
+.wt-pulse::after{content:"";position:absolute;inset:0;border-radius:9999px;background:inherit;animation:wt-pulse 1.8s ease-out infinite}
+@media (prefers-reduced-motion:reduce){
+  .wt-marquee{animation:none}
+  .wt-pulse::after{animation:none;opacity:0}
+}
+`;
+
+function istDate() {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+}
+
+function IconButton({ label, onClick, children, className = "" }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`relative grid h-10 w-10 place-items-center rounded-full text-[var(--wt-bar-ink)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--wt-chip)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)] ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function Header({
-  searchQuery,
-  onSearchChange,
+  searchQuery = "",
+  onSearchChange = () => {},
   regions = [],
   categories = [],
-  activeRegion,
-  onSelectRegion,
-  activeCategory,
-  onSelectCategory,
+  selectedRegion = "",
+  onRegionChange = () => {},
+  selectedCategory = "",
+  onCategoryChange = () => {},
   bookmarkCount = 0,
-  onOpenBookmarks,
-  onGoHome,
-  filterMode,
-  onFilterModeChange,
-  theme = 'light',
-  onToggleTheme,
+  onOpenBookmarks = () => {},
+  theme = "light",
+  onToggleTheme = () => {},
+  onHome = () => {},
+  headlines = [],
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
-  const [regDropdownOpen, setRegDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-  const regDropdownRef = useRef(null);
-
-  const pills = filterMode === 'regions' ? regions : categories;
-  const activeValue = filterMode === 'regions' ? activeRegion : activeCategory;
-  const handleSelectPill = filterMode === 'regions' ? onSelectRegion : onSelectCategory;
-
-  useEffect(() => {
-    if (!catDropdownOpen && !regDropdownOpen) return;
-    const handleOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setCatDropdownOpen(false);
-      }
-      if (regDropdownRef.current && !regDropdownRef.current.contains(e.target)) {
-        setRegDropdownOpen(false);
-      }
-    };
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') {
-        setCatDropdownOpen(false);
-        setRegDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [catDropdownOpen, regDropdownOpen]);
+  const reduce = useReducedMotion();
+  const [scrolled, setScrolled] = useState(false);
+  const [regionsOpen, setRegionsOpen] = useState(false);
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false); // mobile only
+  const regionsRef = useRef(null);
+  const topicsRef = useRef(null);
+  const today = useMemo(istDate, []);
 
   useEffect(() => {
-    if (!sidebarOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const handleKey = (e) => {
-      if (e.key === 'Escape') setSidebarOpen(false);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [sidebarOpen]);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  const selectAndClose = (val) => {
-    handleSelectPill(val);
-    setSidebarOpen(false);
-  };
+  useEffect(() => {
+    if (!regionsOpen && !topicsOpen) return;
+    const onDown = (e) => {
+      if (regionsRef.current && !regionsRef.current.contains(e.target)) setRegionsOpen(false);
+      if (topicsRef.current && !topicsRef.current.contains(e.target)) setTopicsOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setRegionsOpen(false);
+        setTopicsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [regionsOpen, topicsOpen]);
+
+  const tickerItems = headlines.length ? [...headlines, ...headlines] : [];
+  const allTabs = [{ label: "All topics", value: "" }, ...categories.map((c) => ({ label: getShortCategoryLabel(c), value: c }))];
 
   return (
-    <>
-      <header className="sticky top-3 z-40 px-3 sm:px-6 lg:px-8 pt-2">
-        {/* Floating Spatial Glass Masthead */}
-        <div className="max-w-7xl mx-auto spatial-glass rounded-3xl px-4 sm:px-6 py-3 lg:py-0 lg:h-18 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
-          {/* Top Row: Brand Logo + Mobile Actions (Saved & 3-line Menu) */}
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onGoHome}
-              className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0 min-w-0"
-            >
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6A3483] to-[#4A2160] text-[#F2B84B] flex items-center justify-center shadow-md shadow-[#26102F]/25 group-hover:scale-105 transition-transform shrink-0">
-                <Compass className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <span className="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] block leading-none">
-                  World Tourist
-                </span>
-                <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-semibold hidden sm:block mt-0.5">
-                  Destinations &amp; Culture
-                </span>
+    <header className="wt-header sticky top-0 z-40 text-[var(--wt-bar-ink)]">
+      <style>{css}</style>
+
+      {/* Tier 1: date + ticker. Collapses on scroll, like news portals. */}
+      <motion.div
+        initial={false}
+        animate={{ height: scrolled ? 0 : 34, opacity: scrolled ? 0 : 1 }}
+        transition={{ duration: reduce ? 0 : 0.22, ease: EASE_OUT }}
+        className="overflow-hidden bg-[var(--wt-strip)] text-[var(--wt-strip-ink)]"
+        aria-hidden={scrolled}
+      >
+        <div className="mx-auto flex h-[34px] max-w-7xl items-center gap-4 px-4 text-[13px]">
+          <span className="hidden shrink-0 sm:block">{today}</span>
+          <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" />
+          <span className="flex shrink-0 items-center gap-2 rounded-sm bg-[var(--wt-red)] px-2 py-0.5 font-semibold text-white">
+            <span className="wt-pulse relative h-1.5 w-1.5 rounded-full bg-white" />
+            Latest
+          </span>
+          <div className="wt-ticker relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_calc(100%-24px),transparent)]">
+            {tickerItems.length > 0 && (
+              <div className="wt-marquee flex w-max gap-10 whitespace-nowrap">
+                {tickerItems.map((h, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={h.onClick}
+                    className="inline-flex items-center gap-2 hover:underline focus-visible:underline"
+                  >
+                    <Compass size={12} className="opacity-70" aria-hidden />
+                    {h.title}
+                  </button>
+                ))}
               </div>
-            </button>
-
-            {/* Mobile-only Theme Toggle + Saved + 3-line Hamburger */}
-            <div className="flex items-center gap-2 lg:hidden shrink-0">
-              {onToggleTheme && (
-                <button
-                  type="button"
-                  onClick={onToggleTheme}
-                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] hover:border-[#F2B84B] transition-colors cursor-pointer"
-                >
-                  {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenBookmarks}
-                aria-label="Open saved stories"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full spatial-pill text-xs font-medium text-[var(--text-primary)] hover:border-[#6A3483] transition-colors cursor-pointer"
-              >
-                <Bookmark className="w-4 h-4 text-[#6A3483] dark:text-[#F2B84B]" />
-                {bookmarkCount > 0 && (
-                  <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#6A3483] text-white leading-none">
-                    {bookmarkCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Open regions and categories sidebar"
-                aria-expanded={sidebarOpen}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-2xl spatial-pill text-[var(--text-primary)] hover:border-[#6A3483] transition-colors cursor-pointer"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-            </div>
+            )}
           </div>
+        </div>
+      </motion.div>
 
-          {/* Search Input (full width on mobile below brand row, inline on desktop) */}
-          <div className="w-full lg:flex-1 lg:max-w-md">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* Tier 2: brand, search, actions. Red top rule is the news-portal signature. */}
+      <div className="border-t-[3px] border-[var(--wt-red)] bg-[var(--wt-bar)] shadow-[0_1px_0_var(--wt-line)]">
+        <motion.div
+          initial={false}
+          animate={{ height: scrolled ? 56 : 72 }}
+          transition={{ duration: reduce ? 0 : 0.22, ease: EASE_OUT }}
+          className="mx-auto flex max-w-7xl items-center gap-3 px-4"
+        >
+          <button
+            type="button"
+            onClick={onHome}
+            aria-label="World Tourist home"
+            className="group flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wt-teal)]"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-[var(--wt-deep)] text-white">
+              <Globe2
+                size={22}
+                className="transition-transform duration-700 ease-out group-hover:rotate-[200deg] motion-reduce:transition-none"
+                aria-hidden
+              />
+            </span>
+            <span className="text-left leading-none">
+              <span className="block text-[22px] font-extrabold tracking-tight">
+                World <span className="text-[var(--wt-red)]">Tourist</span>
+              </span>
+              <span className="mt-1 hidden text-[12px] text-[var(--wt-muted)] sm:block">
+                Stories from every corner of the map
+              </span>
+            </span>
+          </button>
+
+          <div className="ml-auto flex min-w-0 items-center gap-1.5">
+            {/* Desktop search */}
+            <label className="relative hidden items-center md:flex">
+              <Search size={16} className="pointer-events-none absolute left-3 text-[var(--wt-muted)]" aria-hidden />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search destinations, countries, stories…"
+                placeholder="Search destinations, stories"
                 aria-label="Search stories"
-                style={{ background: 'var(--input-bg)' }}
-                className="w-full pl-10 pr-9 py-2 rounded-full border border-[var(--pill-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#6A3483] focus:ring-2 focus:ring-[#6A3483]/20 transition-all"
+                className="h-10 w-64 rounded-full border border-[var(--wt-line)] bg-[var(--wt-chip)] pl-9 pr-4 text-sm outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-80 focus:border-[var(--wt-teal)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wt-teal)_25%,transparent)] lg:focus:w-96"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            </label>
+
+            <IconButton label="Search" onClick={() => setSearchOpen((v) => !v)} className="md:hidden">
+              {searchOpen ? <X size={20} /> : <Search size={20} />}
+            </IconButton>
+
+            <IconButton label={`Saved stories (${bookmarkCount})`} onClick={onOpenBookmarks}>
+              <Bookmark size={20} aria-hidden />
+              <AnimatePresence initial={false}>
+                {bookmarkCount > 0 && (
+                  <motion.span
+                    key={bookmarkCount}
+                    initial={reduce ? false : { scale: 0.7, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", duration: 0.3, bounce: 0.35 }}
+                    className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--wt-red)] px-1 text-[11px] font-bold leading-none text-white"
+                  >
+                    {bookmarkCount > 99 ? "99+" : bookmarkCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </IconButton>
+
+            <IconButton label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={onToggleTheme}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={theme}
+                  initial={reduce ? false : { rotate: -60, opacity: 0 }}
+                  animate={{ rotate: 0, opacity: 1 }}
+                  exit={reduce ? undefined : { rotate: 60, opacity: 0 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT }}
+                  className="grid place-items-center"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+                  {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+                </motion.span>
+              </AnimatePresence>
+            </IconButton>
           </div>
+        </motion.div>
 
-          {/* Desktop Regions & Categories Dropdowns + Saved Bookmarks */}
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-            <div className="relative" ref={regDropdownRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setRegDropdownOpen((v) => !v);
-                  setCatDropdownOpen(false);
-                }}
-                aria-expanded={regDropdownOpen}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
-                  activeRegion && activeRegion !== 'All'
-                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
-                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
-                }`}
-              >
-                <Globe2 className="w-4 h-4" />
-                <span>
-                  {activeRegion && activeRegion !== 'All' ? activeRegion : 'Regions'}
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${regDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
+        {/* Mobile search row */}
+        <AnimatePresence initial={false}>
+          {searchOpen && (
+            <motion.div
+              key="m-search"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 52, opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: reduce ? 0 : 0.2, ease: EASE_OUT }}
+              className="overflow-hidden md:hidden"
+            >
+              <div className="px-4 pb-2">
+                <input
+                  autoFocus
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="Search destinations, stories"
+                  aria-label="Search stories"
+                  className="h-10 w-full rounded-full border border-[var(--wt-line)] bg-[var(--wt-chip)] px-4 text-base outline-none focus:border-[var(--wt-teal)]"
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-              {regDropdownOpen && (
-                <div className="absolute right-0 mt-3 w-64 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFilterModeChange('regions');
-                      onSelectRegion('All');
-                      setRegDropdownOpen(false);
-                    }}
-                    className={`w-full px-4 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      activeRegion === 'All'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--accent-soft)]'
-                    }`}
-                  >
-                    All Regions
-                  </button>
-                  <div className="my-1 border-t border-[var(--divider)]" />
-                  {regions.map((reg) => {
-                    const selected = activeRegion === reg;
-                    return (
-                      <button
-                        key={reg}
-                        type="button"
-                        onClick={() => {
-                          onFilterModeChange('regions');
-                          onSelectRegion(reg);
-                          setRegDropdownOpen(false);
-                        }}
-                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[#6A3483] text-white font-semibold'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {reg}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="relative" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setCatDropdownOpen((v) => !v);
-                  setRegDropdownOpen(false);
-                }}
-                aria-expanded={catDropdownOpen}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
-                  activeCategory && activeCategory !== 'All'
-                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
-                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>
-                  {activeCategory && activeCategory !== 'All'
-                    ? getShortCategoryLabel(activeCategory)
-                    : 'Categories'}
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${catDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {catDropdownOpen && (
-                <div className="absolute right-0 mt-3 w-60 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFilterModeChange('categories');
-                      onSelectCategory('All');
-                      setCatDropdownOpen(false);
-                    }}
-                    className={`w-full px-4 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      activeCategory === 'All'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--accent-soft)]'
-                    }`}
-                  >
-                    All Categories
-                  </button>
-                  <div className="my-1 border-t border-[var(--divider)]" />
-                  {categories.map((cat) => {
-                    const selected = activeCategory === cat;
-                    const catStyle = getCategoryStyle(cat);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          onFilterModeChange('categories');
-                          onSelectCategory(cat);
-                          setCatDropdownOpen(false);
-                        }}
-                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
-                          selected
-                            ? 'bg-[#6A3483] text-white font-semibold'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : catStyle.dot}`} />
-                        <span>{getShortCategoryLabel(cat)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
+      {/* Tier 3: Regions & Tourism Category dropdowns */}
+      <nav aria-label="Sections" className="border-b border-[var(--wt-line)] bg-[var(--wt-bar)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2.5 px-4 py-1.5">
+          {/* Regions Dropdown */}
+          <div ref={regionsRef} className="relative shrink-0">
             <button
               type="button"
-              onClick={onOpenBookmarks}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full spatial-pill text-sm font-medium text-[var(--text-primary)] hover:border-[#6A3483] transition-colors shrink-0 cursor-pointer"
+              aria-expanded={regionsOpen}
+              aria-haspopup="true"
+              onClick={() => {
+                setRegionsOpen((v) => !v);
+                setTopicsOpen(false);
+              }}
+              className="flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[var(--wt-deep)] px-4 text-sm font-semibold text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)]"
             >
-              <Bookmark className="w-4 h-4 text-[#6A3483]" />
-              <span>Saved</span>
-              {bookmarkCount > 0 && (
-                <span className="px-1.5 py-0.5 text-xs font-semibold rounded-full bg-[#6A3483] text-white leading-none">
-                  {bookmarkCount}
-                </span>
-              )}
+              <Compass size={16} aria-hidden />
+              {selectedRegion || "All regions"}
+              <ChevronDown
+                size={16}
+                aria-hidden
+                className={`transition-transform duration-200 ease-out ${regionsOpen ? "rotate-180" : ""}`}
+              />
             </button>
 
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] hover:border-[#F2B84B] transition-colors shrink-0 cursor-pointer"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
-              </button>
-            )}
+            <AnimatePresence>
+              {regionsOpen && (
+                <motion.div
+                  role="menu"
+                  initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: EASE_OUT }}
+                  style={{ transformOrigin: "top left" }}
+                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,420px)] rounded-xl border border-[var(--wt-line)] bg-[var(--wt-bar)] p-3 shadow-[0_18px_40px_-12px_rgba(6,25,31,.35)]"
+                >
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r, i) => {
+                      const active = (selectedRegion || "") === r.value;
+                      return (
+                        <motion.button
+                          key={r.value || "all"}
+                          role="menuitemradio"
+                          aria-checked={active}
+                          type="button"
+                          initial={reduce ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i * 0.015, 0.18) }}
+                          onClick={() => {
+                            onRegionChange(r.value);
+                            setRegionsOpen(false);
+                          }}
+                          className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                            active
+                              ? "bg-[var(--wt-teal)] font-semibold text-white"
+                              : "hover:bg-[var(--wt-chip)]"
+                          }`}
+                        >
+                          {r.label}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-        </div>
-      </header>
 
-      {/* Mobile Slide-Over Regions & Categories Sidebar */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex justify-end bg-[#1C1917]/55 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Explore Regions and Categories"
-          onClick={() => setSidebarOpen(false)}
-        >
-          <aside
-            className="w-80 max-w-[85vw] h-full bg-[#FAF9F6] border-l border-[#E5E7EB] shadow-2xl flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Sidebar Header */}
-            <div className="px-5 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-lg bg-[#0D9488] text-white flex items-center justify-center">
-                  <Compass className="w-4 h-4" />
-                </span>
-                <span className="font-editorial text-lg font-bold text-[#1C1917]">
-                  Explore
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(false)}
-                aria-label="Close explore sidebar"
-                className="w-8 h-8 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] text-[#57534E] hover:text-[#1C1917] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+          {/* Tourism Categories Dropdown */}
+          <div ref={topicsRef} className="relative shrink-0">
+            <button
+              type="button"
+              aria-expanded={topicsOpen}
+              aria-haspopup="true"
+              onClick={() => {
+                setTopicsOpen((v) => !v);
+                setRegionsOpen(false);
+              }}
+              className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[var(--wt-line)] bg-[var(--wt-chip)] px-4 text-sm font-semibold text-[var(--wt-bar-ink)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--wt-teal)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)]"
+            >
+              <Tag size={15} className="text-[var(--wt-red)]" aria-hidden />
+              {selectedCategory ? getShortCategoryLabel(selectedCategory) : "All topics"}
+              <ChevronDown
+                size={16}
+                aria-hidden
+                className={`transition-transform duration-200 ease-out ${topicsOpen ? "rotate-180" : ""}`}
+              />
+            </button>
 
-            {/* Regions / Categories Mode Switcher */}
-            <div className="px-4 pt-4 pb-2">
-              <div className="grid grid-cols-2 rounded-xl bg-white border border-[#E5E7EB] p-1">
-                <button
-                  type="button"
-                  onClick={() => onFilterModeChange('regions')}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    filterMode === 'regions'
-                      ? 'bg-[#1C1917] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
-                  }`}
+            <AnimatePresence>
+              {topicsOpen && (
+                <motion.div
+                  role="menu"
+                  initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: EASE_OUT }}
+                  style={{ transformOrigin: "top left" }}
+                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,460px)] rounded-xl border border-[var(--wt-line)] bg-[var(--wt-bar)] p-3 shadow-[0_18px_40px_-12px_rgba(6,25,31,.35)]"
                 >
-                  <Globe2 className="w-3.5 h-3.5" />
-                  Regions
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onFilterModeChange('categories')}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    filterMode === 'categories'
-                      ? 'bg-[#1C1917] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  Categories
-                </button>
-              </div>
-            </div>
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {allTabs.map((t, i) => {
+                      const active = (selectedCategory || "") === t.value;
+                      return (
+                        <motion.button
+                          key={t.value || "all"}
+                          role="menuitemradio"
+                          aria-checked={active}
+                          type="button"
+                          initial={reduce ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i * 0.012, 0.16) }}
+                          onClick={() => {
+                            onCategoryChange(t.value);
+                            setTopicsOpen(false);
+                          }}
+                          className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                            active
+                              ? "bg-[var(--wt-red)] font-semibold text-white"
+                              : "hover:bg-[var(--wt-chip)]"
+                          }`}
+                        >
+                          {t.label}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
-            {/* Scrollable Options List */}
-            <div className="flex-1 overflow-y-auto px-4 pb-6 pt-2 space-y-1.5">
-              <button
-                type="button"
-                onClick={() => selectAndClose('All')}
-                className={`w-full px-3.5 py-2.5 rounded-xl text-left text-sm font-semibold border transition-colors cursor-pointer ${
-                  activeValue === 'All'
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                    : 'bg-white text-[#1C1917] border-[#E5E7EB] hover:border-[#0D9488]/60'
-                }`}
-              >
-                All {filterMode === 'regions' ? 'Regions' : 'Categories'}
-              </button>
-
-              {pills.map((item) => {
-                const isSelected = activeValue === item;
-                const label = filterMode === 'categories' ? getShortCategoryLabel(item) : item;
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => selectAndClose(item)}
-                    className={`w-full px-3.5 py-2.5 rounded-xl text-left text-sm font-medium border transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#0D9488] text-white border-[#0D9488] font-semibold'
-                        : 'bg-white text-[#57534E] border-[#E5E7EB] hover:border-[#0D9488]/60 hover:text-[#1C1917]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+          {(selectedRegion || selectedCategory) && (
+            <button
+              type="button"
+              onClick={() => {
+                onRegionChange("");
+                onCategoryChange("");
+              }}
+              className="ml-auto cursor-pointer text-xs font-bold text-[var(--wt-red)] hover:underline"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
-      )}
-    </>
+      </nav>
+    </header>
   );
 }

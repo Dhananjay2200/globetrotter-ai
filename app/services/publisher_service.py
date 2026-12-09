@@ -140,14 +140,22 @@ def generate_idempotency_key(article_id: int, slug: str, quality_score: Optional
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def format_blog_payload(article: Article, topic: Topic, images: List[ImageAsset], sources: List[ResearchSource]) -> Dict[str, Any]:
+def format_blog_payload(
+    article: Article,
+    topic: Topic,
+    images: List[ImageAsset],
+    sources: List[ResearchSource],
+    include_body: bool = True,
+) -> Dict[str, Any]:
     """
     Constructs the canonical JSON payload for consumption by the React website or headless CMS.
+    When include_body=False (used by the public list feed), heavy markdown bodies, gallery arrays,
+    and citations are omitted so initial page loads stay fast and lightweight.
     """
     featured = next((img for img in images if img.is_featured), images[0] if images else None)
-    gallery = [img for img in images if img != featured]
+    gallery = [img for img in images if img != featured] if include_body else []
 
-    return {
+    payload = {
         "post_id": f"gt_{article.slug}_{article.id}",
         "article_id": article.id,
         "title": article.title,
@@ -158,7 +166,6 @@ def format_blog_payload(article: Article, topic: Topic, images: List[ImageAsset]
         "category": topic.category,
         "unique_angle": topic.unique_angle,
         "summary": article.summary,
-        "body_markdown": article.body_markdown,
         "word_count": article.word_count,
         "seo": {
             "title": article.seo_title or article.title,
@@ -171,7 +178,16 @@ def format_blog_payload(article: Article, topic: Topic, images: List[ImageAsset]
             "attribution": featured.attribution if featured else "GlobeTrotter Media",
             "license": featured.license_name if featured else "Public Domain",
         } if featured else None,
-        "gallery_images": [
+        "quality_score": article.quality_score,
+        "likes_count": int(getattr(article, "likes_count", 0) or 0),
+        "shares_count": int(getattr(article, "shares_count", 0) or 0),
+        "published_at": article.published_at.isoformat() if article.published_at else datetime.now(timezone.utc).isoformat(),
+        "website_url": article.website_url or f"/blog/{article.slug}",
+    }
+
+    if include_body:
+        payload["body_markdown"] = article.body_markdown
+        payload["gallery_images"] = [
             {
                 "url": img.image_url,
                 "alt_text": img.alt_text,
@@ -179,21 +195,17 @@ def format_blog_payload(article: Article, topic: Topic, images: List[ImageAsset]
                 "license": img.license_name,
             }
             for img in gallery
-        ],
-        "citations": [
+        ]
+        payload["citations"] = [
             {
                 "publisher": src.publisher,
                 "title": src.title,
                 "url": src.url,
             }
             for src in sources
-        ],
-        "quality_score": article.quality_score,
-        "likes_count": int(getattr(article, "likes_count", 0) or 0),
-        "shares_count": int(getattr(article, "shares_count", 0) or 0),
-        "published_at": article.published_at.isoformat() if article.published_at else datetime.now(timezone.utc).isoformat(),
-        "website_url": article.website_url or f"/blog/{article.slug}",
-    }
+        ]
+
+    return payload
 
 
 def publish_article(
@@ -359,7 +371,6 @@ def get_public_feed(
             .options(
                 joinedload(Article.topic),
                 joinedload(Article.images),
-                joinedload(Article.sources),
             )
         )
 
@@ -382,7 +393,7 @@ def get_public_feed(
         for art in raw_articles:
             if art.id not in seen_ids:
                 seen_ids.add(art.id)
-                feed_items.append(format_blog_payload(art, art.topic, art.images, art.sources))
+                feed_items.append(format_blog_payload(art, art.topic, art.images, [], include_body=False))
 
         return {
             "total": total,
