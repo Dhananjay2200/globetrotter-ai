@@ -47,7 +47,8 @@ jobs:
           ssh -4 -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" \
             -o StrictHostKeyChecking=no \
             -o IdentitiesOnly=yes \
-            -o ConnectTimeout=15 \
+            -o ConnectTimeout=45 \
+            -o ConnectionAttempts=3 \
             "${VPS_USER}@${VPS_HOST}" \
             "APP_DIR='${VPS_APP_DIR:-}' SERVICE_NAME='${VPS_SERVICE_NAME:-}' bash -s" << 'REMOTE_SCRIPT'
           set -euo pipefail
