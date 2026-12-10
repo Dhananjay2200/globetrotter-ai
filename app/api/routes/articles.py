@@ -5,7 +5,7 @@ FastAPI Routes for Travel Article Management and Generation.
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 from app.api.routes.auth import require_admin
 from app.database.session import get_db
 from app.database.models import Article, Topic, ResearchSource
@@ -96,7 +96,7 @@ def list_articles(
     db: Session = Depends(get_db),
 ):
     """Retrieves paginated travel articles."""
-    query = db.query(Article)
+    query = db.query(Article).options(defer(Article.body_markdown))
     if status:
         query = query.filter(Article.status == status)
 
