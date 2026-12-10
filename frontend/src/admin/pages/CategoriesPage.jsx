@@ -1,0 +1,190 @@
+import React, { useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from 'lucide-react';
+import { adminMockService } from '../api/adminMockService';
+
+export default function CategoriesPage({ initialCategories = [] }) {
+  const [cats, setCats] = useState(() => adminMockService.getCategories(initialCategories));
+  const [newName, setNewName] = useState('');
+  const [mergeSource, setMergeSource] = useState('');
+  const [mergeTarget, setMergeTarget] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const persist = (next) => {
+    setCats(next);
+    adminMockService.saveCategories(next);
+  };
+
+  const notify = (msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(''), 3000);
+  };
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    const next = [
+      ...cats,
+      {
+        id: `cat-${Date.now()}`,
+        name: newName.trim(),
+        slug: newName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        parent: '',
+        isDefault: false,
+        showInMenu: true,
+        dailySharePct: 5,
+        seoIntro: `Travel guides and practical tips for ${newName.trim()}.`,
+        order: cats.length,
+      },
+    ];
+    persist(next);
+    setNewName('');
+    notify('Category added.');
+  };
+
+  const move = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= cats.length) return;
+    const copy = [...cats];
+    [copy[idx], copy[target]] = [copy[target], copy[idx]];
+    persist(copy.map((c, i) => ({ ...c, order: i })));
+  };
+
+  const handleDelete = (id) => {
+    if (cats.length <= 1) return;
+    const target = cats.find((c) => c.id !== id);
+    if (!window.confirm(`Reassign articles from this category to "${target?.name}" and delete?`)) return;
+    persist(cats.filter((c) => c.id !== id));
+    notify(`Reassigned articles to "${target?.name}" and deleted category.`);
+  };
+
+  const handleMerge = (e) => {
+    e.preventDefault();
+    if (!mergeSource || !mergeTarget || mergeSource === mergeTarget) return;
+    persist(cats.filter((c) => c.id !== mergeSource));
+    setMergeSource('');
+    setMergeTarget('');
+    notify('Categories merged.');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-2xl font-bold">Categories & Tags</h1>
+        <p className="text-xs text-[var(--wt-muted)]">Add, rename, reorder, set default, configure daily scheduler share %, or merge categories</p>
+      </div>
+
+      {notice && (
+        <div className="rounded-[14px] border border-[var(--wt-teal)]/30 bg-[var(--wt-mist)]/50 px-4 py-2.5 text-xs font-semibold">
+          {notice}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={handleAdd} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4 flex gap-2">
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="New category name…"
+            className="h-10 flex-1 rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 text-xs outline-none focus:border-[var(--wt-teal)]"
+          />
+          <button type="submit" className="h-10 rounded-xl bg-[var(--wt-teal)] px-4 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer">
+            <Plus className="w-4 h-4" /> Add
+          </button>
+        </form>
+
+        <form onSubmit={handleMerge} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4 flex flex-wrap gap-2">
+          <select value={mergeSource} onChange={(e) => setMergeSource(e.target.value)} className="h-10 flex-1 rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-2 text-xs">
+            <option value="">Merge from…</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)} className="h-10 flex-1 rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-2 text-xs">
+            <option value="">Into…</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button type="submit" className="h-10 rounded-xl bg-[var(--wt-sunset)] px-4 text-xs font-semibold text-white cursor-pointer">
+            Merge
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] shadow-[var(--wt-shadow)] overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)] bg-[var(--wt-page)]/60">
+              <th className="p-3">Order</th>
+              <th className="p-3">Name & SEO Intro</th>
+              <th className="p-3">Menu</th>
+              <th className="p-3">Daily Share %</th>
+              <th className="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--wt-line)]">
+            {cats.map((c, idx) => (
+              <tr key={c.id}>
+                <td className="p-3">
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => move(idx, -1)} aria-label="Move up" className="p-1 rounded hover:bg-[var(--wt-mist)]/50 cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => move(idx, 1)} aria-label="Move down" className="p-1 rounded hover:bg-[var(--wt-mist)]/50 cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
+                  </div>
+                </td>
+                <td className="p-3 space-y-1">
+                  <input
+                    type="text"
+                    value={c.name}
+                    onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)))}
+                    className="font-semibold bg-transparent border-b border-transparent focus:border-[var(--wt-teal)] outline-none w-full"
+                  />
+                  <input
+                    type="text"
+                    value={c.seoIntro}
+                    onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, seoIntro: e.target.value } : x)))}
+                    className="text-[11px] text-[var(--wt-muted)] bg-transparent w-full outline-none"
+                  />
+                </td>
+                <td className="p-3">
+                  <input
+                    type="checkbox"
+                    checked={c.showInMenu}
+                    onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, showInMenu: e.target.checked } : x)))}
+                  />
+                </td>
+                <td className="p-3">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={c.dailySharePct}
+                    onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, dailySharePct: Number(e.target.value) } : x)))}
+                    className="w-16 rounded-lg border border-[var(--wt-line)] bg-[var(--wt-page)] px-2 py-1 text-xs"
+                  />
+                </td>
+                <td className="p-3 text-right">
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => persist(cats.map((x) => ({ ...x, isDefault: x.id === c.id })))}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                        c.isDefault ? 'bg-[var(--wt-teal)] text-white' : 'border border-[var(--wt-line)]'
+                      }`}
+                    >
+                      <Star className="w-3 h-3" /> {c.isDefault ? 'Default' : 'Set default'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(c.id)}
+                      aria-label="Delete category"
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
