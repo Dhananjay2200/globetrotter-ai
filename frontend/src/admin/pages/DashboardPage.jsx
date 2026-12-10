@@ -46,7 +46,7 @@ export default function DashboardPage({ articles = [], trafficData = null, autom
     { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-emerald-600' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
     { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Next publish', value: automationStatus?.is_running ? '~7 min' : 'Paused', icon: Clock, tone: 'text-[var(--wt-sunset)]' },
+    { label: 'Next publish', value: automationStatus?.is_running ? '5 min' : 'Paused', icon: Clock, tone: 'text-[var(--wt-sunset)]' },
     { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--wt-teal)]' },
     { label: 'Live now', value: trafficData?.live_visitors ?? Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
     { label: 'Avg read time', value: avgReadFmt, icon: Clock, tone: 'text-[var(--wt-teal)]' },
