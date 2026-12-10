@@ -8,7 +8,8 @@ import ScrollToTop from './components/ScrollToTop';
 import BookmarksDrawer from './components/BookmarksDrawer';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import ReaderLoginModal from './components/ReaderLoginModal';
-import { ErrorBanner, GridSkeleton, HeroSkeleton } from './components/States';
+import BrandLoader from './components/BrandLoader';
+import { ErrorBanner } from './components/States';
 import { normalizeArticle } from './lib/article';
 
 const AdminPortal = lazy(() => import('./views/AdminPortal'));
@@ -558,7 +559,7 @@ export default function App() {
   if (portal === 'admin') {
     return (
       <>
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm">Loading Admin Console…</div>}>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><BrandLoader label="Loading Admin Console…" /></div>}>
           <AdminPortal
             onSelectArticle={handleSelectArticleFromAdmin}
             onExitToUserPortal={exitToUserPortal}
@@ -566,7 +567,7 @@ export default function App() {
         </Suspense>
         {selectedPost && (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--wt-page)]">
-            <Suspense fallback={<div className="p-8 text-center">Loading article…</div>}>
+            <Suspense fallback={<BrandLoader label="Loading article…" />}>
               <ArticleDetailPage
                 post={selectedPost}
                 relatedPosts={posts.filter((p) => p.slug !== selectedPost.slug).slice(0, 3)}
@@ -614,7 +615,7 @@ export default function App() {
 
       <main className="flex-1">
         {selectedPost ? (
-          <Suspense fallback={<div className="wt-container py-10"><HeroSkeleton /></div>}>
+          <Suspense fallback={<BrandLoader label="Loading article…" />}>
             <ArticleDetailPage
               post={selectedPost}
               relatedPosts={posts.filter((p) => p.slug !== selectedPost.slug).slice(0, 3)}
@@ -629,15 +630,10 @@ export default function App() {
             <ErrorBanner message={error} onRetry={loadContent} />
           </div>
         ) : loading ? (
-          <div className="wt-container py-8 space-y-10">
-            <HeroSkeleton />
-            <GridSkeleton />
-          </div>
+          <BrandLoader label="Loading World Tourism…" className="py-24" />
         ) : archiveView ? (
           archiveLoading && archivePosts.length === 0 ? (
-            <div className="wt-container py-8">
-              <GridSkeleton />
-            </div>
+            <BrandLoader label="Loading articles…" className="py-24" />
           ) : (
             <StoriesArchive
               articles={normalizedArchive}
@@ -659,6 +655,14 @@ export default function App() {
             articles={filteredPosts}
             visibleCount={12}
             onViewMore={goToStories}
+            onQuickSearch={(term) => {
+              setSearchQuery(term);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onQuickRegion={(reg) => {
+              setActiveRegion(reg);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             isBookmarked={isBookmarked}
             isLiked={isArticleLiked}
             onOpen={handleOpenPost}
@@ -680,6 +684,7 @@ export default function App() {
         onAllStories={goToStories}
         onHome={goHome}
         onOpenPrivacy={() => setPrivacyOpen(true)}
+        onSendMail={(email, msg) => api.sendFooterContactMail(email, msg)}
         social={{
           youtube: import.meta.env.VITE_YOUTUBE_URL || 'https://www.youtube.com',
           instagram: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com',

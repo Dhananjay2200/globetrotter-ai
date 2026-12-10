@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
   Calendar,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Globe2,
+  List,
   MapPin,
   Tag,
   Heart,
@@ -13,6 +16,7 @@ import {
   Check,
   Copy,
   Send,
+  Sparkles,
 } from 'lucide-react';
 import MarkdownArticle from './MarkdownArticle';
 import { api } from '../services/api';
@@ -116,7 +120,7 @@ export default function ArticleDetailPage({
     const seoTitle = post.seo?.title || post.title;
     const seoDesc = post.seo?.description || post.summary || '';
     const canonicalUrl = `https://worldtourism.in/blog/${post.slug}`;
-    document.title = `${seoTitle} | World Tourist`;
+    document.title = `${seoTitle} | World Tourism`;
 
     const metaDesc = document.querySelector('meta[name="description"]');
     const prevDesc = metaDesc?.getAttribute('content') || '';
@@ -137,10 +141,10 @@ export default function ArticleDetailPage({
           datePublished: post.published_at,
           dateModified: post.published_at,
           mainEntityOfPage: canonicalUrl,
-          author: { '@type': 'Organization', name: 'World Tourist Editorial' },
+          author: { '@type': 'Organization', name: 'World Tourism Desk' },
           publisher: {
             '@type': 'Organization',
-            name: 'World Tourist',
+            name: 'World Tourism',
             url: 'https://worldtourism.in',
           },
           about: [post.destination, post.country, post.category].filter(Boolean),
@@ -187,6 +191,32 @@ export default function ArticleDetailPage({
     window.addEventListener('scroll', updateProgress, { passive: true });
     return () => window.removeEventListener('scroll', updateProgress);
   }, [post?.slug]);
+
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const tocHeadings = useMemo(() => {
+    const md = post?.body_markdown || '';
+    const matches = md.match(/^##\s+(.+)$/gm) || [];
+    return matches.map((line, i) => {
+      const text = line.replace(/^##\s+/, '').trim();
+      const id = `sec-${i}-${text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+      return { id, text };
+    });
+  }, [post?.body_markdown]);
+
+  const keyTakeaways = useMemo(() => {
+    if (Array.isArray(post?.key_takeaways) && post.key_takeaways.length) return post.key_takeaways;
+    if (Array.isArray(post?.keyTakeaways) && post.keyTakeaways.length) return post.keyTakeaways;
+    return tocHeadings.slice(0, 4).map((h) => h.text);
+  }, [post?.key_takeaways, post?.keyTakeaways, tocHeadings]);
+
+  const faqList = useMemo(() => {
+    if (Array.isArray(post?.faq) && post.faq.length) return post.faq;
+    return [];
+  }, [post?.faq]);
+
+  const articleCode = post?.article_code || post?.articleCode || null;
+  const isAiImage = Boolean(post?.ai_image || post?.aiImage || post?.featured_image?.ai_generated);
 
   if (!post) return null;
 
@@ -313,23 +343,23 @@ export default function ArticleDetailPage({
   return (
     <div className="min-h-screen">
       {/* Reading Progress Bar pinned at the top of the viewport */}
-      <div className="fixed top-0 left-0 right-0 h-1 bg-[var(--divider)] z-50">
+      <div className="fixed top-0 left-0 right-0 h-1 bg-[var(--wt-mist)] z-50">
         <div
-          className="h-full bg-gradient-to-r from-[#6A3483] to-[#F2B84B] transition-[width] duration-75"
+          className="h-full bg-gradient-to-r from-[#0E7C7B] to-[#F26B3A] transition-[width] duration-75"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
 
-      {/* Floating Spatial Article Sub-Bar */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5">
-        <div className="spatial-glass rounded-2xl px-4 sm:px-5 h-12 flex items-center justify-between gap-4">
+      {/* Article Sub-Bar */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 sm:px-5 h-12 flex items-center justify-between gap-4 shadow-[var(--wt-shadow)]">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--wt-ink)] hover:text-[var(--wt-teal)] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to World Tourist
+            Back to World Tourism
           </button>
 
           <div className="flex items-center gap-2">
@@ -428,35 +458,58 @@ export default function ArticleDetailPage({
         </div>
       </div>
 
-      {/* Centered Spatial Glass Editorial Reading Column */}
-      <article className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-        <div className="spatial-glass rounded-[28px] p-5 sm:p-10">
-        {/* Story Category & Headline */}
-        <header className="mb-8">
-          <div className="flex flex-wrap items-center gap-2.5 mb-4">
-            {post.category && (
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getCategoryStyle(post.category).solid}`}>
-                {getShortCategoryLabel(post.category)}
-              </span>
-            )}
-            {dateStr && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#57534E] font-medium">
-                <Calendar className="w-3.5 h-3.5" />
-                {dateStr}
-              </span>
-            )}
-          </div>
+      {/* Editorial Reading Column + Desktop Sticky TOC */}
+      <article className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        <div className="lg:grid lg:grid-cols-[1fr_240px] lg:items-start lg:gap-8">
+          <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 sm:p-10 shadow-[var(--wt-shadow)] min-w-0">
+            {/* Breadcrumb */}
+            <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--wt-muted)]">
+              <button type="button" onClick={onBack} className="cursor-pointer hover:text-[var(--wt-teal)]">
+                Home
+              </button>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              {post.category && (
+                <>
+                  <span className="text-[var(--wt-teal)]">{getShortCategoryLabel(post.category)}</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </>
+              )}
+              <span className="truncate max-w-[240px] text-[var(--wt-ink)]">{post.title}</span>
+            </nav>
 
-          <h1 className="font-editorial text-2xl sm:text-5xl font-bold text-[var(--text-primary)] leading-[1.15] mb-4 break-words">
-            {post.title}
-          </h1>
+            {/* Story Category & Headline */}
+            <header className="mb-7">
+              <div className="flex flex-wrap items-center gap-2.5 mb-3">
+                {post.category && (
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--wt-mist)] text-[var(--wt-teal)]">
+                    {getShortCategoryLabel(post.category)}
+                  </span>
+                )}
+                <span className="text-xs font-semibold text-[var(--wt-ink)]">World Tourism Desk</span>
+                {dateStr && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[var(--wt-muted)] font-medium">
+                    <Calendar className="w-3.5 h-3.5" />
+                    {dateStr}
+                  </span>
+                )}
+                {readTime && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--wt-muted)] font-medium">
+                    <Clock className="w-3.5 h-3.5" />
+                    {readTime}
+                  </span>
+                )}
+              </div>
 
-          {(post.summary || post.seo?.description) && (
-            <p className="text-base sm:text-xl text-[var(--text-secondary)] leading-relaxed">
-              {post.summary || post.seo?.description}
-            </p>
-          )}
-        </header>
+              <h1 className="font-heading text-2xl sm:text-4xl font-bold text-[var(--wt-ink)] leading-[1.15] mb-4 break-words">
+                {post.title}
+              </h1>
+
+              {(post.summary || post.seo?.description) && (
+                <p className="text-base sm:text-lg text-[var(--wt-body)] leading-relaxed">
+                  {post.summary || post.seo?.description}
+                </p>
+              )}
+            </header>
 
         {/* Optional Quick Facts Strip */}
         {quickFacts.length > 0 && (
@@ -480,7 +533,7 @@ export default function ArticleDetailPage({
 
         {/* Large Cover Photo */}
         <figure className="mb-10">
-          <div className="w-full h-[260px] sm:h-[420px] rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white">
+          <div className="w-full aspect-video rounded-[14px] overflow-hidden border border-[var(--wt-line)] bg-[var(--wt-sand)]">
             <img
               src={coverSrc}
               alt={post.featured_image?.alt_text || post.title}
@@ -488,17 +541,28 @@ export default function ArticleDetailPage({
               className="w-full h-full object-cover"
             />
           </div>
-          {(post.featured_image?.attribution || post.featured_image?.license) && (
-            <figcaption className="text-xs text-[#57534E] mt-2.5 flex flex-wrap justify-between gap-2">
-              <span>{post.featured_image.alt_text}</span>
-              <span>
-                {[post.featured_image.attribution, post.featured_image.license]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
+          {(isAiImage || post.featured_image?.alt_text) && (
+            <figcaption className="text-xs text-[var(--wt-muted)] mt-2.5 flex flex-wrap justify-between gap-2">
+              <span>{post.featured_image?.alt_text}</span>
+              {isAiImage && <span className="font-semibold text-[var(--wt-teal)]">AI-generated illustration</span>}
             </figcaption>
           )}
         </figure>
+
+        {/* Key Takeaways Box (Mist background) */}
+        {keyTakeaways.length > 0 && (
+          <div className="mb-8 rounded-[14px] border border-[var(--wt-teal)]/25 bg-[var(--wt-mist)]/50 p-5">
+            <h2 className="mb-3 flex items-center gap-2 font-heading text-base font-bold text-[var(--wt-ink)]">
+              <Sparkles className="w-4 h-4 text-[var(--wt-teal)]" aria-hidden="true" />
+              Key Takeaways
+            </h2>
+            <ul className="space-y-1.5 text-sm text-[var(--wt-ink)] list-disc pl-5">
+              {keyTakeaways.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Body Prose */}
         <div className="leading-relaxed">
@@ -686,6 +750,84 @@ export default function ArticleDetailPage({
             )}
           </div>
         </section>
+
+        {/* FAQ Accordion (if present) */}
+        {faqList.length > 0 && (
+          <section className="mt-10 pt-8 border-t border-[var(--wt-line)]" aria-labelledby="faq-heading">
+            <h2 id="faq-heading" className="font-heading text-xl font-bold text-[var(--wt-ink)] mb-4">
+              Frequently Asked Questions
+            </h2>
+            <div className="space-y-2.5">
+              {faqList.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={idx} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-sand)]/60 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                      aria-expanded={isOpen}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-[var(--wt-ink)]"
+                    >
+                      <span>{item.q || item.question}</span>
+                      <ChevronDown className={`w-4 h-4 shrink-0 text-[var(--wt-teal)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isOpen && (
+                      <div className="px-4 pb-4 text-sm text-[var(--wt-body)] leading-relaxed">
+                        {item.a || item.answer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Tags & Article Code */}
+        {(Array.isArray(post.tags) && post.tags.length > 0) || articleCode ? (
+          <div className="mt-8 pt-6 border-t border-[var(--wt-line)] flex flex-wrap items-center justify-between gap-3">
+            {Array.isArray(post.tags) && post.tags.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {post.tags.map((t) => (
+                  <span key={t} className="rounded-full bg-[var(--wt-mist)]/60 px-3 py-1 text-xs font-semibold text-[var(--wt-teal)]">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+            {articleCode && (
+              <p className="text-xs font-mono text-[var(--wt-muted)]">Article code: {articleCode}</p>
+            )}
+          </div>
+        ) : null}
+        </div>
+
+        {/* Desktop Sticky Table of Contents */}
+        {tocHeadings.length > 0 && (
+          <aside className="hidden lg:block lg:sticky lg:top-28 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
+            <h2 className="mb-3 flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-wider text-[var(--wt-teal)]">
+              <List className="w-4 h-4" aria-hidden="true" />
+              On this page
+            </h2>
+            <ul className="space-y-2 text-sm">
+              {tocHeadings.map((h) => (
+                <li key={h.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const headings = document.querySelectorAll('article h2');
+                      const target = Array.from(headings).find((el) => el.textContent?.trim() === h.text);
+                      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="cursor-pointer text-left text-[var(--wt-body)] hover:text-[var(--wt-teal)] transition-colors line-clamp-2"
+                  >
+                    {h.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
         </div>
       </article>
 
