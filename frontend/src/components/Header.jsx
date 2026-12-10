@@ -1,31 +1,11 @@
-// frontend/src/components/Header.jsx
-// World Tourist header: three-tier news-portal layout (ticker strip, main bar, category tabs)
-// Visual layer only. Wire the props below to the state/handlers your current Header already uses.
-//
-// Props
-//   searchQuery, onSearchChange(value)        live search
-//   regions: string[]                         from your existing regions list
-//   categories: string[]                      from /api/v1/topics/categories
-//   selectedRegion, onRegionChange(value)     "" or null = all
-//   selectedCategory, onCategoryChange(value) "" or null = all
-//   bookmarkCount, onOpenBookmarks()          Saved Stories drawer trigger
-//   theme ("light" | "dark"), onToggleTheme() keeps data-theme + localStorage logic in your code
-//   onHome()                                  brand click (navigate to "/")
-//   headlines: { title: string, onClick?: fn }[]   latest dispatches for the ticker
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bookmark, ChevronDown, Compass, Globe2, Search, Tag, X } from "lucide-react";
+import { Bookmark, ChevronDown, Compass, LogOut, Search, Tag, User, X } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
 
 const css = `
-.wt-header{
-  --wt-red:#D62828; --wt-teal:#0E7C86; --wt-deep:#0A3340;
-  --wt-bar:#FFFFFF; --wt-bar-ink:#10242B; --wt-muted:#5B6F76;
-  --wt-line:#DCE6E9; --wt-chip:#EEF4F5; --wt-strip:#0A3340; --wt-strip-ink:#EAF4F6;
-}
 .wt-scroll{scrollbar-width:none}
 .wt-scroll::-webkit-scrollbar{display:none}
 @keyframes wt-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -56,7 +36,7 @@ function IconButton({ label, onClick, children, className = "" }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`relative grid h-10 w-10 place-items-center rounded-full text-[var(--wt-bar-ink)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--wt-chip)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)] ${className}`}
+      className={`relative grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[var(--wt-ink)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--wt-mist)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)] ${className}`}
     >
       {children}
     </button>
@@ -74,19 +54,17 @@ export default function Header({
   onCategoryChange = () => {},
   bookmarkCount = 0,
   onOpenBookmarks = () => {},
-  theme = "light",
-  onToggleTheme = () => {},
   onHome = () => {},
   headlines = [],
   reader = null,
-  onOpenLogin,
-  onLogoutReader,
+  onOpenLogin = () => {},
+  onLogoutReader = () => {},
 }) {
   const reduce = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [regionsOpen, setRegionsOpen] = useState(false);
   const [topicsOpen, setTopicsOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false); // mobile only
+  const [searchOpen, setSearchOpen] = useState(false);
   const regionsRef = useRef(null);
   const topicsRef = useRef(null);
   const today = useMemo(istDate, []);
@@ -119,24 +97,27 @@ export default function Header({
   }, [regionsOpen, topicsOpen]);
 
   const tickerItems = headlines.length ? [...headlines, ...headlines] : [];
-  const allTabs = [{ label: "All topics", value: "" }, ...categories.map((c) => ({ label: getShortCategoryLabel(c), value: c }))];
+  const allTabs = [
+    { label: "All topics", value: "" },
+    ...categories.map((c) => ({ label: getShortCategoryLabel(c), value: c })),
+  ];
 
   return (
-    <header className="wt-header sticky top-0 z-40 text-[var(--wt-bar-ink)]">
+    <header className="sticky top-0 z-40 text-[var(--wt-ink)]">
       <style>{css}</style>
 
-      {/* Tier 1: date + ticker. Collapses on scroll, like news portals. */}
+      {/* Tier 1: Date + Latest ticker in Ink #13232F with Sunset #F26B3A badge */}
       <motion.div
         initial={false}
         animate={{ height: scrolled ? 0 : 34, opacity: scrolled ? 0 : 1 }}
         transition={{ duration: reduce ? 0 : 0.22, ease: EASE_OUT }}
-        className="overflow-hidden bg-[var(--wt-strip)] text-[var(--wt-strip-ink)]"
+        className="overflow-hidden bg-[#13232F] text-[#FFF6E9]"
         aria-hidden={scrolled}
       >
         <div className="mx-auto flex h-[34px] max-w-7xl items-center gap-4 px-4 text-[13px]">
-          <span className="hidden shrink-0 sm:block">{today}</span>
+          <span className="hidden shrink-0 text-[#FFF6E9]/80 sm:block">{today}</span>
           <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" />
-          <span className="flex shrink-0 items-center gap-2 rounded-sm bg-[var(--wt-red)] px-2 py-0.5 font-semibold text-white">
+          <span className="flex shrink-0 items-center gap-2 rounded-sm bg-[var(--wt-sunset)] px-2 py-0.5 font-semibold text-white">
             <span className="wt-pulse relative h-1.5 w-1.5 rounded-full bg-white" />
             Latest
           </span>
@@ -148,9 +129,9 @@ export default function Header({
                     key={i}
                     type="button"
                     onClick={h.onClick}
-                    className="inline-flex items-center gap-2 hover:underline focus-visible:underline"
+                    className="inline-flex cursor-pointer items-center gap-2 hover:underline focus-visible:underline"
                   >
-                    <Compass size={12} className="opacity-70" aria-hidden />
+                    <Compass size={12} className="text-[#CDEDEC]" aria-hidden />
                     {h.title}
                   </button>
                 ))}
@@ -160,48 +141,38 @@ export default function Header({
         </div>
       </motion.div>
 
-      {/* Tier 2: brand, search, actions. Red top rule is the news-portal signature. */}
-      <div className="border-t-[3px] border-[var(--wt-red)] bg-[var(--wt-bar)] shadow-[0_1px_0_var(--wt-line)]">
+      {/* Tier 2: Brand logo, search, bookmarks, Google sign-in */}
+      <div className="border-t-[3px] border-[var(--wt-teal)] border-b border-[var(--wt-line)] bg-[var(--wt-surface)]">
         <motion.div
           initial={false}
-          animate={{ height: scrolled ? 56 : 72 }}
+          animate={{ height: scrolled ? 60 : 72 }}
           transition={{ duration: reduce ? 0 : 0.22, ease: EASE_OUT }}
           className="mx-auto flex max-w-7xl items-center gap-3 px-4"
         >
           <button
             type="button"
             onClick={onHome}
-            aria-label="World Tourist home"
-            className="group flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wt-teal)]"
+            aria-label="World Tourism home"
+            className="flex shrink-0 cursor-pointer items-center rounded-md px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wt-teal)]"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-[var(--wt-deep)] text-white">
-              <Globe2
-                size={22}
-                className="transition-transform duration-700 ease-out group-hover:rotate-[200deg] motion-reduce:transition-none"
-                aria-hidden
-              />
-            </span>
-            <span className="text-left leading-none">
-              <span className="block text-[22px] font-extrabold tracking-tight">
-                World <span className="text-[var(--wt-red)]">Tourist</span>
-              </span>
-              <span className="mt-1 hidden text-[12px] text-[var(--wt-muted)] sm:block">
-                Stories from every corner of the map
-              </span>
-            </span>
+            <img
+              src="/brand/logo-light.svg"
+              alt="World Tourism"
+              className="h-[30px] w-auto sm:h-[36px]"
+            />
           </button>
 
-          <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
             {/* Desktop search */}
             <label className="relative hidden items-center md:flex">
-              <Search size={16} className="pointer-events-none absolute left-3 text-[var(--wt-muted)]" aria-hidden />
+              <Search size={16} className="pointer-events-none absolute left-3.5 text-[var(--wt-muted)]" aria-hidden />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search destinations, stories"
-                aria-label="Search stories"
-                className="h-10 w-64 rounded-full border border-[var(--wt-line)] bg-[var(--wt-chip)] pl-9 pr-4 text-sm outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-80 focus:border-[var(--wt-teal)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wt-teal)_25%,transparent)] lg:focus:w-96"
+                aria-label="Search articles"
+                className="h-11 w-60 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] pl-9 pr-4 text-sm text-[var(--wt-ink)] outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-76 focus:border-[var(--wt-teal)] focus:bg-white focus:shadow-[0_0_0_3px_rgba(14,124,123,0.16)] lg:focus:w-88"
               />
             </label>
 
@@ -209,7 +180,7 @@ export default function Header({
               {searchOpen ? <X size={20} /> : <Search size={20} />}
             </IconButton>
 
-            <IconButton label={`Saved stories (${bookmarkCount})`} onClick={onOpenBookmarks}>
+            <IconButton label={`Saved articles (${bookmarkCount})`} onClick={onOpenBookmarks}>
               <Bookmark size={20} aria-hidden />
               <AnimatePresence initial={false}>
                 {bookmarkCount > 0 && (
@@ -218,7 +189,7 @@ export default function Header({
                     initial={reduce ? false : { scale: 0.7, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", duration: 0.3, bounce: 0.35 }}
-                    className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--wt-red)] px-1 text-[11px] font-bold leading-none text-white"
+                    className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--wt-sunset)] px-1 text-[11px] font-bold leading-none text-white"
                   >
                     {bookmarkCount > 99 ? "99+" : bookmarkCount}
                   </motion.span>
@@ -227,21 +198,28 @@ export default function Header({
             </IconButton>
 
             {reader ? (
-              <button
-                type="button"
-                onClick={onLogoutReader}
-                title={`Signed in as ${reader.email} (click to sign out)`}
-                className="h-9 px-3.5 rounded-full border border-[var(--wt-teal)] bg-[var(--wt-chip)] text-xs font-semibold text-[var(--wt-deep)] hover:opacity-85 transition cursor-pointer truncate max-w-[140px]"
-              >
-                {reader.name || reader.email.split('@')[0]}
-              </button>
-            ) : onOpenLogin && (
+              <div className="flex items-center gap-1.5 rounded-full border border-[var(--wt-line)] bg-[var(--wt-mist)]/60 pl-3 pr-1.5 py-1">
+                <span className="max-w-[120px] truncate text-xs font-semibold text-[var(--wt-ink)]">
+                  {reader.name || reader.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={onLogoutReader}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[var(--wt-ink)] hover:bg-white/80"
+                >
+                  <LogOut size={15} />
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="h-9 px-4 rounded-full bg-[var(--wt-deep)] text-white text-xs font-semibold hover:brightness-110 transition cursor-pointer whitespace-nowrap"
+                className="flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] px-3.5 text-sm font-semibold text-[var(--wt-ink)] transition-colors hover:border-[var(--wt-teal)] hover:bg-[var(--wt-mist)]/50"
               >
-                Sign in
+                <User size={16} className="text-[var(--wt-teal)]" aria-hidden />
+                <span className="hidden sm:inline">Sign in</span>
               </button>
             )}
           </div>
@@ -253,20 +231,20 @@ export default function Header({
             <motion.div
               key="m-search"
               initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 52, opacity: 1 }}
+              animate={{ height: 56, opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: reduce ? 0 : 0.2, ease: EASE_OUT }}
               className="overflow-hidden md:hidden"
             >
-              <div className="px-4 pb-2">
+              <div className="px-4 pb-2.5">
                 <input
                   autoFocus
                   type="search"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Search destinations, stories"
-                  aria-label="Search stories"
-                  className="h-10 w-full rounded-full border border-[var(--wt-line)] bg-[var(--wt-chip)] px-4 text-base outline-none focus:border-[var(--wt-teal)]"
+                  placeholder="Search destinations, articles"
+                  aria-label="Search articles"
+                  className="h-11 w-full rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] px-4 text-base outline-none focus:border-[var(--wt-teal)]"
                 />
               </div>
             </motion.div>
@@ -274,9 +252,9 @@ export default function Header({
         </AnimatePresence>
       </div>
 
-      {/* Tier 3: Regions & Tourism Category dropdowns */}
-      <nav aria-label="Sections" className="border-b border-[var(--wt-line)] bg-[var(--wt-bar)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2.5 px-4 py-1.5">
+      {/* Tier 3: Region & Category dropdowns with Mist chips and Teal active state */}
+      <nav aria-label="Sections" className="border-b border-[var(--wt-line)] bg-[var(--wt-surface)]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2.5 px-4 py-2">
           {/* Regions Dropdown */}
           <div ref={regionsRef} className="relative shrink-0">
             <button
@@ -287,7 +265,11 @@ export default function Header({
                 setRegionsOpen((v) => !v);
                 setTopicsOpen(false);
               }}
-              className="flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[var(--wt-deep)] px-4 text-sm font-semibold text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)]"
+              className={`flex h-11 cursor-pointer items-center gap-2 rounded-[14px] px-4 text-sm font-semibold transition-all duration-150 ${
+                selectedRegion
+                  ? "bg-[var(--wt-teal)] text-white"
+                  : "bg-[var(--wt-mist)] text-[var(--wt-ink)] hover:brightness-95"
+              }`}
             >
               <Compass size={16} aria-hidden />
               {selectedRegion || "All regions"}
@@ -307,32 +289,29 @@ export default function Header({
                   exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}
                   style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,420px)] rounded-xl border border-[var(--wt-line)] bg-[var(--wt-bar)] p-3 shadow-[0_18px_40px_-12px_rgba(6,25,31,.35)]"
+                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,420px)] rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
                 >
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r, i) => {
+                    {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r) => {
                       const active = (selectedRegion || "") === r.value;
                       return (
-                        <motion.button
+                        <button
                           key={r.value || "all"}
                           role="menuitemradio"
                           aria-checked={active}
                           type="button"
-                          initial={reduce ? false : { opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.18, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i * 0.015, 0.18) }}
                           onClick={() => {
                             onRegionChange(r.value);
                             setRegionsOpen(false);
                           }}
-                          className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                          className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
                             active
                               ? "bg-[var(--wt-teal)] font-semibold text-white"
-                              : "hover:bg-[var(--wt-chip)]"
+                              : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
                           }`}
                         >
                           {r.label}
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -341,7 +320,7 @@ export default function Header({
             </AnimatePresence>
           </div>
 
-          {/* Tourism Categories Dropdown */}
+          {/* Categories Dropdown */}
           <div ref={topicsRef} className="relative shrink-0">
             <button
               type="button"
@@ -351,9 +330,13 @@ export default function Header({
                 setTopicsOpen((v) => !v);
                 setRegionsOpen(false);
               }}
-              className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[var(--wt-line)] bg-[var(--wt-chip)] px-4 text-sm font-semibold text-[var(--wt-bar-ink)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--wt-teal)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)]"
+              className={`flex h-11 cursor-pointer items-center gap-2 rounded-[14px] px-4 text-sm font-semibold transition-all duration-150 ${
+                selectedCategory
+                  ? "bg-[var(--wt-teal)] text-white"
+                  : "bg-[var(--wt-mist)] text-[var(--wt-ink)] hover:brightness-95"
+              }`}
             >
-              <Tag size={15} className="text-[var(--wt-red)]" aria-hidden />
+              <Tag size={15} className={selectedCategory ? "text-white" : "text-[var(--wt-teal)]"} aria-hidden />
               {selectedCategory ? getShortCategoryLabel(selectedCategory) : "All topics"}
               <ChevronDown
                 size={16}
@@ -371,32 +354,29 @@ export default function Header({
                   exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}
                   style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,460px)] rounded-xl border border-[var(--wt-line)] bg-[var(--wt-bar)] p-3 shadow-[0_18px_40px_-12px_rgba(6,25,31,.35)]"
+                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,460px)] rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
                 >
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {allTabs.map((t, i) => {
+                    {allTabs.map((t) => {
                       const active = (selectedCategory || "") === t.value;
                       return (
-                        <motion.button
+                        <button
                           key={t.value || "all"}
                           role="menuitemradio"
                           aria-checked={active}
                           type="button"
-                          initial={reduce ? false : { opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.18, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i * 0.012, 0.16) }}
                           onClick={() => {
                             onCategoryChange(t.value);
                             setTopicsOpen(false);
                           }}
-                          className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                          className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
                             active
-                              ? "bg-[var(--wt-red)] font-semibold text-white"
-                              : "hover:bg-[var(--wt-chip)]"
+                              ? "bg-[var(--wt-teal)] font-semibold text-white"
+                              : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
                           }`}
                         >
                           {t.label}
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -412,7 +392,7 @@ export default function Header({
                 onRegionChange("");
                 onCategoryChange("");
               }}
-              className="ml-auto cursor-pointer text-xs font-bold text-[var(--wt-red)] hover:underline"
+              className="ml-auto min-h-[40px] cursor-pointer rounded-full px-3 text-xs font-semibold text-[var(--wt-teal)] hover:bg-[var(--wt-mist)]/60"
             >
               Reset filters
             </button>

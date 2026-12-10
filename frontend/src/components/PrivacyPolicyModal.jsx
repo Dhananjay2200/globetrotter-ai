@@ -37,7 +37,7 @@ export default function PrivacyPolicyModal({ isOpen, onClose }) {
               >
                 Privacy Policy
               </h2>
-              <p className="text-xs text-[#57534E]">World Tourist • worldtourism.in</p>
+              <p className="text-xs text-[var(--wt-muted)]">World Tourism • worldtourism.in</p>
             </div>
           </div>
 
@@ -57,7 +57,7 @@ export default function PrivacyPolicyModal({ isOpen, onClose }) {
           <section className="space-y-1.5">
             <h3 className="font-semibold text-[#1C1917]">1. Public Browsing &amp; No Tracking Profiles</h3>
             <p>
-              World Tourist (<strong>worldtourism.in</strong>) provides free public access to global travel guides and destination journalism. Readers can browse, search, and read all published articles without creating an account or submitting personal data.
+              World Tourism (<strong>worldtourism.in</strong>) provides free public access to global travel guides and destination journalism. Readers can browse, search, and read all published articles without creating an account or submitting personal data.
             </p>
           </section>
 

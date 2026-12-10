@@ -1,41 +1,23 @@
-// frontend/src/components/Footer.jsx
-// World Tourist footer, laid out like your sample: rounded soft panel, brand card with tagline and
-// round social buttons, a topics column, a quick-links column and a "Reach us" column of cards.
-// Visual layer only. Keeps: brand button, "(c) Kalpit Evolution", YouTube/Instagram/Facebook/X links,
-// and the Privacy Policy modal trigger.
-//
-// Props (map them to what your App already has)
-//   categories: string[]                  from /api/v1/topics/categories
-//   onCategoryClick(category)             same handler the header category tabs use
-//   onAllStories()                        opens the #stories archive
-//   onHome()                              brand click
-//   onOpenPrivacy()                       opens PrivacyPolicyModal
-//   links: { about, contact }             hrefs, e.g. "#about" / "mailto:..." (set to your real pages)
-//   social: { youtube, instagram, facebook, x }   your real profile URLs
-//   contact: { address, phone, email }    shown in the Reach us cards
-//   onSubscribe(email) => Promise         optional; the email card only shows when you pass it
-
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
-import { api } from "../services/api";
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
 
 const css = `
 .wt-footer{
-  --f-ink:#10242B; --f-muted:#4F646B; --f-card:#FFFFFF; --f-line:rgba(10,51,64,.10);
-  --f-red:#C41F1F; --f-teal:#0E6B74; --f-deep:#0A3340;
-  --f-panel:linear-gradient(135deg,#FDF4F1 0%,#F1F7F8 55%,#E6F1F3 100%);
-  --f-shadow:0 10px 30px -14px rgba(10,51,64,.35);
+  --f-ink:#13232F; --f-muted:rgba(19,35,47,.68); --f-card:#FFFFFF; --f-line:rgba(14,124,123,.18);
+  --f-teal:#0E7C7B; --f-sunset:#F26B3A;
+  --f-panel:linear-gradient(135deg,#FFF6E9 0%,#F4FAF9 55%,#CDEDEC 100%);
+  --f-shadow:0 10px 28px -14px rgba(19,35,47,.22);
 }
-.wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-muted);font-size:15px;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
-.wt-flink:hover{color:var(--f-red);transform:translateX(4px)}
+.wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-teal);font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
+.wt-flink:hover{color:var(--f-ink);transform:translateX(4px)}
 .wt-farrow{opacity:0;transform:translateX(-4px);transition:opacity .15s ease-out,transform .15s ease-out}
 .wt-flink:hover .wt-farrow{opacity:1;transform:translateX(0)}
 .wt-flink:focus-visible,.wt-fbtn:focus-visible{outline:2px solid var(--f-teal);outline-offset:3px;border-radius:8px}
-.wt-fsocial{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:var(--f-card);color:var(--f-teal);box-shadow:var(--f-shadow);transition:transform .18s cubic-bezier(.23,1,.32,1)}
+.wt-fsocial{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--f-card);color:var(--f-teal);box-shadow:var(--f-shadow);transition:transform .18s cubic-bezier(.23,1,.32,1)}
 .wt-fsocial:hover{transform:translateY(-3px)}
 .wt-fsocial:active{transform:scale(.95)}
 @media (prefers-reduced-motion:reduce){.wt-flink,.wt-fsocial{transition:none}.wt-flink:hover,.wt-fsocial:hover{transform:none}}
@@ -75,18 +57,18 @@ function FacebookIcon({ size = 20 }) {
 
 function InfoCard({ icon: Icon, title, children, href }) {
   const body = (
-    <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--f-deep)] text-[var(--f-card)]">
+    <div className="flex items-start gap-3.5 rounded-[14px] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--f-ink)] text-white">
         <Icon size={20} aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <span className="block text-[13px] font-bold tracking-wide text-[var(--f-red)]">{title}</span>
+        <span className="block text-[13px] font-bold tracking-wide text-[var(--f-teal)]">{title}</span>
         <span className="mt-0.5 block break-words text-[15px] leading-snug text-[var(--f-ink)]">{children}</span>
       </span>
     </div>
   );
   return href ? (
-    <a href={href} className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--f-teal)]">
+    <a href={href} className="block rounded-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--f-teal)]">
       {body}
     </a>
   ) : (
@@ -103,31 +85,29 @@ export default function Footer({
   links = { about: "#about", contact: "#contact" },
   social = { youtube: "#", instagram: "#", facebook: "#", x: "#" },
   contact = { address: "", phone: "", email: "" },
-  onSubscribe,
+  onSendMail,
 }) {
   const reduce = useReducedMotion();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("idle"); // idle | sending | done | error
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorText, setErrorText] = useState("");
 
   async function submit(e) {
     e.preventDefault();
-    if (!email.trim() || status === "sending") return;
+    if (!email.trim()) return;
     try {
       setStatus("sending");
-      setErrorMsg("");
-      if (onSubscribe) {
-        await onSubscribe(email.trim(), message.trim());
-      } else {
-        await api.sendFooterContactMail(email.trim(), message.trim());
+      setErrorText("");
+      if (onSendMail) {
+        await onSendMail(email.trim(), message.trim());
       }
       setStatus("done");
       setEmail("");
       setMessage("");
     } catch (err) {
       setStatus("error");
-      setErrorMsg(err.message || "Could not send mail. Please try again.");
+      setErrorText(err?.message || "Could not send your message. Please try again.");
     }
   }
 
@@ -138,10 +118,10 @@ export default function Footer({
     { label: "X", href: social.x, icon: <XIcon size={18} /> },
   ];
 
-  const headingCls = "mb-3 text-[24px] font-extrabold leading-none tracking-tight text-[var(--f-deep)]";
+  const headingCls = "mb-3 font-heading text-[22px] font-bold leading-none tracking-tight text-[var(--f-ink)]";
 
   return (
-    <footer className="wt-footer mt-16 px-3 pb-3 text-[var(--f-ink)] sm:px-5 sm:pb-5">
+    <footer className="wt-footer mt-16 px-3 pb-4 text-[var(--f-ink)] sm:px-5 sm:pb-6">
       <style>{css}</style>
 
       <motion.div
@@ -152,33 +132,37 @@ export default function Footer({
         className="mx-auto max-w-7xl rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
       >
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
-          {/* Brand */}
+          {/* Brand Column (dark Ink card with logo-dark-transparent.svg) */}
           <div>
             <button
               type="button"
               onClick={onHome}
-              aria-label="World Tourist home"
-              className="wt-fbtn group flex w-full max-w-[320px] flex-col items-center gap-2 rounded-[28px] bg-[var(--f-card)] px-6 py-8 text-center shadow-[var(--f-shadow)]"
+              aria-label="World Tourism home"
+              className="wt-fbtn flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
             >
-              <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--f-deep)] text-[var(--f-card)]">
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" className="transition-transform duration-700 ease-out group-hover:rotate-[200deg] motion-reduce:transition-none">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
-                </svg>
-              </span>
-              <span className="text-[30px] font-extrabold leading-none tracking-tight text-[var(--f-deep)]">
-                World <span className="text-[var(--f-red)]">Tourist</span>
-              </span>
-              <span className="text-[14px] text-[var(--f-muted)]">Stories from every corner of the map</span>
+              <img
+                src="/brand/logo-dark-transparent.svg"
+                alt="World Tourism"
+                className="h-9 w-auto"
+              />
+              <span className="text-[14px] text-[#FFF6E9]/80">Every place. Every story.</span>
             </button>
 
             <p className="mt-6 max-w-[320px] text-[15px] leading-relaxed text-[var(--f-muted)]">
-              Destination guides, food, culture and travel stories, written and shared with readers around the world.
+              Practical travel guides, Indian states, Gujarat dispatches, food, festivals, and destinations worldwide.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
               {socials.map((s) => (
-                <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label} className="wt-fsocial wt-fbtn">
+                <a
+                  key={s.label}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={s.label}
+                  title={s.label}
+                  className="wt-fsocial wt-fbtn"
+                >
                   {s.icon}
                 </a>
               ))}
@@ -195,8 +179,8 @@ export default function Footer({
             </div>
           </div>
 
-          {/* Topics: 2-column grid with centered heading and arrow hover */}
-          <nav aria-label="Story topics">
+          {/* Explore Topics (2-column grid with centered heading) */}
+          <nav aria-label="Explore topics">
             <h2 className={`${headingCls} text-center`}>Explore Topics</h2>
             <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5">
               {categories.map((c) => (
@@ -208,14 +192,14 @@ export default function Footer({
                 </li>
               ))}
               <li className="col-span-2 mt-2 flex justify-center">
-                <button type="button" onClick={onAllStories} className="wt-flink wt-fbtn font-semibold !text-[var(--f-teal)]">
+                <button type="button" onClick={onAllStories} className="wt-flink wt-fbtn">
                   All stories <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </li>
             </ul>
           </nav>
 
-          {/* Quick links */}
+          {/* Quick Links */}
           <nav aria-label="Quick links">
             <h2 className={headingCls}>Quick Links</h2>
             <ul className="flex flex-col">
@@ -246,31 +230,23 @@ export default function Footer({
             </ul>
           </nav>
 
-          {/* Reach us */}
+          {/* Reach Us (SEND US A MAIL -> POST /api/v1/auth/contact) */}
           <div className="sm:col-span-2 lg:col-span-1">
             <h2 className={headingCls}>Reach Us</h2>
             <div className="flex flex-col gap-3.5">
               <form
                 onSubmit={submit}
-                className="rounded-2xl border border-[var(--f-line)] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]"
+                className="rounded-[14px] border border-[var(--f-line)] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]"
               >
                 <label
-                  htmlFor="wt-news"
+                  htmlFor="wt-contact-email"
                   className="block text-[12px] font-bold uppercase tracking-wider text-[var(--f-teal)]"
                 >
                   Send us a mail
                 </label>
-                <input
-                  type="text"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Your message (optional)"
-                  aria-label="Your message"
-                  className="mt-2.5 h-9 w-full rounded-xl border border-[var(--f-line)] bg-[var(--f-panel)] px-3.5 text-xs text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
-                />
-                <div className="mt-2 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[var(--f-panel)] p-1.5 pl-4">
+                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[#FFF6E9] p-1.5 pl-4">
                   <input
-                    id="wt-news"
+                    id="wt-contact-email"
                     type="email"
                     required
                     value={email}
@@ -285,27 +261,37 @@ export default function Footer({
                     type="submit"
                     disabled={status === "sending"}
                     aria-label="Send mail"
-                    className="wt-fbtn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--f-red)] text-white transition-transform duration-150 hover:brightness-110 active:scale-95 disabled:opacity-60"
+                    className="wt-fbtn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--f-sunset)] text-white transition-transform duration-150 hover:brightness-105 active:scale-95 disabled:opacity-60"
                   >
                     <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 </div>
+                <input
+                  type="text"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Short note (optional)"
+                  aria-label="Optional message"
+                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[#FFF6E9]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
+                />
                 {status !== "idle" && (
-                  <p role="status" className="mt-2 text-[13px] text-[var(--f-muted)]">
-                    {status === "done" && "Sent! Your message has been delivered."}
-                    {status === "error" && (errorMsg || "Could not send mail. Please try again.")}
+                  <p role="status" className="mt-2 text-[13px] font-medium text-[var(--f-ink)]">
+                    {status === "done" && "Message sent! Our World Tourism desk will reply shortly."}
+                    {status === "error" && errorText}
                   </p>
                 )}
               </form>
 
-              {contact.address && (
-                <InfoCard icon={MapPin} title="Visit us">{contact.address}</InfoCard>
-              )}
+              {contact.address && <InfoCard icon={MapPin} title="Visit us">{contact.address}</InfoCard>}
               {contact.email && (
-                <InfoCard icon={Mail} title="Write to us" href={`mailto:${contact.email}`}>{contact.email}</InfoCard>
+                <InfoCard icon={Mail} title="Write to us" href={`mailto:${contact.email}`}>
+                  {contact.email}
+                </InfoCard>
               )}
               {contact.phone && (
-                <InfoCard icon={Phone} title="Call us" href={`tel:${contact.phone}`}>{contact.phone}</InfoCard>
+                <InfoCard icon={Phone} title="Call us" href={`tel:${contact.phone}`}>
+                  {contact.phone}
+                </InfoCard>
               )}
             </div>
           </div>
@@ -318,7 +304,7 @@ export default function Footer({
               href="https://kalpitevolution.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[var(--f-ink)] underline underline-offset-4 hover:text-[var(--f-red)]"
+              className="font-semibold text-[var(--f-teal)] underline underline-offset-4 hover:text-[var(--f-ink)]"
             >
               Kalpit Evolution
             </a>
