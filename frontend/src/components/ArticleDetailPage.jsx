@@ -352,11 +352,11 @@ export default function ArticleDetailPage({
 
       {/* Article Sub-Bar */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 sm:px-5 h-12 flex items-center justify-between gap-4 shadow-[var(--wt-shadow)]">
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 sm:px-5 min-h-12 py-2.5 flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2.5 shadow-[var(--wt-shadow)]">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--wt-ink)] hover:text-[var(--wt-teal)] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-semibold text-[var(--wt-ink)] hover:text-[var(--wt-teal)] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to World Tourism

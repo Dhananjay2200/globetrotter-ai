@@ -124,7 +124,7 @@ export default function Footer({
     { label: "X", href: social.x, icon: <XIcon size={18} /> },
   ];
 
-  const headingCls = "mb-3 font-heading text-[22px] font-bold leading-none tracking-tight text-[var(--f-ink)]";
+  const headingCls = "mb-3 font-heading text-[22px] font-bold leading-none tracking-tight text-[var(--f-ink)] text-center lg:text-left";
 
   return (
     <footer className="wt-footer mt-16 px-3 pb-4 text-[var(--f-ink)] sm:px-5 sm:pb-6">
@@ -135,16 +135,16 @@ export default function Footer({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="mx-auto max-w-7xl rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
+        className="mx-auto max-w-7xl overflow-hidden rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
       >
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
+        <div className="grid grid-cols-1 min-w-0 gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
           {/* Brand Column (dark Ink card with logo-dark-transparent.svg) */}
           <div>
             <button
               type="button"
               onClick={onHome}
               aria-label="World Tourism home"
-              className="wt-fbtn flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
+              className="wt-fbtn mx-auto lg:mx-0 flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
             >
               <img
                 src="/brand/logo-dark-transparent.svg"
@@ -154,11 +154,11 @@ export default function Footer({
               <span className="text-[14px] text-[#FFF6E9]/80">Every place. Every story.</span>
             </button>
 
-            <p className="mt-6 max-w-[320px] text-[15px] leading-relaxed text-[var(--f-muted)]">
+            <p className="mx-auto lg:mx-0 mt-6 max-w-[320px] text-center lg:text-left text-[15px] leading-relaxed text-[var(--f-muted)]">
               Practical travel guides, Indian states, Gujarat dispatches, food, festivals, and destinations worldwide.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap justify-center lg:justify-start gap-3">
               {socials.map((s) => (
                 <a
                   key={s.label}
@@ -198,7 +198,7 @@ export default function Footer({
                 </li>
               ))}
               <li className="col-span-2 mt-2 flex justify-center">
-                <button type="button" onClick={onAllStories} className="wt-flink wt-fbtn">
+                <button type="button" onClick={onAllStories} className="wt-flink wt-fbtn justify-center lg:justify-start">
                   All stories <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </li>
@@ -208,9 +208,9 @@ export default function Footer({
           {/* Quick Links */}
           <nav aria-label="Quick links">
             <h2 className={headingCls}>Quick Links</h2>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col items-center lg:items-start">
               <li>
-                <button type="button" onClick={onHome} className="wt-flink wt-fbtn">
+                <button type="button" onClick={onHome} className="wt-flink wt-fbtn justify-center lg:justify-start">
                   <span>Home</span>
                   <ArrowRight size={14} className="wt-farrow shrink-0" aria-hidden="true" />
                 </button>
@@ -237,7 +237,7 @@ export default function Footer({
           </nav>
 
           {/* Reach Us (SEND US A MAIL -> POST /api/v1/auth/contact) */}
-          <div className="sm:col-span-2 lg:col-span-1">
+          <div className="min-w-0 sm:col-span-2 lg:col-span-1 flex flex-col items-center lg:items-stretch text-center lg:text-left">
             <h2 className={headingCls}>Reach Us</h2>
             <div className="flex flex-col gap-3.5">
               <form

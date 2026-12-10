@@ -109,39 +109,6 @@ export default function Header({
       <style>{css}</style>
 
       {/* Tier 1: Date + Latest ticker in Ink #13232F with Sunset #F26B3A badge */}
-      <motion.div
-        initial={false}
-        animate={{ height: scrolled ? 0 : 34, opacity: scrolled ? 0 : 1 }}
-        transition={{ duration: reduce ? 0 : 0.22, ease: EASE_OUT }}
-        className="overflow-hidden bg-[#13232F] text-[#FFF6E9]"
-        aria-hidden={scrolled}
-      >
-        <div className="mx-auto flex h-[34px] max-w-7xl items-center gap-4 px-4 text-[13px]">
-          <span className="hidden shrink-0 text-[#FFF6E9]/80 sm:block">{today}</span>
-          <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" />
-          <span className="flex shrink-0 items-center gap-2 rounded-sm bg-[var(--wt-sunset)] px-2 py-0.5 font-semibold text-white">
-            <span className="wt-pulse relative h-1.5 w-1.5 rounded-full bg-white" />
-            Latest
-          </span>
-          <div className="wt-ticker relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_calc(100%-24px),transparent)]">
-            {tickerItems.length > 0 && (
-              <div className="wt-marquee flex w-max gap-10 whitespace-nowrap">
-                {tickerItems.map((h, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={h.onClick}
-                    className="inline-flex cursor-pointer items-center gap-2 hover:underline focus-visible:underline"
-                  >
-                    <Compass size={12} className="text-[#CDEDEC]" aria-hidden />
-                    {h.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.div>
 
       {/* Tier 2: Brand logo, search, bookmarks, Google sign-in */}
       <div className="border-t-[3px] border-[var(--wt-teal)] border-b border-[var(--wt-line)] bg-[var(--wt-surface)]">
