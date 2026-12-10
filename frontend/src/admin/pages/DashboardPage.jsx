@@ -42,6 +42,7 @@ export default function DashboardPage({ articles = [], trafficData = null, autom
   const avgReadFmt = `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`;
 
   const kpis = [
+    { label: 'Total articles written', value: articles.length.toLocaleString(), icon: CheckCircle2, tone: 'text-[var(--wt-teal)]' },
     { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-emerald-600' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
     { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
