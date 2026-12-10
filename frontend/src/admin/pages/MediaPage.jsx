@@ -2,30 +2,56 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Edit3, Image as ImageIcon } from 'lucide-react';
 import { adminMockService } from '../api/adminMockService';
 
-const LICENCES = ['All', 'Pixabay', 'Pexels', 'AI', 'Own'];
+const LICENCES = ['All', 'CC0', 'Pixabay', 'Pexels', 'AI', 'Own'];
 
 export default function MediaPage({ articles = [] }) {
-  const derivedFromArticles = useMemo(() => {
-    const list = (articles || [])
-      .map((a) => {
-        const url = a.primary_image_url || a.image_url || a.image || a.hero_image_url;
-        if (!url) return null;
-        const attr = String(a.image_attribution || a.source || '').toLowerCase();
-        const licence = a.is_ai_image || attr.includes('ai') ? 'AI' : attr.includes('pexels') ? 'Pexels' : attr.includes('pixabay') ? 'Pixabay' : 'Own';
-        return { id: a.id || a.slug, url, alt: a.title || a.headline || 'Travel story image', licence };
-      })
-      .filter(Boolean);
-    return list.length > 0 ? list : adminMockService.getMediaItems(articles);
-  }, [articles]);
-
-  const [items, setItems] = useState(derivedFromArticles);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [licence, setLicence] = useState('All');
   const [editingId, setEditingId] = useState(null);
   const [altDraft, setAltDraft] = useState('');
 
   useEffect(() => {
-    setItems(derivedFromArticles);
-  }, [derivedFromArticles]);
+    let active = true;
+    setLoading(true);
+    fetch('/api/v1/publish/feed?limit=100&offset=0')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active) return;
+        const posts = Array.isArray(data?.posts) ? data.posts : [];
+        const realItems = posts
+          .map((p) => {
+            const url = p?.featured_image?.url || p?.primary_image_url || p?.image_url;
+            if (!url) return null;
+            const rawLic = `${p?.featured_image?.license || ''} ${p?.featured_image?.attribution || ''}`.toLowerCase();
+            const lic = rawLic.includes('pexels')
+              ? 'Pexels'
+              : rawLic.includes('pixabay')
+                ? 'Pixabay'
+                : rawLic.includes('ai')
+                  ? 'AI'
+                  : rawLic.includes('cc0') || rawLic.includes('wikimedia') || rawLic.includes('commons')
+                    ? 'CC0'
+                    : 'Own';
+            return {
+              id: p.article_id || p.post_id || p.slug,
+              url,
+              alt: p?.featured_image?.alt_text || p.title || 'Travel photo',
+              licence: lic,
+              attribution: p?.featured_image?.attribution || '',
+            };
+          })
+          .filter(Boolean);
+        setItems(realItems.length > 0 ? realItems : adminMockService.getMediaItems(articles));
+      })
+      .catch(() => {
+        if (active) setItems(adminMockService.getMediaItems(articles));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [articles]);
 
   const filtered = useMemo(
     () => (licence === 'All' ? items : items.filter((m) => m.licence === licence)),
@@ -62,7 +88,11 @@ export default function MediaPage({ articles = [] }) {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading && items.length === 0 ? (
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-10 text-center text-xs text-[var(--wt-muted)]">
+          Loading media library...
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-10 text-center">
           <ImageIcon className="w-8 h-8 mx-auto mb-2 opacity-40" />
           <p className="text-sm font-semibold">No media images found for this filter.</p>
