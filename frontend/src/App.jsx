@@ -16,9 +16,20 @@ const AdminPortal = lazy(() => import('./views/AdminPortal'));
 const ArticleDetailPage = lazy(() => import('./components/ArticleDetailPage'));
 
 const BOOKMARKS_KEY = 'world_tourist_bookmarks';
+const THEME_KEY = 'world_tourism_theme';
 const LIKED_POSTS_KEY = 'world_tourist_liked_articles';
 const HOME_FEED_LIMIT = 100;
 const ARCHIVE_PAGE_SIZE = 100;
+
+function loadInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function isAdminLocation() {
   const hash = window.location.hash.toLowerCase();
@@ -63,6 +74,7 @@ function saveLikedIds(setObj) {
 
 export default function App() {
   const [portal, setPortal] = useState(() => (isAdminLocation() ? 'admin' : 'user'));
+  const [theme, setTheme] = useState(loadInitialTheme);
   const [posts, setPosts] = useState([]);
   const [totalPosts, setTotalPosts] = useState(0);
   const [metadata, setMetadata] = useState({ regions: [], categories: [] });
@@ -91,8 +103,17 @@ export default function App() {
   );
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }, []);
+    document.documentElement.setAttribute('data-theme', portal === 'admin' ? 'light' : theme);
+    if (portal !== 'admin') {
+      try {
+        localStorage.setItem(THEME_KEY, theme);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [theme, portal]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const fetchAndSyncContent = useCallback(async () => {
     const [feedData, metaData] = await Promise.all([
@@ -606,6 +627,8 @@ export default function App() {
         }}
         bookmarkCount={bookmarks.length}
         onOpenBookmarks={() => setBookmarksOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onHome={goHome}
         headlines={headlines}
         reader={reader}

@@ -135,7 +135,7 @@ export default function HomeView({
 
       {/* Guide Sec. 14: Gujarat Spotlight */}
       <section aria-labelledby="gujarat-heading" className="wt-container pt-12">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-gradient-to-br from-[#FFF6E9] via-[#FFFDF9] to-[#CDEDEC]/55 p-6 sm:p-8">
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-gradient-to-br from-[var(--wt-sand)] via-[var(--wt-surface)] to-[var(--wt-mist)] p-6 sm:p-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--wt-sunset)] px-3 py-1 text-xs font-semibold text-white">

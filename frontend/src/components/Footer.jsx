@@ -7,10 +7,16 @@ const EASE_OUT = [0.23, 1, 0.32, 1];
 
 const css = `
 .wt-footer{
-  --f-ink:#13232F; --f-muted:rgba(19,35,47,.68); --f-card:#FFFFFF; --f-line:rgba(14,124,123,.18);
+  --f-ink:#13232F; --f-muted:rgba(19,35,47,.68); --f-card:#FFFFFF; --f-input:#FFF6E9; --f-line:rgba(14,124,123,.18);
   --f-teal:#0E7C7B; --f-sunset:#F26B3A;
   --f-panel:linear-gradient(135deg,#FFF6E9 0%,#F4FAF9 55%,#CDEDEC 100%);
   --f-shadow:0 10px 28px -14px rgba(19,35,47,.22);
+}
+[data-theme="dark"] .wt-footer{
+  --f-ink:#FFF6E9; --f-muted:rgba(255,246,233,.65); --f-card:#13232F; --f-input:#0C171F; --f-line:rgba(205,237,236,.15);
+  --f-teal:#3CC4BF; --f-sunset:#F26B3A;
+  --f-panel:linear-gradient(135deg,#0C171F 0%,#13232F 60%,#163038 100%);
+  --f-shadow:0 12px 30px -14px rgba(0,0,0,.65);
 }
 .wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-teal);font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
 .wt-flink:hover{color:var(--f-ink);transform:translateX(4px)}
@@ -244,7 +250,7 @@ export default function Footer({
                 >
                   Send us a mail
                 </label>
-                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[#FFF6E9] p-1.5 pl-4">
+                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[var(--f-input)] p-1.5 pl-4">
                   <input
                     id="wt-contact-email"
                     type="email"
@@ -272,7 +278,7 @@ export default function Footer({
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Short note (optional)"
                   aria-label="Optional message"
-                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[#FFF6E9]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
+                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[var(--f-input)]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
                 />
                 {status !== "idle" && (
                   <p role="status" className="mt-2 text-[13px] font-medium text-[var(--f-ink)]">

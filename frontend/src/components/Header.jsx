@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bookmark, ChevronDown, Compass, LogOut, Search, Tag, User, X } from "lucide-react";
+import { Bookmark, ChevronDown, Compass, LogOut, Moon, Search, Sun, Tag, User, X } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
@@ -54,6 +54,8 @@ export default function Header({
   onCategoryChange = () => {},
   bookmarkCount = 0,
   onOpenBookmarks = () => {},
+  theme = "light",
+  onToggleTheme = () => {},
   onHome = () => {},
   headlines = [],
   reader = null,
@@ -156,7 +158,7 @@ export default function Header({
             className="flex shrink-0 cursor-pointer items-center rounded-md px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wt-teal)]"
           >
             <img
-              src="/brand/logo-light.svg"
+              src={theme === "dark" ? "/brand/logo-dark-transparent.svg" : "/brand/logo-light.svg"}
               alt="World Tourism"
               className="h-[30px] w-auto sm:h-[36px]"
             />
@@ -172,7 +174,7 @@ export default function Header({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search destinations, stories"
                 aria-label="Search articles"
-                className="h-11 w-60 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] pl-9 pr-4 text-sm text-[var(--wt-ink)] outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-76 focus:border-[var(--wt-teal)] focus:bg-white focus:shadow-[0_0_0_3px_rgba(14,124,123,0.16)] lg:focus:w-88"
+                className="h-11 w-60 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] pl-9 pr-4 text-sm text-[var(--wt-ink)] outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-76 focus:border-[var(--wt-teal)] focus:bg-[var(--wt-surface)] focus:shadow-[0_0_0_3px_rgba(14,124,123,0.16)] lg:focus:w-88"
               />
             </label>
 
@@ -195,6 +197,13 @@ export default function Header({
                   </motion.span>
                 )}
               </AnimatePresence>
+            </IconButton>
+
+            <IconButton
+              label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              onClick={onToggleTheme}
+            >
+              {theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
             </IconButton>
 
             {reader ? (
