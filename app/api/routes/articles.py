@@ -113,7 +113,7 @@ def list_articles(
 
     img_urls = {}
     if article_ids:
-        for aid, url in db.query(ImageAsset.article_id, ImageAsset.url).filter(ImageAsset.article_id.in_(article_ids)).all():
+        for aid, url in db.query(ImageAsset.article_id, ImageAsset.image_url).filter(ImageAsset.article_id.in_(article_ids)).all():
             if aid not in img_urls and url:
                 img_urls[aid] = url
 
