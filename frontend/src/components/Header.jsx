@@ -141,7 +141,7 @@ export default function Header({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search destinations..."
                 aria-label="Search articles"
-                className="h-11 w-64 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] pl-9 pr-4 text-sm text-[var(--wt-ink)] outline-none transition-[width,border-color,box-shadow] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-76 focus:border-[var(--wt-teal)] focus:bg-[var(--wt-surface)] focus:shadow-[0_0_0_3px_rgba(14,124,123,0.16)] lg:focus:w-88"
+                className="h-11 w-64 rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] pl-9 pr-4 text-sm text-[var(--wt-ink)] outline-none focus:outline-none focus-visible:outline-none transition-[width,border-color] duration-200 ease-out placeholder:text-[var(--wt-muted)] focus:w-76 focus:border-[var(--wt-teal)] focus:bg-[var(--wt-surface)] lg:focus:w-88"
               />
             </label>
 

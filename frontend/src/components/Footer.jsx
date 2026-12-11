@@ -260,7 +260,7 @@ export default function Footer({
                       if (status !== "idle") setStatus("idle");
                     }}
                     placeholder="Your email"
-                    className="min-w-0 flex-1 bg-transparent text-base text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)]"
+                    className="min-w-0 flex-1 bg-transparent text-base text-[var(--f-ink)] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[var(--f-muted)]"
                   />
                   <button
                     type="submit"
@@ -277,7 +277,7 @@ export default function Footer({
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Short note (optional)"
                   aria-label="Optional message"
-                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[var(--f-input)]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
+                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[var(--f-input)]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
                 />
                 {status !== "idle" && (
                   <p role="status" className="mt-2 text-[13px] font-medium text-[var(--f-ink)]">
@@ -309,7 +309,7 @@ export default function Footer({
               href="https://kalpitevolution.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[var(--f-teal)] underline underline-offset-4 hover:text-[var(--f-ink)]"
+              className="font-semibold text-[var(--f-teal)] no-underline hover:text-[var(--f-ink)]"
             >
               Kalpit Evolution
             </a>
