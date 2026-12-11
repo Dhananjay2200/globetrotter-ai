@@ -328,6 +328,30 @@ def create_app() -> FastAPI:
             return FileResponse(target, media_type="image/svg+xml")
         return {"detail": "Not found"}
 
+    @application.get("/brand/{file_path:path}", include_in_schema=False)
+    @application.get("/app/brand/{file_path:path}", include_in_schema=False)
+    async def serve_brand_asset(file_path: str):
+        target_file = _resolve_static(f"brand/{file_path.lstrip('/')}")
+        if target_file:
+            return FileResponse(target_file)
+        return Response(status_code=404)
+
+    @application.get("/favicon.ico", include_in_schema=False)
+    @application.get("/app/favicon.ico", include_in_schema=False)
+    async def serve_favicon_ico():
+        target_file = _resolve_static("favicon.ico") or _resolve_static("brand/favicon.ico")
+        if target_file:
+            return FileResponse(target_file, media_type="image/x-icon")
+        return Response(status_code=404)
+
+    @application.get("/site.webmanifest", include_in_schema=False)
+    @application.get("/app/site.webmanifest", include_in_schema=False)
+    async def serve_manifest():
+        target_file = _resolve_static("site.webmanifest") or _resolve_static("brand/site.webmanifest")
+        if target_file:
+            return FileResponse(target_file, media_type="application/manifest+json")
+        return Response(status_code=404)
+
     @application.get("/icons.svg", include_in_schema=False)
     async def serve_icons():
         target = _resolve_static("icons.svg")
@@ -350,6 +374,10 @@ def create_app() -> FastAPI:
     @application.get("/article/{full_path:path}", tags=["Frontend"])
     @application.get("/app/{full_path:path}", tags=["Frontend"])
     async def serve_react_app(full_path: str = ""):
+        if full_path:
+            static_file = _resolve_static(full_path.lstrip("/"))
+            if static_file:
+                return FileResponse(static_file)
         if os.path.isfile(index_html):
             return FileResponse(index_html)
         return _api_status_payload()
