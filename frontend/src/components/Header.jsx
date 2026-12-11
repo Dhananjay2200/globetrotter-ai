@@ -36,7 +36,7 @@ function IconButton({ label, onClick, children, className = "" }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`relative grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[var(--wt-ink)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--wt-mist)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wt-teal)] ${className}`}
+      className={`relative grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[var(--wt-ink)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--wt-mist)] active:scale-95 focus:outline-none focus-visible:outline-none ${className}`}
     >
       {children}
     </button>
@@ -122,7 +122,7 @@ export default function Header({
             type="button"
             onClick={onHome}
             aria-label="World Tourism home"
-            className="flex shrink-0 cursor-pointer items-center rounded-md px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wt-teal)]"
+            className="flex shrink-0 cursor-pointer items-center rounded-md px-1 py-1 focus:outline-none focus-visible:outline-none"
           >
             <img
               src={theme === "dark" ? "/brand/logo-dark-transparent.svg" : "/brand/logo-light.svg"}

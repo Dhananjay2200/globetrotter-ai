@@ -100,9 +100,12 @@
 input:focus,
 input:focus-visible,
 textarea:focus,
-textarea:focus-visible {
+textarea:focus-visible,
+header :is(button, a, select, input, [tabindex]):focus,
+header :is(button, a, select, input, [tabindex]):focus-visible {
   outline: none;
   outline-offset: 0;
+  box-shadow: none;
 }
 
 .wt-container {
