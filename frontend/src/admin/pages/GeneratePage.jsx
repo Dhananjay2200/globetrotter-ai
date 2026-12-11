@@ -34,7 +34,14 @@ export default function GeneratePage({ categories = [], onRefresh }) {
       setResult(res);
       onRefresh?.();
     } catch (err) {
-      setError(err?.message || 'Generation failed. Check LLM/API logs.');
+      const raw = String(err?.message || '');
+      if (raw.includes('504') || raw.toLowerCase().includes('gateway time-out')) {
+        setError('Server proxy timed out after 60s (504). The article may still finish generating in the background—check Articles in 30 seconds or increase Nginx proxy_read_timeout.');
+      } else if (raw.trim().startsWith('<')) {
+        setError('Server returned an unexpected gateway error. Please check backend/Nginx logs.');
+      } else {
+        setError(raw || 'Generation failed. Check LLM/API logs.');
+      }
     } finally {
       setRunning(false);
     }
