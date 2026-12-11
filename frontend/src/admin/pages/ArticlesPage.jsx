@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
   Image as ImageIcon,
   Pin,
   RefreshCw,
@@ -20,6 +21,7 @@ const TABS = [
   { id: 'needs_review', label: 'Held' },
   { id: 'rejected', label: 'Rejected' },
   { id: 'draft', label: 'Archived' },
+  { id: 'comments', label: 'Comments' },
 ];
 
 const PAGE_SIZE = 100;
@@ -27,33 +29,42 @@ const PAGE_SIZE = 100;
 export default function ArticlesPage({
   articles = [],
   categories = [],
+  comments = [],
   onPreviewArticle,
   onPublishArticle,
+  onBatchPublish,
   onUnpublishArticle,
   onDeleteArticle,
+  onToggleCommentVisibility,
+  onDeleteComment,
   onRefresh,
 }) {
   const [tab, setTab] = useState('published');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
   const [minQuality, setMinQuality] = useState(0);
-  const [aiOnly, setAiOnly] = useState('all'); // 'all' | 'yes' | 'no'
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(new Set());
   const [notice, setNotice] = useState('');
 
   const filtered = useMemo(() => {
+    if (tab === 'comments') return [];
     const q = search.trim().toLowerCase();
     return articles.filter((a) => {
       if (a.status !== tab) return false;
       if (catFilter && a.category !== catFilter) return false;
+      if (dateFilter) {
+        const raw = a.published_at || a.created_at;
+        if (!raw) return false;
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(raw));
+        if (ymd !== dateFilter) return false;
+      }
       if (minQuality > 0 && Number(a.quality_score || 0) < minQuality) return false;
-      if (aiOnly === 'yes' && !a.ai_image) return false;
-      if (aiOnly === 'no' && a.ai_image) return false;
       if (!q) return true;
       return `${a.title} ${a.slug} ${a.article_code || ''}`.toLowerCase().includes(q);
     });
-  }, [articles, tab, search, catFilter, minQuality, aiOnly]);
+  }, [articles, tab, search, catFilter, dateFilter, minQuality]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -73,20 +84,38 @@ export default function ArticlesPage({
     setTimeout(() => setNotice(''), 3000);
   };
 
+  const totalWholeBlogLikes = useMemo(
+    () => articles.reduce((sum, a) => sum + Number(a.likes_count || 0), 0),
+    [articles]
+  );
+  const totalWholeBlogShares = useMemo(
+    () => articles.reduce((sum, a) => sum + Number(a.shares_count || 0), 0),
+    [articles]
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold">Articles</h1>
-          <p className="text-xs text-[var(--wt-muted)]">Manage published, ready buffer, held, rejected, and archived articles (100/page)</p>
+          <p className="text-xs text-[var(--wt-muted)]">Manage published, ready buffer, held, rejected, archived articles, and reader comments (100/page)</p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 text-xs font-semibold cursor-pointer hover:border-[var(--wt-teal)]"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-[var(--wt-teal)]" /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-10 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-3.5 flex items-center gap-3 text-xs font-semibold tabular-nums">
+            <span>Total Likes: <strong className="text-rose-600">{totalWholeBlogLikes}</strong></span>
+            <span className="opacity-40">|</span>
+            <span>Total Shares: <strong className="text-[var(--wt-teal)]">{totalWholeBlogShares}</strong></span>
+            <span className="opacity-40">|</span>
+            <span>Comments: <strong className="text-[var(--wt-ink)]">{comments.length}</strong></span>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 text-xs font-semibold cursor-pointer hover:border-[var(--wt-teal)]"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[var(--wt-teal)]" /> Refresh
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -98,7 +127,7 @@ export default function ArticlesPage({
       {/* Status Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[var(--wt-line)] pb-3">
         {TABS.map((t) => {
-          const count = articles.filter((a) => a.status === t.id).length;
+          const count = t.id === 'comments' ? comments.length : articles.filter((a) => a.status === t.id).length;
           const active = tab === t.id;
           return (
             <button
@@ -120,6 +149,47 @@ export default function ArticlesPage({
           );
         })}
       </div>
+
+      {tab === 'comments' ? (
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] divide-y divide-[var(--wt-line)]">
+          {comments.length === 0 ? (
+            <p className="p-8 text-center text-xs text-[var(--wt-muted)]">No reader comments yet.</p>
+          ) : (
+            comments.map((cm) => (
+              <div key={cm.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-1 max-w-2xl">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold">{cm.author_name || 'Reader'}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${cm.is_hidden ? 'bg-amber-500/20 text-amber-600' : 'bg-emerald-500/20 text-emerald-700'}`}>
+                      {cm.is_hidden ? 'Hidden' : 'Visible'}
+                    </span>
+                    {cm.article_title && <span className="text-[var(--wt-muted)] truncate max-w-[260px]">on {cm.article_title}</span>}
+                  </div>
+                  <p className="text-[var(--wt-ink)]">{cm.content}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggleCommentVisibility?.(cm.id, cm.is_hidden)}
+                    className="h-9 rounded-xl border border-[var(--wt-line)] px-3 font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--wt-teal)]"
+                  >
+                    {cm.is_hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {cm.is_hidden ? 'Show' : 'Hide'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteComment?.(cm.id)}
+                    className="h-9 rounded-xl bg-red-600/15 text-red-600 px-3 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4">
@@ -161,21 +231,78 @@ export default function ArticlesPage({
           <option value={8.5}>Quality ≥ 8.5</option>
         </select>
 
-        <select
-          value={aiOnly}
-          onChange={(e) => setAiOnly(e.target.value)}
-          className="h-10 rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 text-xs outline-none"
-        >
-          <option value="all">AI Image: All</option>
-          <option value="yes">AI Image: Yes</option>
-          <option value="no">AI Image: No</option>
-        </select>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            aria-label="Filter articles by date"
+            value={dateFilter}
+            onChange={(e) => {
+              setDateFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 text-xs outline-none"
+          />
+          {dateFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter('');
+                setPage(1);
+              }}
+              className="h-10 px-2.5 rounded-xl border border-[var(--wt-line)] text-xs font-semibold cursor-pointer hover:border-[var(--wt-teal)]"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </div>
+
+      {tab === 'needs_review' && filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--wt-teal)]/60 bg-[var(--wt-mist)]/30 px-4 py-2.5 text-xs">
+          <span className="font-semibold">{filtered.length} held article(s) awaiting review</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selected.size > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await onBatchPublish?.(Array.from(selected));
+                  setSelected(new Set());
+                }}
+                className="rounded-lg bg-[var(--wt-teal)] text-white px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> Publish Selected ({selected.size})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={async () => {
+                await onBatchPublish?.(filtered.map((a) => a.id));
+                setSelected(new Set());
+              }}
+              className="rounded-lg bg-[#F26B3A] text-white px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" /> Publish All Held ({filtered.length})
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Bulk Actions */}
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--wt-teal)] bg-[var(--wt-mist)]/40 px-4 py-2.5 text-xs">
           <span className="font-bold">{selected.size} selected</span>
+          {(tab === 'needs_review' || tab === 'quality_passed') && (
+            <button
+              type="button"
+              onClick={async () => {
+                await onBatchPublish?.(Array.from(selected));
+                setSelected(new Set());
+              }}
+              className="rounded-lg bg-[var(--wt-teal)] text-white px-3 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" /> Publish selected
+            </button>
+          )}
           <button
             type="button"
             onClick={async () => {
@@ -332,8 +459,8 @@ export default function ArticlesPage({
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[var(--wt-muted)]">
-            Page {safePage} of {totalPages} ({filtered.length} total)
+          <span className="text-[var(--wt-muted)] tabular-nums">
+            Showing {filtered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length} · Page {safePage} of {totalPages}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -354,6 +481,8 @@ export default function ArticlesPage({
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

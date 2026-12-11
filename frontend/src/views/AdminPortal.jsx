@@ -1,17 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLoginView from '../components/AdminLoginView';
 import BrandLoader from '../components/BrandLoader';
 import AdminShell from '../admin/AdminShell';
 import DashboardPage from '../admin/pages/DashboardPage';
-import ArticlesPage from '../admin/pages/ArticlesPage';
-import GeneratePage from '../admin/pages/GeneratePage';
-import CategoriesPage from '../admin/pages/CategoriesPage';
-import MediaPage from '../admin/pages/MediaPage';
-import PipelinePage from '../admin/pages/PipelinePage';
-import AnalyticsPage from '../admin/pages/AnalyticsPage';
-import SourceRequestsPage from '../admin/pages/SourceRequestsPage';
-import SettingsPage from '../admin/pages/SettingsPage';
-import UsersPage from '../admin/pages/UsersPage';
+const ArticlesPage = lazy(() => import('../admin/pages/ArticlesPage'));
+const GeneratePage = lazy(() => import('../admin/pages/GeneratePage'));
+const CategoriesPage = lazy(() => import('../admin/pages/CategoriesPage'));
+const MediaPage = lazy(() => import('../admin/pages/MediaPage'));
+const PipelinePage = lazy(() => import('../admin/pages/PipelinePage'));
+const AnalyticsPage = lazy(() => import('../admin/pages/AnalyticsPage'));
 import { adminMockService } from '../admin/api/adminMockService';
 import { api } from '../services/api';
 
@@ -30,6 +27,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
   });
 
   const [articles, setArticles] = useState([]);
+  const [comments, setComments] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [categories, setCategories] = useState([]);
   const [automationStatus, setAutomationStatus] = useState(null);
@@ -49,17 +47,32 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
     });
   };
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
+  const loadAllData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
-      const [arts, jbs, auto, traffic, meta] = await Promise.all([
-        api.getArticles(1000, 0),
+      const fetchAllAdminArticles = async () => {
+        let all = [];
+        let offset = 0;
+        while (true) {
+          const chunk = await api.getArticles(500, offset).catch(() => []);
+          const rows = Array.isArray(chunk) ? chunk : [];
+          all = all.concat(rows);
+          offset += rows.length;
+          if (rows.length < 500) break;
+        }
+        return all;
+      };
+
+      const [arts, cmts, jbs, auto, traffic, meta] = await Promise.all([
+        fetchAllAdminArticles(),
+        api.getAdminComments().catch(() => []),
         api.getPublishingJobs().catch(() => []),
         api.getAutomationStatus().catch(() => null),
-        api.getTrafficAnalytics(30, 80).catch(() => null),
+        api.getTrafficAnalytics(30, 200).catch(() => null),
         api.getMetadata().catch(() => null),
       ]);
-      setArticles(Array.isArray(arts) ? arts : []);
+      setArticles(arts);
+      setComments(Array.isArray(cmts) ? cmts : cmts?.comments || []);
       setJobs(Array.isArray(jbs) ? jbs : []);
       if (auto) setAutomationStatus(auto);
       if (traffic) setTrafficData(traffic);
@@ -97,14 +110,17 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
     checkSession();
   }, [loadAllData]);
 
-  // Poll automation status every 10s
+  // Poll automation status & live articles every 20s when tab is visible
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     const id = setInterval(() => {
-      api.getAutomationStatus().then(setAutomationStatus).catch(() => {});
-    }, 10000);
+      if (document.visibilityState === 'visible') {
+        api.getAutomationStatus().then(setAutomationStatus).catch(() => {});
+        loadAllData({ silent: true });
+      }
+    }, 20000);
     return () => clearInterval(id);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, loadAllData]);
 
   const publishedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -201,40 +217,63 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
     >
       {loading && articles.length === 0 ? (
         <BrandLoader label="Loading World Tourism Admin…" className="py-24" />
-      ) : activeTab === 'dashboard' ? (
-        <DashboardPage articles={articles} trafficData={trafficData} automationStatus={automationStatus} />
-      ) : activeTab === 'articles' ? (
-        <ArticlesPage
-          articles={articles}
-          categories={categories}
-          onPreviewArticle={onSelectArticle}
-          onPublishArticle={handlePublishArticle}
-          onUnpublishArticle={handleUnpublishArticle}
-          onDeleteArticle={handleDeleteArticle}
-          onRefresh={loadAllData}
-        />
-      ) : activeTab === 'generate' ? (
-        <GeneratePage categories={categories} onRefresh={loadAllData} />
-      ) : activeTab === 'categories' ? (
-        <CategoriesPage initialCategories={categories} />
-      ) : activeTab === 'media' ? (
-        <MediaPage articles={articles} />
-      ) : activeTab === 'pipeline' ? (
-        <PipelinePage
-          automationStatus={automationStatus}
-          jobs={jobs}
-          onToggleAutopilot={handleToggleAutopilot}
-          onTriggerSingle={handleTriggerSingle}
-          toggling={togglingAutopilot}
-        />
-      ) : activeTab === 'analytics' ? (
-        <AnalyticsPage trafficData={trafficData} articles={articles} />
-      ) : activeTab === 'source_requests' ? (
-        <SourceRequestsPage />
-      ) : activeTab === 'settings' ? (
-        <SettingsPage />
       ) : (
-        <UsersPage />
+        <Suspense fallback={<BrandLoader label="Loading section…" className="py-16" />}>
+          {activeTab === 'dashboard' ? (
+            <DashboardPage articles={articles} trafficData={trafficData} automationStatus={automationStatus} />
+          ) : activeTab === 'articles' ? (
+            <ArticlesPage
+              articles={articles}
+              categories={categories}
+              comments={comments}
+              onPreviewArticle={onSelectArticle}
+              onPublishArticle={handlePublishArticle}
+              onBatchPublish={async (ids) => {
+                if (!Array.isArray(ids) || ids.length === 0) return;
+                await Promise.all(ids.map((id) => api.publishArticle(id)));
+                loadAllData({ silent: true });
+              }}
+              onUnpublishArticle={handleUnpublishArticle}
+              onDeleteArticle={handleDeleteArticle}
+              onToggleCommentVisibility={async (id, curHidden) => {
+                await api.setCommentVisibility(id, !curHidden);
+                loadAllData({ silent: true });
+              }}
+              onDeleteComment={async (id) => {
+                await api.deleteComment(id);
+                loadAllData({ silent: true });
+              }}
+              onRefresh={() => loadAllData({ silent: true })}
+            />
+          ) : activeTab === 'generate' ? (
+            <GeneratePage categories={categories} onRefresh={() => loadAllData({ silent: true })} />
+          ) : activeTab === 'categories' ? (
+            <CategoriesPage initialCategories={categories} />
+          ) : activeTab === 'media' ? (
+            <MediaPage articles={articles} />
+          ) : activeTab === 'pipeline' ? (
+            <PipelinePage
+              automationStatus={automationStatus}
+              jobs={jobs}
+              onToggleAutopilot={handleToggleAutopilot}
+              onTriggerSingle={handleTriggerSingle}
+              toggling={togglingAutopilot}
+            />
+          ) : (
+            <AnalyticsPage
+              trafficData={trafficData}
+              articles={articles}
+              onDaysChange={async (nextDays) => {
+                const t = await api.getTrafficAnalytics(nextDays, 200).catch(() => null);
+                if (t) setTrafficData(t);
+              }}
+              onDateRangeChange={async (start, end) => {
+                const t = await api.getTrafficAnalytics(3650, 200, start, end).catch(() => null);
+                if (t) setTrafficData(t);
+              }}
+            />
+          )}
+        </Suspense>
       )}
     </AdminShell>
   );

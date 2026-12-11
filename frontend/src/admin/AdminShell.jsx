@@ -31,9 +31,6 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'media', label: 'Media', icon: ImageIcon },
   { id: 'pipeline', label: 'Pipeline', icon: Workflow },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'source_requests', label: 'Source requests', icon: Inbox },
-  { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'users', label: 'Users', icon: Users },
 ];
 
 export default function AdminShell({
@@ -133,7 +130,7 @@ export default function AdminShell({
 
       {/* Left Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--wt-line)] bg-[var(--wt-surface)] transition-all duration-200 lg:static ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--wt-line)] bg-[var(--wt-surface)] transition-all duration-200 lg:sticky lg:top-0 lg:h-screen ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-64'
         } ${mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -225,18 +222,6 @@ export default function AdminShell({
               className="hidden lg:grid h-10 w-10 place-items-center rounded-xl hover:bg-[var(--wt-mist)]/50 cursor-pointer"
             >
               {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="flex items-center gap-2.5 h-10 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-page)] px-3.5 text-xs sm:text-sm text-[var(--wt-muted)] hover:border-[var(--wt-teal)] transition-colors cursor-pointer w-44 sm:w-72"
-            >
-              <Search className="w-4 h-4 shrink-0" />
-              <span className="truncate">Search everything…</span>
-              <kbd className="ml-auto hidden sm:inline rounded bg-[var(--wt-surface)] px-1.5 py-0.5 text-[11px] font-mono border border-[var(--wt-line)]">
-                Ctrl+K
-              </kbd>
             </button>
           </div>
 

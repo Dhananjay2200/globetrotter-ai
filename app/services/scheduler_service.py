@@ -72,7 +72,8 @@ class AutomationManager:
         settings = get_settings()
         self.interval_seconds = 300
         self.daily_target = int(getattr(settings, "DAILY_ARTICLE_LIMIT", 200) or 200)
-        self.current_day = datetime.now(timezone.utc).date()
+        self._ist = timezone(timedelta(hours=5, minutes=30))
+        self.current_day = datetime.now(self._ist).date()
 
         # Runtime Statistics & Telemetry (mirrored to DB)
         self.articles_generated_today = 0
@@ -205,16 +206,17 @@ class AutomationManager:
             delta = (next_run_dt - datetime.now(timezone.utc)).total_seconds()
             seconds_until_next = max(0, int(delta))
 
-        # Check 24-hour UTC rollover
-        today_date = datetime.now(timezone.utc).date()
+        # Check 24-hour IST rollover (12:00 AM IST)
+        today_date = datetime.now(self._ist).date()
         if today_date != self.current_day:
             self.articles_generated_today = 0
             self.current_day = today_date
 
-        # Query database counts: articles published today vs all-time totals
+        # Query database counts: articles published today (IST) vs all-time totals
         db: Session = SessionLocal()
         try:
-            today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+            now_ist = datetime.now(self._ist)
+            today_start = datetime(now_ist.year, now_ist.month, now_ist.day, tzinfo=self._ist).astimezone(timezone.utc)
             today_count = db.query(Article).filter(
                 Article.status == "published",
                 Article.published_at >= today_start

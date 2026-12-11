@@ -135,30 +135,29 @@ export default function Footer({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="mx-auto max-w-7xl rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
+        className="mx-auto max-w-7xl overflow-hidden rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
       >
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
+        <div className="grid grid-cols-1 min-w-0 gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
           {/* Brand Column (dark Ink card with logo-dark-transparent.svg) */}
-          <div>
+          <div className="min-w-0 text-center lg:text-left">
             <button
               type="button"
               onClick={onHome}
               aria-label="World Tourism home"
-              className="wt-fbtn flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
+              className="wt-fbtn mx-auto lg:mx-0 flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
             >
               <img
                 src="/brand/logo-dark-transparent.svg"
                 alt="World Tourism"
                 className="h-9 w-auto"
               />
-              <span className="text-[14px] text-[#FFF6E9]/80">Every place. Every story.</span>
             </button>
 
-            <p className="mt-6 max-w-[320px] text-[15px] leading-relaxed text-[var(--f-muted)]">
+            <p className="mx-auto lg:mx-0 mt-6 max-w-[320px] text-[15px] leading-relaxed text-[var(--f-muted)]">
               Practical travel guides, Indian states, Gujarat dispatches, food, festivals, and destinations worldwide.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap justify-center lg:justify-start gap-3">
               {socials.map((s) => (
                 <a
                   key={s.label}
@@ -206,9 +205,9 @@ export default function Footer({
           </nav>
 
           {/* Quick Links */}
-          <nav aria-label="Quick links">
+          <nav aria-label="Quick links" className="min-w-0 text-center lg:text-left">
             <h2 className={headingCls}>Quick Links</h2>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col items-center lg:items-start">
               <li>
                 <button type="button" onClick={onHome} className="wt-flink wt-fbtn">
                   <span>Home</span>
@@ -237,9 +236,9 @@ export default function Footer({
           </nav>
 
           {/* Reach Us (SEND US A MAIL -> POST /api/v1/auth/contact) */}
-          <div className="sm:col-span-2 lg:col-span-1">
+          <div className="min-w-0 sm:col-span-2 lg:col-span-1 flex flex-col items-center lg:items-stretch text-center lg:text-left">
             <h2 className={headingCls}>Reach Us</h2>
-            <div className="flex flex-col gap-3.5">
+            <div className="flex w-full max-w-[360px] lg:max-w-none flex-col gap-3.5">
               <form
                 onSubmit={submit}
                 className="rounded-[14px] border border-[var(--f-line)] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]"
@@ -303,9 +302,9 @@ export default function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)] sm:flex-row sm:text-left">
+        <div className="mt-10 flex flex-col items-center justify-center sm:justify-between gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)] sm:flex-row sm:text-left">
           <span>
-            &copy; {new Date().getFullYear()}{" "}
+            &copy; {new Date().getFullYear()} World Tourism. All rights reserved. | Developed by{" "}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
@@ -314,11 +313,7 @@ export default function Footer({
             >
               Kalpit Evolution
             </a>
-            . All rights reserved.
           </span>
-          <button type="button" onClick={onOpenPrivacy} className="wt-flink wt-fbtn underline underline-offset-4">
-            Privacy Policy
-          </button>
         </div>
       </motion.div>
     </footer>

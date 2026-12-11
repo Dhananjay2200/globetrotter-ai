@@ -213,8 +213,11 @@ export const api = {
     });
   },
 
-  async getTrafficAnalytics(days = 30, limit = 50) {
-    return fetchJson(`/analytics/traffic?days=${days}&limit=${limit}`, { cache: 'no-store' });
+  async getTrafficAnalytics(days = 30, limit = 50, startDate = '', endDate = '') {
+    const params = new URLSearchParams({ days: String(days), limit: String(limit) });
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
+    return fetchJson(`/analytics/traffic?${params.toString()}`, { cache: 'no-store' });
   },
 
   async getArticleDetail(articleId) {

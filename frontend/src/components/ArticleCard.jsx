@@ -135,8 +135,9 @@ export default function ArticleCard({
           <MessageCircle size={18} aria-hidden="true" />
           <span>{article.comments}</span>
         </ActionButton>
-        <ActionButton label="Share article" onClick={share}>
+        <ActionButton label={`Share article, ${article.shares ?? 0} shares`} onClick={share}>
           <Share2 size={18} aria-hidden="true" />
+          <span>{article.shares ?? 0}</span>
         </ActionButton>
         {shareNote && (
           <span role="status" className="ml-1 text-[12px] font-medium text-[var(--wt-teal)]">

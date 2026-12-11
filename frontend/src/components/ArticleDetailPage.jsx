@@ -352,14 +352,14 @@ export default function ArticleDetailPage({
 
       {/* Article Sub-Bar */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 sm:px-5 h-12 flex items-center justify-between gap-4 shadow-[var(--wt-shadow)]">
+        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 sm:px-5 min-h-12 py-2.5 flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2.5 shadow-[var(--wt-shadow)]">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--wt-ink)] hover:text-[var(--wt-teal)] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-semibold text-[var(--wt-ink)] hover:text-[var(--wt-teal)] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-            Back to World Tourism
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Back to World Tourism</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -511,6 +511,24 @@ export default function ArticleDetailPage({
               )}
             </header>
 
+        {/* Large Cover Photo (right after heading) */}
+        <figure className="my-8">
+          <div className="w-full aspect-video rounded-[14px] overflow-hidden border border-[var(--wt-line)] bg-[var(--wt-sand)]">
+            <img
+              src={coverSrc}
+              alt={post.featured_image?.alt_text || post.title}
+              onError={() => setFailedUrl(post.featured_image?.url || '__fallback__')}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          {(isAiImage || post.featured_image?.alt_text) && (
+            <figcaption className="text-xs text-[var(--wt-muted)] mt-2.5 flex flex-wrap justify-between gap-2">
+              <span>{post.featured_image?.alt_text}</span>
+              {isAiImage && <span className="font-semibold text-[var(--wt-teal)]">AI-generated illustration</span>}
+            </figcaption>
+          )}
+        </figure>
+
         {/* Optional Quick Facts Strip */}
         {quickFacts.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 spatial-pill rounded-2xl p-4 mb-8">
@@ -530,24 +548,6 @@ export default function ArticleDetailPage({
             })}
           </div>
         )}
-
-        {/* Large Cover Photo */}
-        <figure className="mb-10">
-          <div className="w-full aspect-video rounded-[14px] overflow-hidden border border-[var(--wt-line)] bg-[var(--wt-sand)]">
-            <img
-              src={coverSrc}
-              alt={post.featured_image?.alt_text || post.title}
-              onError={() => setFailedUrl(post.featured_image?.url || '__fallback__')}
-              className="w-full h-full object-cover"
-            />
-          </div>
-          {(isAiImage || post.featured_image?.alt_text) && (
-            <figcaption className="text-xs text-[var(--wt-muted)] mt-2.5 flex flex-wrap justify-between gap-2">
-              <span>{post.featured_image?.alt_text}</span>
-              {isAiImage && <span className="font-semibold text-[var(--wt-teal)]">AI-generated illustration</span>}
-            </figcaption>
-          )}
-        </figure>
 
         {/* Key Takeaways Box (Mist background) */}
         {keyTakeaways.length > 0 && (

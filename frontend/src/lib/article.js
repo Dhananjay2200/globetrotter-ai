@@ -13,6 +13,7 @@ export function normalizeArticle(a = {}) {
     country: a.country ?? "",
     publishedAt: a.published_at ?? a.created_at ?? a.date ?? "",
     likes: Number(a.likes_count ?? a.likes ?? a.like_count ?? 0),
+    shares: Number(a.shares_count ?? a.shares ?? a.share_count ?? 0),
     comments: Number(a.comments_count ?? a.comment_count ?? 0),
   };
 }

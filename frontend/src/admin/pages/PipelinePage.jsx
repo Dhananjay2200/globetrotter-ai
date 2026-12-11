@@ -173,7 +173,10 @@ export default function PipelinePage({
 
       {tab === 'schedule' && (
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 text-xs space-y-3">
-          <p className="font-bold text-sm">Recent Publishing Jobs ({jobs.length})</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold text-sm">Cadence: Every 5 min (300s interval)</p>
+            <span className="text-[var(--wt-muted)]">Recent Publishing Jobs ({jobs.length})</span>
+          </div>
           <div className="divide-y divide-[var(--wt-line)]">
             {jobs.slice(0, 10).map((j) => (
               <div key={j.id} className="py-2 flex items-center justify-between">

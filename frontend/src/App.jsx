@@ -85,6 +85,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeRegion, setActiveRegion] = useState('');
   const [activeCategory, setActiveCategory] = useState('');
+  const [selectedDate, setSelectedDate] = useState('');
   const [archiveView, setArchiveView] = useState(() => window.location.hash === '#stories');
   const [storiesPage, setStoriesPage] = useState(1);
   const [archivePosts, setArchivePosts] = useState([]);
@@ -462,6 +463,12 @@ export default function App() {
     return posts.filter((post) => {
       if (activeRegion && post.region !== activeRegion) return false;
       if (activeCategory && post.category !== activeCategory) return false;
+      if (selectedDate) {
+        const raw = post.published_at || post.created_at;
+        if (!raw) return false;
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(raw));
+        if (ymd !== selectedDate) return false;
+      }
       if (!q) return true;
       const haystack = [
         post.title,
@@ -477,7 +484,7 @@ export default function App() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [posts, activeRegion, activeCategory, searchQuery]);
+  }, [posts, activeRegion, activeCategory, selectedDate, searchQuery]);
 
   const handleOpenPost = async (item) => {
     const post = item?.raw || item;
@@ -547,6 +554,7 @@ export default function App() {
     setStoriesPage(1);
     setActiveRegion('');
     setActiveCategory('');
+    setSelectedDate('');
     setSearchQuery('');
     if (window.location.hash || window.location.pathname !== '/') {
       window.history.pushState('', document.title, '/');
@@ -623,6 +631,11 @@ export default function App() {
         selectedCategory={activeCategory}
         onCategoryChange={(val) => {
           setActiveCategory(val);
+          if (selectedPost) handleClosePost();
+        }}
+        selectedDate={selectedDate}
+        onDateChange={(val) => {
+          setSelectedDate(val);
           if (selectedPost) handleClosePost();
         }}
         bookmarkCount={bookmarks.length}
