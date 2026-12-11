@@ -302,7 +302,7 @@ export default function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-center sm:justify-between gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)] sm:flex-row sm:text-left">
+        <div className="mt-10 flex items-center justify-center gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)]">
           <span>
             &copy; {new Date().getFullYear()} World Tourism. All rights reserved. | Developed by{" "}
             <a
