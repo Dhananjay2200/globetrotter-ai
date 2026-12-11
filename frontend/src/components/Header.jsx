@@ -259,40 +259,46 @@ export default function Header({
 
             <AnimatePresence>
               {regionsOpen && (
-                <motion.div
-                  role="menu"
-                  initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
-                  transition={{ duration: 0.18, ease: EASE_OUT }}
-                  style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(calc(100vw-2rem),420px)] max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                <div
+                  onClick={() => setRegionsOpen(false)}
+                  className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 sm:static sm:inset-auto sm:block sm:p-0 sm:bg-transparent"
                 >
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r) => {
-                      const active = (selectedRegion || "") === r.value;
-                      return (
-                        <button
-                          key={r.value || "all"}
-                          role="menuitemradio"
-                          aria-checked={active}
-                          type="button"
-                          onClick={() => {
-                            onRegionChange(r.value);
-                            setRegionsOpen(false);
-                          }}
-                          className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
-                            active
-                              ? "bg-[var(--wt-teal)] font-semibold text-white"
-                              : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
-                          }`}
-                        >
-                          {r.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
+                  <motion.div
+                    role="menu"
+                    onClick={(e) => e.stopPropagation()}
+                    initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT }}
+                    style={{ transformOrigin: "top left" }}
+                    className="w-full max-w-[420px] sm:w-[min(calc(100vw-2rem),420px)] sm:absolute sm:left-0 sm:top-[calc(100%+6px)] z-50 max-h-[65vh] sm:max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                  >
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                      {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r) => {
+                        const active = (selectedRegion || "") === r.value;
+                        return (
+                          <button
+                            key={r.value || "all"}
+                            role="menuitemradio"
+                            aria-checked={active}
+                            type="button"
+                            onClick={() => {
+                              onRegionChange(r.value);
+                              setRegionsOpen(false);
+                            }}
+                            className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                              active
+                                ? "bg-[var(--wt-teal)] font-semibold text-white"
+                                : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
+                            }`}
+                          >
+                            {r.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                </div>
               )}
             </AnimatePresence>
           </div>
@@ -324,40 +330,46 @@ export default function Header({
 
             <AnimatePresence>
               {topicsOpen && (
-                <motion.div
-                  role="menu"
-                  initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
-                  transition={{ duration: 0.18, ease: EASE_OUT }}
-                  style={{ transformOrigin: "top left" }}
-                  className="absolute right-0 sm:left-0 sm:right-auto top-[calc(100%+6px)] z-50 w-[min(calc(100vw-2rem),460px)] max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                <div
+                  onClick={() => setTopicsOpen(false)}
+                  className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 sm:static sm:inset-auto sm:block sm:p-0 sm:bg-transparent"
                 >
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {allTabs.map((t) => {
-                      const active = (selectedCategory || "") === t.value;
-                      return (
-                        <button
-                          key={t.value || "all"}
-                          role="menuitemradio"
-                          aria-checked={active}
-                          type="button"
-                          onClick={() => {
-                            onCategoryChange(t.value);
-                            setTopicsOpen(false);
-                          }}
-                          className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
-                            active
-                              ? "bg-[var(--wt-teal)] font-semibold text-white"
-                              : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
+                  <motion.div
+                    role="menu"
+                    onClick={(e) => e.stopPropagation()}
+                    initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT }}
+                    style={{ transformOrigin: "top left" }}
+                    className="w-full max-w-[460px] sm:w-[min(calc(100vw-2rem),460px)] sm:absolute sm:left-0 sm:top-[calc(100%+6px)] z-50 max-h-[65vh] sm:max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                  >
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {allTabs.map((t) => {
+                        const active = (selectedCategory || "") === t.value;
+                        return (
+                          <button
+                            key={t.value || "all"}
+                            role="menuitemradio"
+                            aria-checked={active}
+                            type="button"
+                            onClick={() => {
+                              onCategoryChange(t.value);
+                              setTopicsOpen(false);
+                            }}
+                            className={`min-h-[40px] cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 ${
+                              active
+                                ? "bg-[var(--wt-teal)] font-semibold text-white"
+                                : "text-[var(--wt-ink)] hover:bg-[var(--wt-mist)]/60"
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                </div>
               )}
             </AnimatePresence>
           </div>
