@@ -194,7 +194,7 @@ export default function Header({
                 onClick={onOpenLogin}
                 aria-label="Sign in"
                 title="Sign in"
-                className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-[var(--wt-line)] bg-[var(--wt-sand)] text-[var(--wt-teal)] transition-colors hover:border-[var(--wt-teal)] hover:bg-[var(--wt-mist)]/50"
+                className="grid h-11 w-11 cursor-pointer place-items-center rounded-full md:border md:border-[var(--wt-line)] md:bg-[var(--wt-sand)] text-[var(--wt-teal)] transition-colors md:hover:border-[var(--wt-teal)] md:hover:bg-[var(--wt-mist)]/50"
               >
                 <User size={18} aria-hidden />
               </button>
@@ -363,14 +363,24 @@ export default function Header({
           </div>
 
           {onDateChange && (
-            <div className="flex items-center gap-1.5">
+            <div className="relative flex items-center gap-1.5">
               <input
                 type="date"
+                placeholder="dd/mm/yyyy"
                 aria-label="Filter stories by date"
                 value={selectedDate}
                 onChange={(e) => onDateChange(e.target.value)}
-                className="h-10 rounded-full border border-[var(--wt-line)] bg-[var(--wt-surface)] px-3 text-xs font-medium text-[var(--wt-ink)] outline-none cursor-pointer"
+                className={`h-10 rounded-full border border-[var(--wt-line)] bg-[var(--wt-surface)] px-3 text-xs font-medium outline-none cursor-pointer ${
+                  selectedDate
+                    ? "text-[var(--wt-ink)]"
+                    : "text-transparent [&::-webkit-datetime-edit]:text-transparent"
+                }`}
               />
+              {!selectedDate && (
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-[var(--wt-muted)]">
+                  dd/mm/yyyy
+                </span>
+              )}
             </div>
           )}
 

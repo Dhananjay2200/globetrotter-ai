@@ -23,7 +23,7 @@ const css = `
 .wt-farrow{opacity:0;transform:translateX(-4px);transition:opacity .15s ease-out,transform .15s ease-out}
 .wt-flink:hover .wt-farrow{opacity:1;transform:translateX(0)}
 .wt-flink:focus-visible,.wt-fbtn:focus-visible{outline:2px solid var(--f-teal);outline-offset:3px;border-radius:8px}
-.wt-fsocial{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--f-card);color:var(--f-teal);box-shadow:var(--f-shadow);transition:transform .18s cubic-bezier(.23,1,.32,1)}
+.wt-fsocial{width:44px;height:44px;display:grid;place-items:center;border-radius:9999px;background:var(--f-card);color:var(--f-teal);box-shadow:var(--f-shadow);transition:transform .18s cubic-bezier(.23,1,.32,1)}
 .wt-fsocial:hover{transform:translateY(-3px)}
 .wt-fsocial:active{transform:scale(.95)}
 @media (prefers-reduced-motion:reduce){.wt-flink,.wt-fsocial{transition:none}.wt-flink:hover,.wt-fsocial:hover{transform:none}}
@@ -304,7 +304,8 @@ export default function Footer({
 
         <div className="mt-10 flex items-center justify-center gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)]">
           <span>
-            &copy; {new Date().getFullYear()} World Tourism. All rights reserved. | Developed by{" "}
+            &copy; {new Date().getFullYear()} World Tourism. All rights reserved.<span className="hidden md:inline"> |</span>{" "}
+            Developed by{" "}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
