@@ -50,28 +50,19 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
   const loadAllData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const fetchAllAdminArticles = async () => {
-        let all = [];
-        let offset = 0;
-        while (true) {
-          const chunk = await api.getArticles(500, offset).catch(() => []);
-          const rows = Array.isArray(chunk) ? chunk : [];
-          all = all.concat(rows);
-          offset += rows.length;
-          if (rows.length < 500) break;
-        }
-        return all;
-      };
-
-      const [arts, cmts, jbs, auto, traffic, meta] = await Promise.all([
-        fetchAllAdminArticles(),
+      const [firstChunk, cmts, jbs, auto, traffic, meta] = await Promise.all([
+        api.getArticles(250, 0).catch(() => []),
         api.getAdminComments().catch(() => []),
         api.getPublishingJobs().catch(() => []),
         api.getAutomationStatus().catch(() => null),
         api.getTrafficAnalytics(30, 200).catch(() => null),
         api.getMetadata().catch(() => null),
       ]);
-      setArticles(arts);
+      const firstRows = Array.isArray(firstChunk) ? firstChunk : [];
+      setArticles((prev) => {
+        if (silent && prev.length > firstRows.length && prev[0]?.id === firstRows[0]?.id) return prev;
+        return firstRows;
+      });
       setComments(Array.isArray(cmts) ? cmts : cmts?.comments || []);
       setJobs(Array.isArray(jbs) ? jbs : []);
       if (auto) setAutomationStatus(auto);
@@ -79,10 +70,28 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
       if (Array.isArray(meta?.tourism_categories)) {
         setCategories(meta.tourism_categories);
       }
+      if (!silent) setLoading(false);
+
+      // Load remaining article pages in background without blocking UI
+      if (!silent && firstRows.length === 250) {
+        let all = [...firstRows];
+        let offset = 250;
+        while (offset < 5000) {
+          const chunk = await api.getArticles(500, offset).catch(() => []);
+          const rows = Array.isArray(chunk) ? chunk : [];
+          if (!rows.length) break;
+          all = all.concat(rows);
+          offset += rows.length;
+          if (rows.length < 500) break;
+        }
+        if (all.length > firstRows.length) {
+          setArticles(all);
+        }
+      }
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -110,17 +119,16 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
     checkSession();
   }, [loadAllData]);
 
-  // Poll automation status & live articles every 20s when tab is visible
+  // Poll lightweight automation status every 20s when tab is visible
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') {
         api.getAutomationStatus().then(setAutomationStatus).catch(() => {});
-        loadAllData({ silent: true });
       }
     }, 20000);
     return () => clearInterval(id);
-  }, [isAuthenticated, loadAllData]);
+  }, [isAuthenticated]);
 
   const publishedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session, defer
 from app.api.routes.auth import require_admin
 from app.database.session import get_db
-from app.database.models import Article, Topic, ResearchSource
+from app.database.models import Article, ImageAsset, ResearchSource, Topic
 from app.graph.nodes.writer import write_article_for_topic
 
 router = APIRouter(prefix="/articles", tags=["Article Writer & Management"])
@@ -17,6 +17,8 @@ router = APIRouter(prefix="/articles", tags=["Article Writer & Management"])
 class ArticleSummaryResponse(BaseModel):
     id: int
     topic_id: int
+    category: Optional[str] = None
+    primary_image_url: Optional[str] = None
     title: str
     slug: str
     summary: Optional[str]
@@ -101,10 +103,26 @@ def list_articles(
         query = query.filter(Article.status == status)
 
     articles = query.order_by(Article.created_at.desc()).offset(offset).limit(limit).all()
+    topic_ids = list({a.topic_id for a in articles if a.topic_id is not None})
+    article_ids = [a.id for a in articles]
+
+    topic_cats = {}
+    if topic_ids:
+        for tid, cat in db.query(Topic.id, Topic.category).filter(Topic.id.in_(topic_ids)).all():
+            topic_cats[tid] = cat
+
+    img_urls = {}
+    if article_ids:
+        for aid, url in db.query(ImageAsset.article_id, ImageAsset.url).filter(ImageAsset.article_id.in_(article_ids)).all():
+            if aid not in img_urls and url:
+                img_urls[aid] = url
+
     return [
         ArticleSummaryResponse(
             id=a.id,
             topic_id=a.topic_id,
+            category=topic_cats.get(a.topic_id),
+            primary_image_url=img_urls.get(a.id),
             title=a.title,
             slug=a.slug,
             summary=a.summary,

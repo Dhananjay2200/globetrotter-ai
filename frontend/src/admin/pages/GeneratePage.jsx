@@ -40,16 +40,36 @@ export default function GeneratePage({ categories = [], onRefresh }) {
     }
   };
 
-  const handleBulkSubmit = (e) => {
+  const handleBulkSubmit = async (e) => {
     e.preventDefault();
     const lines = bulkText
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)
       .slice(0, 50);
-    if (!lines.length) return;
-    setBulkStatus(`Queued ${lines.length} briefs (max 50) for autonomous generation.`);
-    setBulkText('');
+    if (!lines.length || running) return;
+    setRunning(true);
+    setError('');
+    setBulkStatus(`Running 0 / ${lines.length} briefs…`);
+    let done = 0;
+    try {
+      for (const line of lines) {
+        await api.runWorkflow({
+          destination: line,
+          category,
+          auto_publish: mode === 'publish',
+        });
+        done += 1;
+        setBulkStatus(`Generated ${done} / ${lines.length} briefs…`);
+      }
+      setBulkStatus(`Completed ${done} / ${lines.length} briefs.`);
+      setBulkText('');
+      onRefresh?.();
+    } catch (err) {
+      setError(err?.message || `Bulk generation stopped after ${done} / ${lines.length}.`);
+    } finally {
+      setRunning(false);
+    }
   };
 
   return (

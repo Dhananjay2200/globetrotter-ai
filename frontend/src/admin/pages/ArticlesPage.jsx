@@ -324,6 +324,12 @@ export default function ArticlesPage({
         </div>
       )}
 
+      {notice && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-[12px] border border-[var(--wt-teal)] bg-[#13232F] px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
+          {notice}
+        </div>
+      )}
+
       {/* Articles Table */}
       <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] shadow-[var(--wt-shadow)] overflow-x-auto">
         <table className="w-full text-xs">
@@ -406,8 +412,11 @@ export default function ArticlesPage({
                         <button
                           type="button"
                           title="Reject"
-                          onClick={() => notify(`Rejected article #${a.id}`)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          onClick={async () => {
+                            await onUnpublishArticle?.(a.id);
+                            notify(`Moved article #${a.id} out of Held queue.`);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Reject
                         </button>

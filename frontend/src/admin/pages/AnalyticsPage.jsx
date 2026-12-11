@@ -73,6 +73,42 @@ export default function AnalyticsPage({ trafficData = null, articles = [], onDay
     return Object.entries(map).map(([name, count]) => ({ name: name.slice(0, 18), count })).slice(0, 8);
   }, [articles]);
 
+  const activeChartData = useMemo(() => {
+    const countMap = (items, getter) => {
+      const m = {};
+      items.forEach((it) => {
+        const k = String(getter(it) || 'Unknown').trim() || 'Unknown';
+        m[k] = (m[k] || 0) + 1;
+      });
+      return Object.entries(m)
+        .map(([name, count]) => ({ name: name.slice(0, 18), count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+    };
+    const srcList = bySource.length ? bySource : sources;
+    switch (view) {
+      case 'Search Engines':
+        return srcList
+          .filter((s) => ['search_engine', 'search_crawler'].includes((s.source_type || '').toLowerCase()) || /google|bing|duckduckgo|yahoo|brave/i.test(s.source_name || ''))
+          .slice(0, 8)
+          .map((s) => ({ name: (s.source_name || 'Search').slice(0, 18), count: s.count ?? 0 }));
+      case 'AI Tools & Bots':
+        return aiSources.slice(0, 8).map((s) => ({ name: (s.source_name || 'AI').slice(0, 18), count: s.count ?? 0 }));
+      case 'Per Article':
+        return countMap(recentVisits.filter((r) => r.article_slug || (r.path || '').includes('/blog')), (r) => r.article_slug || r.path);
+      case 'Sources / Referrers':
+        return srcList.slice(0, 8).map((s) => ({ name: (s.source_name || 'Direct').slice(0, 18), count: s.count ?? 0 }));
+      case 'Devices':
+        return countMap(recentVisits, (r) => r.device_name || 'Desktop');
+      case 'Countries':
+        return countMap(recentVisits, (r) => r.location || 'India');
+      case 'Real-time':
+        return countMap(recentVisits.slice(0, 20), (r) => r.source_name || 'Direct');
+      default:
+        return categoryPerf;
+    }
+  }, [view, bySource, sources, aiSources, recentVisits, categoryPerf]);
+
   const exportCsv = () => {
     const rows = [
       ['Metric', 'Value'],
@@ -224,10 +260,10 @@ export default function AnalyticsPage({ trafficData = null, articles = [], onDay
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5">
-          <h2 className="font-heading text-base font-bold mb-3">{view} — Category Distribution</h2>
+          <h2 className="font-heading text-base font-bold mb-3">{view} Breakdown</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryPerf}>
+              <BarChart data={activeChartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(14,124,123,0.12)" />
                 <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--wt-muted)' }} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--wt-muted)' }} />
