@@ -266,7 +266,7 @@ export default function Header({
                   exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}
                   style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,420px)] rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(calc(100vw-2rem),420px)] max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
                 >
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                     {[{ label: "All regions", value: "" }, ...regions.map((r) => ({ label: r, value: r }))].map((r) => {
@@ -331,7 +331,7 @@ export default function Header({
                   exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: EASE_OUT }}
                   style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(92vw,460px)] rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
+                  className="absolute right-0 sm:left-0 sm:right-auto top-[calc(100%+6px)] z-50 w-[min(calc(100vw-2rem),460px)] max-h-[60vh] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-3 shadow-[0_18px_40px_-12px_rgba(19,35,47,.25)]"
                 >
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {allTabs.map((t) => {
