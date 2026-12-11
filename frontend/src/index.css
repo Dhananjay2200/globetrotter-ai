@@ -92,9 +92,17 @@
   }
 }
 
-:focus-visible {
+:where(button, a, select, [tabindex]):focus-visible {
   outline: 2px solid var(--wt-teal);
   outline-offset: 3px;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none;
+  outline-offset: 0;
 }
 
 .wt-container {
