@@ -4,8 +4,9 @@ Loads environment variables and provides validated system settings.
 """
 
 from functools import lru_cache
+import secrets
 from typing import Any, List, Literal, Optional
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     # App Settings
     APP_NAME: str = "GlobeTrotter AI"
     APP_ENV: Literal["development", "testing", "production"] = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     HOST: str = "127.0.0.1"
     PORT: int = 8000
 
@@ -92,10 +93,10 @@ class Settings(BaseSettings):
     DEFAULT_QUALITY_THRESHOLD: float = 8.0
     AUTO_START_AUTOMATION: bool = True
 
-    # Admin Portal Authentication (Configured in .env)
-    ADMIN_USERNAME: str = "admin"
-    ADMIN_PASSWORD: str = "admin123"
-    JWT_SECRET_KEY: str = "globetrotter-super-secret-admin-key-2026"
+    # Admin Portal Authentication (Compulsory from .env)
+    ADMIN_USERNAME: str = ""
+    ADMIN_PASSWORD: str = ""
+    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
 
     # Public Reader Google Sign-In
     GOOGLE_CLIENT_ID: str = ""

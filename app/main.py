@@ -68,15 +68,15 @@ def create_app() -> FastAPI:
             "Powered by LangChain, LangGraph, and NVIDIA NIM."
         ),
         version="0.1.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if settings.DEBUG else None,
+        redoc_url="/redoc" if settings.DEBUG else None,
         lifespan=lifespan,
     )
 
     # Enable Cross-Origin Resource Sharing (CORS) for worldtourism.in + local dev
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins_list or ["*"],
+        allow_origins=settings.cors_origins_list or ["https://worldtourism.in", "https://www.worldtourism.in"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
