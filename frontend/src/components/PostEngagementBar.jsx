@@ -2,6 +2,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Heart, MessageSquare, Share2, Bookmark, Check, Copy } from 'lucide-react';
 import { api } from '../services/api';
 
+let _siteSharePromise = null;
+function fetchShareConfig() {
+  if (!_siteSharePromise) {
+    _siteSharePromise = fetch('/api/v1/admin-ops/public/site-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.share || null)
+      .catch(() => null);
+  }
+  return _siteSharePromise;
+}
+
+function resolveShareLink(template, fallback, vars) {
+  const raw = (template || '').trim() || fallback;
+  return raw
+    .replaceAll('{url}', encodeURIComponent(vars.url))
+    .replaceAll('{title}', encodeURIComponent(vars.title))
+    .replaceAll('{text}', encodeURIComponent(vars.text));
+}
+
 export const LIKED_POSTS_KEY = 'world_tourist_liked_articles';
 
 export function loadLikedIds() {
@@ -49,7 +68,14 @@ export default function PostEngagementBar({
   const [liking, setLiking] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [shareCfg, setShareCfg] = useState(null);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchShareConfig().then((s) => { if (active && s) setShareCfg(s); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const liked = Boolean(likeKey && loadLikedIds().has(likeKey));
@@ -124,7 +150,11 @@ export default function PostEngagementBar({
       setCopiedLink('instagram');
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {}
-    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+    window.open(resolveShareLink(shareCfg?.instagram, 'https://www.instagram.com/', {
+      url: shareUrl,
+      title: post.title || '',
+      text: `${post.title || ''} ${shareUrl}`,
+    }), '_blank', 'noopener,noreferrer');
     setShareOpen(false);
     await trackShare();
   };
@@ -205,7 +235,7 @@ export default function PostEngagementBar({
             <div className="absolute left-0 bottom-8 w-48 rounded-2xl spatial-glass py-2 z-50 text-[var(--text-primary)]">
               <button
                 type="button"
-                onClick={(e) => handleSocialShare(e, `https://wa.me/?text=${encodeURIComponent(`${post.title} ${shareUrl}`)}`)}
+                onClick={(e) => handleSocialShare(e, resolveShareLink(shareCfg?.whatsapp, 'https://wa.me/?text={text}', { url: shareUrl, title: post.title || '', text: `${post.title} ${shareUrl}` }))}
                 className="w-full px-3.5 py-2 text-left text-xs font-medium hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#25D366] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -215,7 +245,7 @@ export default function PostEngagementBar({
               </button>
               <button
                 type="button"
-                onClick={(e) => handleSocialShare(e, `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
+                onClick={(e) => handleSocialShare(e, resolveShareLink(shareCfg?.facebook, 'https://www.facebook.com/sharer/sharer.php?u={url}', { url: shareUrl, title: post.title || '', text: `${post.title} ${shareUrl}` }))}
                 className="w-full px-3.5 py-2 text-left text-xs font-medium hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#1877F2] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -235,7 +265,7 @@ export default function PostEngagementBar({
               </button>
               <button
                 type="button"
-                onClick={(e) => handleSocialShare(e, `https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
+                onClick={(e) => handleSocialShare(e, resolveShareLink(shareCfg?.x, 'https://twitter.com/intent/tweet?text={title}&url={url}', { url: shareUrl, title: post.title || '', text: `${post.title} ${shareUrl}` }))}
                 className="w-full px-3.5 py-2 text-left text-xs font-medium hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#1C1917] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
