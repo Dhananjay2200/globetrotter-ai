@@ -286,7 +286,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
           ) : activeTab === 'sources' ? (
             <SourceRequestsPage articles={articles} />
           ) : activeTab === 'settings' ? (
-            <SettingsPage />
+            <SettingsPage onAuthExpired={() => { api.logout(); setIsAuthenticated(false); }} />
           ) : (
             <UsersPage />
           )}
