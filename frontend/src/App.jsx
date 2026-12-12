@@ -6,7 +6,7 @@ import StoriesArchive from './views/StoriesArchive';
 import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 import BookmarksDrawer from './components/BookmarksDrawer';
-import PrivacyPolicyModal from './components/PrivacyPolicyModal';
+import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import ReaderLoginModal from './components/ReaderLoginModal';
 import BrandLoader from './components/BrandLoader';
 import { ErrorBanner } from './components/States';
@@ -99,9 +99,10 @@ export default function App() {
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [reader, setReader] = useState(null);
   const [readerLoginOpen, setReaderLoginOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(
-    () => window.location.pathname.toLowerCase().includes('/privacy')
-  );
+  const [privacyView, setPrivacyView] = useState(() => {
+    const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+    return p === '/privacy-policy' || p === '/privacy';
+  });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', portal === 'admin' ? 'light' : theme);
@@ -256,6 +257,8 @@ export default function App() {
       setPortal('user');
       const hash = window.location.hash;
       const path = window.location.pathname;
+      const cleanPath = path.toLowerCase().replace(/\/+$/, '');
+      setPrivacyView(cleanPath === '/privacy-policy' || cleanPath === '/privacy');
       setArchiveView(hash === '#stories');
 
       let slug = null;
@@ -551,6 +554,7 @@ export default function App() {
   const goHome = useCallback(() => {
     setSelectedPost(null);
     setArchiveView(false);
+    setPrivacyView(false);
     setStoriesPage(1);
     setActiveRegion('');
     setActiveCategory('');
@@ -564,6 +568,7 @@ export default function App() {
 
   const goToStories = useCallback(() => {
     setSelectedPost(null);
+    setPrivacyView(false);
     setStoriesPage(1);
     setArchiveView(true);
     window.location.hash = 'stories';
@@ -667,6 +672,8 @@ export default function App() {
           </div>
         ) : loading ? (
           <BrandLoader label="Loading World Tourism…" className="py-24" />
+        ) : privacyView ? (
+          <PrivacyPolicyPage onBack={goHome} />
         ) : archiveView ? (
           archiveLoading && archivePosts.length === 0 ? (
             <BrandLoader label="Loading articles…" className="py-24" />
@@ -719,7 +726,13 @@ export default function App() {
         }}
         onAllStories={goToStories}
         onHome={goHome}
-        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onOpenPrivacy={() => {
+          setSelectedPost(null);
+          setArchiveView(false);
+          setPrivacyView(true);
+          window.history.pushState('', document.title, '/privacy-policy');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onSendMail={(email, msg) => api.sendFooterContactMail(email, msg)}
         social={{
           youtube: import.meta.env.VITE_YOUTUBE_URL || 'https://www.youtube.com',
@@ -740,11 +753,6 @@ export default function App() {
           handleOpenPost(p);
         }}
         onRemoveBookmark={(p) => toggleBookmark(p)}
-      />
-
-      <PrivacyPolicyModal
-        open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
       />
 
       <ReaderLoginModal
