@@ -257,9 +257,11 @@ export default function ArticlesPage({
         </div>
       </div>
 
-      {tab === 'needs_review' && filtered.length > 0 && (
+      {(tab === 'needs_review' || tab === 'draft') && filtered.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--wt-teal)]/60 bg-[var(--wt-mist)]/30 px-4 py-2.5 text-xs">
-          <span className="font-semibold">{filtered.length} held article(s) awaiting review</span>
+          <span className="font-semibold">
+            {filtered.length} {tab === 'draft' ? 'archived' : 'held'} article(s) {tab === 'draft' ? 'ready to publish' : 'awaiting review'}
+          </span>
           <div className="flex flex-wrap items-center gap-2">
             {selected.size > 0 && (
               <button
@@ -281,7 +283,7 @@ export default function ArticlesPage({
               }}
               className="rounded-lg bg-[#F26B3A] text-white px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Publish All Held ({filtered.length})
+              <CheckCircle2 className="w-3.5 h-3.5" /> {tab === 'draft' ? `Publish All Archived (${filtered.length})` : `Publish All Held (${filtered.length})`}
             </button>
           </div>
         </div>
@@ -291,7 +293,7 @@ export default function ArticlesPage({
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--wt-teal)] bg-[var(--wt-mist)]/40 px-4 py-2.5 text-xs">
           <span className="font-bold">{selected.size} selected</span>
-          {(tab === 'needs_review' || tab === 'quality_passed') && (
+          {(tab === 'needs_review' || tab === 'quality_passed' || tab === 'draft') && (
             <button
               type="button"
               onClick={async () => {
@@ -398,7 +400,7 @@ export default function ArticlesPage({
                       >
                         <Eye className="w-4 h-4 text-[var(--wt-teal)]" />
                       </button>
-                      {tab === 'needs_review' || tab === 'quality_passed' ? (
+                      {tab === 'needs_review' || tab === 'quality_passed' || tab === 'draft' ? (
                         <button
                           type="button"
                           title="Publish"
