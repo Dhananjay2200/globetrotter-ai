@@ -55,10 +55,11 @@ jobs:
 
           if [ -z "$APP_DIR" ]; then
             for candidate in \
+              "/home/worldtour/globetrotter-ai" \
+              "/home/worldtour/worldtourism" \
               "$HOME/worldtourism" \
               "$HOME/globetrotter-ai" \
               "$HOME/project_tourist" \
-              "/home/worldtour/worldtourism" \
               "/var/www/worldtourism" \
               "/opt/worldtourism" \
               "/root/worldtourism"; do
