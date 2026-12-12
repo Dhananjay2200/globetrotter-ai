@@ -9,6 +9,9 @@ const CategoriesPage = lazy(() => import('../admin/pages/CategoriesPage'));
 const MediaPage = lazy(() => import('../admin/pages/MediaPage'));
 const PipelinePage = lazy(() => import('../admin/pages/PipelinePage'));
 const AnalyticsPage = lazy(() => import('../admin/pages/AnalyticsPage'));
+const SourceRequestsPage = lazy(() => import('../admin/pages/SourceRequestsPage'));
+const SettingsPage = lazy(() => import('../admin/pages/SettingsPage'));
+const UsersPage = lazy(() => import('../admin/pages/UsersPage'));
 import { adminMockService } from '../admin/api/adminMockService';
 import { api } from '../services/api';
 
@@ -267,7 +270,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
               onTriggerSingle={handleTriggerSingle}
               toggling={togglingAutopilot}
             />
-          ) : (
+          ) : activeTab === 'analytics' ? (
             <AnalyticsPage
               trafficData={trafficData}
               articles={articles}
@@ -280,6 +283,12 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
                 if (t) setTrafficData(t);
               }}
             />
+          ) : activeTab === 'sources' ? (
+            <SourceRequestsPage articles={articles} />
+          ) : activeTab === 'settings' ? (
+            <SettingsPage />
+          ) : (
+            <UsersPage />
           )}
         </Suspense>
       )}

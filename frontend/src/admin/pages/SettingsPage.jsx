@@ -1,144 +1,238 @@
-import React, { useState } from 'react';
-import { Save } from 'lucide-react';
-import { adminMockService } from '../api/adminMockService';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Bell, Globe, KeyRound, Layout, Megaphone, Save, Send, Shield, Sliders } from 'lucide-react';
 
-const SETTING_TABS = ['General', 'Publishing', 'Hero', 'Integrations', 'Notifications', 'Ads'];
+function getToken() {
+  try {
+    return localStorage.getItem('globetrotter_admin_token') || '';
+  } catch {
+    return '';
+  }
+}
+
+const TABS = [
+  { id: 'general', label: 'General', icon: Sliders },
+  { id: 'publishing', label: 'Publishing', icon: Shield },
+  { id: 'hero', label: 'Hero', icon: Layout },
+  { id: 'languages', label: 'Languages', icon: Globe },
+  { id: 'integrations', label: 'Integrations', icon: KeyRound },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'ads', label: 'Ads', icon: Megaphone },
+];
 
 export default function SettingsPage() {
-  const [tab, setTab] = useState('General');
-  const [settings, setSettings] = useState(() => adminMockService.getSettings());
-  const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState('general');
+  const [settings, setSettings] = useState(null);
+  const [integrationsStatus, setIntegrationsStatus] = useState([]);
+  const [testEmail, setTestEmail] = useState('');
+  const [toast, setToast] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    adminMockService.saveSettings(settings);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  const getHeaders = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` });
+
+  const loadSettings = useCallback(async () => {
+    const res = await fetch('/api/v1/admin-ops/settings', { headers: getHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      setSettings(data.settings);
+      setIntegrationsStatus(data.integrations_status || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  const update = (section, key, value) => {
+    setSettings((prev) => ({
+      ...prev,
+      [section]: { ...prev[section], [key]: value },
+    }));
   };
 
+  const handleSave = async () => {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/v1/admin-ops/settings', {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({ settings }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSettings(data.settings);
+        setIntegrationsStatus(data.integrations_status || []);
+        setToast('Settings saved to database.');
+      } else {
+        setToast('Failed to save settings.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSmtpTest = async () => {
+    const res = await fetch('/api/v1/admin-ops/settings/smtp-test', {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ email: testEmail }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setToast(data.message || 'SMTP check complete.');
+  };
+
+  if (!settings) return <p className="text-xs text-[var(--wt-muted)] p-4">Loading settings...</p>;
+
   return (
-    <div className="space-y-5 max-w-4xl">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Settings</h1>
-        <p className="text-xs text-[var(--wt-muted)]">Site identity, publishing cadence, hero scoring, masked integrations, alerts, and ad slots</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold">Platform Settings</h1>
+          <p className="text-xs text-[var(--wt-muted)]">General, Publishing, Hero, Languages, Integrations, Notifications & Ads</p>
+        </div>
+        <button type="button" disabled={saving} onClick={handleSave} className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">
+          <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Changes'}
+        </button>
       </div>
+
+      {toast && <div className="rounded-[10px] border border-[var(--wt-teal)]/40 bg-[var(--wt-mist)] px-4 py-2.5 text-xs font-semibold">{toast}</div>}
 
       <div className="flex flex-wrap gap-2 border-b border-[var(--wt-line)] pb-3">
-        {SETTING_TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`h-9 rounded-full px-4 text-xs font-semibold cursor-pointer ${
-              tab === t ? 'bg-[var(--wt-teal)] text-white' : 'bg-[var(--wt-surface)] border border-[var(--wt-line)]'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer ${
+                active ? 'bg-[var(--wt-teal)] text-white' : 'text-[var(--wt-muted)] hover:text-[var(--wt-ink)]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" /> {t.label}
+            </button>
+          );
+        })}
       </div>
 
-      <form onSubmit={handleSave} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-6 space-y-4 text-xs shadow-[var(--wt-shadow)]">
-        {tab === 'General' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="space-y-1">
-              <span className="font-semibold">Site Name</span>
-              <input type="text" value={settings.general.siteName} onChange={(e) => setSettings({ ...settings, general: { ...settings.general, siteName: e.target.value } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold">Tagline</span>
-              <input type="text" value={settings.general.tagline} onChange={(e) => setSettings({ ...settings, general: { ...settings.general, tagline: e.target.value } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-            <label className="space-y-1 sm:col-span-2">
-              <span className="font-semibold">Grievance Officer</span>
-              <input type="text" value={settings.general.grievanceOfficer} onChange={(e) => setSettings({ ...settings, general: { ...settings.general, grievanceOfficer: e.target.value } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
+      <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-6 max-w-3xl space-y-4 shadow-[var(--wt-shadow)]">
+        {tab === 'general' && (
+          <>
+            <Field label="Site Name" value={settings.general.siteName} onChange={(v) => update('general', 'siteName', v)} />
+            <Field label="Canonical Domain" value={settings.general.domain} onChange={(v) => update('general', 'domain', v)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Light Logo Path" value={settings.general.logoLightUrl} onChange={(v) => update('general', 'logoLightUrl', v)} />
+              <Field label="Dark Logo Path" value={settings.general.logoDarkUrl} onChange={(v) => update('general', 'logoDarkUrl', v)} />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="YouTube URL" value={settings.general.socialYoutube} onChange={(v) => update('general', 'socialYoutube', v)} />
+              <Field label="Instagram URL" value={settings.general.socialInstagram} onChange={(v) => update('general', 'socialInstagram', v)} />
+              <Field label="Facebook URL" value={settings.general.socialFacebook} onChange={(v) => update('general', 'socialFacebook', v)} />
+              <Field label="X (Twitter) URL" value={settings.general.socialX} onChange={(v) => update('general', 'socialX', v)} />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Grievance Officer Name" value={settings.general.grievanceOfficerName} onChange={(v) => update('general', 'grievanceOfficerName', v)} />
+              <Field label="Grievance Officer Email" value={settings.general.grievanceOfficerEmail} onChange={(v) => update('general', 'grievanceOfficerEmail', v)} />
+            </div>
+          </>
+        )}
+
+        {tab === 'publishing' && (
+          <>
+            <Field label="Daily Target (min 200)" type="number" min={200} value={settings.publishing.dailyTarget} onChange={(v) => update('publishing', 'dailyTarget', Math.max(200, Number(v) || 200))} />
+            <Field label="Cadence Interval (minutes)" type="number" min={1} value={settings.publishing.cadenceMinutes} onChange={(v) => update('publishing', 'cadenceMinutes', Number(v) || 5)} />
+            <Field label="Cadence Mode" value={settings.publishing.cadenceMode} onChange={(v) => update('publishing', 'cadenceMode', v)} />
+            <Field label="Category Mix" value={settings.publishing.categoryMix} onChange={(v) => update('publishing', 'categoryMix', v)} />
+          </>
+        )}
+
+        {tab === 'hero' && (
+          <>
+            <Field label="Hero Half-Life (hours)" type="number" value={settings.hero.halfLifeHours} onChange={(v) => update('hero', 'halfLifeHours', Number(v) || 12)} />
+            <Field label="Max Hero Time (hours)" type="number" value={settings.hero.maxHeroHours} onChange={(v) => update('hero', 'maxHeroHours', Number(v) || 48)} />
+            <Field label="Layout Mode" value={settings.hero.layoutMode} onChange={(v) => update('hero', 'layoutMode', v)} />
+            <Toggle label="Show Live Strip" checked={settings.hero.showLiveStrip} onChange={(v) => update('hero', 'showLiveStrip', v)} />
+          </>
+        )}
+
+        {tab === 'languages' && (
+          <>
+            <Field label="Enabled Languages (comma-separated)" value={(settings.languages.enabledLanguages || ['en']).join(', ')} onChange={(v) => update('languages', 'enabledLanguages', v.split(',').map((s) => s.trim()).filter(Boolean))} />
+            <Toggle label="Allow Search Engine Indexing" checked={settings.languages.indexingEnabled} onChange={(v) => update('languages', 'indexingEnabled', v)} />
+          </>
+        )}
+
+        {tab === 'integrations' && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {integrationsStatus.map((item) => (
+                <div key={item.name} className="p-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-semibold">{item.name}</p>
+                    <p className="font-mono text-[11px] text-[var(--wt-muted)]">{item.masked || 'Not set'}</p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.configured ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
+                    {item.configured ? 'Configured' : 'Missing'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="GA4 Measurement ID" value={settings.integrations.ga4Id} onChange={(v) => update('integrations', 'ga4Id', v)} />
+              <Field label="Microsoft Clarity ID" value={settings.integrations.clarityId} onChange={(v) => update('integrations', 'clarityId', v)} />
+            </div>
+            <div className="pt-2 border-t border-[var(--wt-line)] flex flex-col sm:flex-row gap-2">
+              <input type="email" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder="Test recipient email" className="flex-1 h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
+              <button type="button" onClick={handleSmtpTest} className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">
+                <Send className="w-3.5 h-3.5" /> SMTP Test
+              </button>
+            </div>
           </div>
         )}
 
-        {tab === 'Publishing' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label className="space-y-1">
-              <span className="font-semibold">Daily Target (min 200)</span>
-              <input type="number" min={200} value={settings.publishing.dailyTarget} onChange={(e) => setSettings({ ...settings, publishing: { ...settings.publishing, dailyTarget: Math.max(200, Number(e.target.value)) } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold">Cadence Mode</span>
-              <select value={settings.publishing.cadenceMode} onChange={(e) => setSettings({ ...settings, publishing: { ...settings.publishing, cadenceMode: e.target.value } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3">
-                <option value="even_24h">Even 24h (Default)</option>
-                <option value="daytime_weighted">Daytime Weighted (70% 06:00–23:00)</option>
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold">Ready Buffer Target</span>
-              <input type="number" min={12} value={settings.publishing.bufferTarget} onChange={(e) => setSettings({ ...settings, publishing: { ...settings.publishing, bufferTarget: Number(e.target.value) } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-          </div>
+        {tab === 'notifications' && (
+          <>
+            <Field label="Recipient Emails (comma-separated)" value={settings.notifications.recipientEmails} onChange={(v) => update('notifications', 'recipientEmails', v)} />
+            <Field label="Failure Alert Threshold" type="number" value={settings.notifications.failureThreshold} onChange={(v) => update('notifications', 'failureThreshold', Number(v) || 3)} />
+            <Toggle label="Email on pipeline failures" checked={settings.notifications.notifyOnFailure} onChange={(v) => update('notifications', 'notifyOnFailure', v)} />
+            <Toggle label="Email when daily 200 quota reached" checked={settings.notifications.notifyOnQuota} onChange={(v) => update('notifications', 'notifyOnQuota', v)} />
+          </>
         )}
 
-        {tab === 'Hero' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="space-y-1">
-              <span className="font-semibold">Freshness Half-Life (Hours)</span>
-              <input type="number" value={settings.hero.halfLifeHours} onChange={(e) => setSettings({ ...settings, hero: { ...settings.hero, halfLifeHours: Number(e.target.value) } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold">Max Hero Time Without Pin (Hours)</span>
-              <input type="number" value={settings.hero.maxHeroHours} onChange={(e) => setSettings({ ...settings, hero: { ...settings.hero, maxHeroHours: Number(e.target.value) } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-          </div>
+        {tab === 'ads' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Toggle label="Header Ad Slot" checked={settings.ads.headerSlot} onChange={(v) => update('ads', 'headerSlot', v)} />
+              <Toggle label="In-Article Ad Slot" checked={settings.ads.inArticleSlot} onChange={(v) => update('ads', 'inArticleSlot', v)} />
+              <Toggle label="Sidebar Ad Slot" checked={settings.ads.sidebarSlot} onChange={(v) => update('ads', 'sidebarSlot', v)} />
+              <Toggle label="Footer Ad Slot" checked={settings.ads.footerSlot} onChange={(v) => update('ads', 'footerSlot', v)} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--wt-muted)] mb-1.5">ads.txt Content</label>
+              <textarea rows={5} value={settings.ads.adsTxt} onChange={(e) => update('ads', 'adsTxt', e.target.value)} className="w-full p-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs font-mono outline-none" />
+            </div>
+          </>
         )}
-
-        {tab === 'Integrations' && (
-          <div className="space-y-2.5">
-            {Object.entries(settings.integrations).map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3.5 py-2.5">
-                <span className="font-semibold">{k}</span>
-                <span className="font-mono text-[var(--wt-muted)]">{v}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === 'Notifications' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label className="space-y-1 sm:col-span-2">
-              <span className="font-semibold">Alert Recipients</span>
-              <input type="email" value={settings.notifications.alertEmail} onChange={(e) => setSettings({ ...settings, notifications: { ...settings.notifications, alertEmail: e.target.value } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold">Buffer Warning Threshold</span>
-              <input type="number" value={settings.notifications.bufferWarningThreshold} onChange={(e) => setSettings({ ...settings, notifications: { ...settings.notifications, bufferWarningThreshold: Number(e.target.value) } })} className="h-10 w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3" />
-            </label>
-          </div>
-        )}
-
-        {tab === 'Ads' && (
-          <div className="space-y-3">
-            {['headerLeaderboard', 'inArticleSlot', 'sidebarSticky', 'endOfArticle'].map((slot) => (
-              <label key={slot} className="flex items-center justify-between rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3.5 py-2.5">
-                <span className="font-semibold">{slot}</span>
-                <input
-                  type="checkbox"
-                  checked={settings.ads[slot]}
-                  onChange={(e) => setSettings({ ...settings, ads: { ...settings.ads, [slot]: e.target.checked } })}
-                />
-              </label>
-            ))}
-            <label className="block space-y-1">
-              <span className="font-semibold">ads.txt</span>
-              <textarea rows={3} value={settings.ads.adsTxt} onChange={(e) => setSettings({ ...settings, ads: { ...settings.ads, adsTxt: e.target.value } })} className="w-full rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] p-3 font-mono" />
-            </label>
-          </div>
-        )}
-
-        <div className="pt-2 flex items-center gap-3">
-          <button type="submit" className="h-10 rounded-full bg-[var(--wt-teal)] px-5 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer">
-            <Save className="w-4 h-4" /> Save Settings
-          </button>
-          {saved && <span className="text-xs font-semibold text-emerald-700">Settings saved.</span>}
-        </div>
-      </form>
+      </div>
     </div>
+  );
+}
+
+function Field({ label, value, onChange, type = 'text', min }) {
+  return (
+    <div>
+      <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--wt-muted)] mb-1.5">{label}</label>
+      <input type={type} min={min} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="w-full h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }) {
+  return (
+    <label className="flex items-center justify-between gap-4 py-1.5 cursor-pointer">
+      <span className="text-xs font-medium">{label}</span>
+      <input type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-[#0E7C7B]" />
+    </label>
   );
 }

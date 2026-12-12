@@ -19,7 +19,7 @@ from app.database.session import SessionLocal, ensure_database_exists, get_db
 from app.database.init_db import init_db
 from app.database.models import Article
 from app.services.scheduler_service import automation_manager
-from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth, engagement, analytics
+from app.api.routes import health, topics, research, articles, seo, images, evaluation, workflow, publishing, automation, auth, engagement, analytics, admin_ops
 from app.api.routes.analytics import (
     classify_traffic_source,
     detect_device_name,
@@ -100,6 +100,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router, prefix="/api/v1")
     application.include_router(engagement.router, prefix="/api/v1")
     application.include_router(analytics.router, prefix="/api/v1")
+    application.include_router(admin_ops.router, prefix="/api/v1")
 
     def _api_status_payload():
         return {
