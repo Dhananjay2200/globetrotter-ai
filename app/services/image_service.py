@@ -271,6 +271,42 @@ def search_pexels(query: str, max_results: int = 3) -> List[DiscoveredImage]:
     return results
 
 
+def search_openverse(query: str, max_results: int = 3) -> List[DiscoveredImage]:
+    """Searches Openverse Creative Commons images (no API key required)."""
+    discovered: List[DiscoveredImage] = []
+    try:
+        resp = requests.get(
+            "https://api.openverse.org/v1/images/",
+            params={"q": query[:120], "license_type": "commercial", "page_size": max_results},
+            headers={"User-Agent": "GlobeTrotterAI/1.0"},
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            for item in resp.json().get("results", []):
+                img_url = (item.get("url") or "").strip()
+                if not img_url.startswith("http") or img_url.lower().endswith(".svg"):
+                    continue
+                creator = clean_html(item.get("creator") or "Openverse Contributor")
+                lic = (item.get("license") or "CC").upper()
+                title = clean_html(item.get("title") or query)[:160]
+                discovered.append(
+                    DiscoveredImage(
+                        image_url=img_url,
+                        provider="openverse",
+                        creator=creator,
+                        license_name=lic,
+                        attribution=f"Photo by {creator} via Openverse ({lic})",
+                        alt_text=title,
+                        is_legal=True,
+                        width=item.get("width"),
+                        height=item.get("height"),
+                    )
+                )
+    except Exception as exc:
+        logger.debug(f"Openverse image lookup note for '{query}': {exc}")
+    return discovered
+
+
 def _build_query_cascade(destination: str, country: str, keywords: Optional[List[str]]) -> List[str]:
     """Builds ordered search queries splitting compound destinations like 'A & B' into reliable individual queries."""
     clean_dest = re.sub(r"[&+|:,/]+", " ", str(destination or "")).strip()
@@ -392,7 +428,7 @@ def discover_article_images(
     query_list = _build_query_cascade(destination, country, keywords)
     primary_query = query_list[0] if query_list else f"{destination} {country}".strip()
 
-    # Priority 1: Legal open-license providers (Unsplash, Pexels, Wikimedia Commons)
+    # Priority 1: Legal open-license providers (Unsplash, Pexels, Wikimedia Commons, Openverse)
     for img in search_unsplash(primary_query, max_results=2):
         _add_candidate(img)
     for img in search_pexels(primary_query, max_results=2):
@@ -402,6 +438,10 @@ def discover_article_images(
         if len(candidates) >= target_count:
             break
         for img in search_wikimedia_commons(q, max_results=6, require_permitted_license=True):
+            _add_candidate(img)
+
+    if len(candidates) < target_count:
+        for img in search_openverse(primary_query, max_results=3):
             _add_candidate(img)
 
     # Priority 2 Fallback: Non-open-license Wikimedia or DuckDuckGo web images ONLY if legal count < target_count

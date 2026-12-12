@@ -9,6 +9,7 @@ import json
 import re
 import time
 import urllib.parse
+import xml.etree.ElementTree as ET
 from typing import List, Optional
 import requests
 from pydantic import BaseModel, Field
@@ -489,6 +490,85 @@ def search_geoapify_places(destination: str, country: str, max_results: int = 8)
         return []
 
 
+def search_rest_country(country: str) -> List[RawSource]:
+    """Fetches currency, languages, region, and capital facts from REST Countries API (no key)."""
+    c = (country or "").strip()
+    if not c:
+        return []
+    try:
+        resp = requests.get(
+            f"https://restcountries.com/v3.1/name/{urllib.parse.quote(c)}",
+            params={"fields": "name,capital,region,subregion,currencies,languages,population,timezones"},
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and data:
+                info = data[0]
+                cap = ", ".join(info.get("capital") or [])
+                langs = ", ".join((info.get("languages") or {}).values())
+                currs = ", ".join(f"{v.get('name', k)} ({k})" for k, v in (info.get("currencies") or {}).items())
+                tzs = ", ".join((info.get("timezones") or [])[:3])
+                summary = (
+                    f"Country: {info.get('name', {}).get('common', c)}. Capital: {cap or 'N/A'}. "
+                    f"Region: {info.get('region', '')} / {info.get('subregion', '')}. "
+                    f"Currencies: {currs or 'N/A'}. Languages: {langs or 'N/A'}. Timezones: {tzs or 'N/A'}."
+                )
+                return [
+                    RawSource(
+                        url=f"https://restcountries.com/v3.1/name/{urllib.parse.quote(c)}",
+                        publisher="REST Countries API",
+                        title=f"{c} Travel & Country Fact Sheet",
+                        content=summary,
+                    )
+                ]
+    except Exception as exc:
+        logger.debug(f"REST Countries lookup note for '{c}': {exc}")
+    return []
+
+
+def search_google_news_rss(query: str, max_results: int = 2) -> List[RawSource]:
+    """Fetches recent travel news from Google News RSS (no key)."""
+    results: List[RawSource] = []
+    try:
+        q_enc = urllib.parse.quote_plus(query[:140])
+        resp = requests.get(
+            f"https://news.google.com/rss/search?q={q_enc}&hl=en-US&gl=US&ceid=US:en",
+            timeout=8,
+        )
+        if resp.status_code == 200 and resp.text:
+            root = ET.fromstring(resp.text)
+            for el in root.findall("./channel/item")[:max_results]:
+                title = html.unescape((el.findtext("title") or "").strip())
+                link = (el.findtext("link") or "").strip()
+                desc = re.sub(r"<[^>]+>", " ", html.unescape(el.findtext("description") or "")).strip()
+                if title and link:
+                    results.append(RawSource(url=link, publisher="Google News RSS", title=title[:220], content=(desc or title)[:500]))
+    except Exception as exc:
+        logger.debug(f"Google News RSS note: {exc}")
+    return results
+
+
+def search_gdelt_travel(query: str, max_results: int = 2) -> List[RawSource]:
+    """Fetches recent travel/destination coverage from GDELT Project API (no key)."""
+    results: List[RawSource] = []
+    try:
+        resp = requests.get(
+            "https://api.gdeltproject.org/api/v2/doc/doc",
+            params={"query": query[:140], "mode": "artlist", "format": "json", "maxrecords": max_results, "sourcelang": "eng"},
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            for art in resp.json().get("articles", [])[:max_results]:
+                title = (art.get("title") or "").strip()
+                url = (art.get("url") or "").strip()
+                if title and url:
+                    results.append(RawSource(url=url, publisher=art.get("domain") or "GDELT", title=title[:220], content=title))
+    except Exception as exc:
+        logger.debug(f"GDELT travel lookup note: {exc}")
+    return results
+
+
 def gather_multi_source_data(
     destination: str,
     country: str,
@@ -512,6 +592,11 @@ def gather_multi_source_data(
 
     # Query 2: Travel-guide practical details (Wikivoyage — no API key needed)
     _add_sources(search_wikivoyage(destination, country, max_results=2))
+
+    # Query 2b: Keyless country facts, Google News RSS, and GDELT
+    _add_sources(search_rest_country(country))
+    _add_sources(search_google_news_rss(f"{destination} {country} tourism travel", max_results=2))
+    _add_sources(search_gdelt_travel(f"{destination} {country} travel", max_results=2))
 
     # Query 3: Verified nearby tourist sights & landmarks (Geoapify Places if key configured)
     _add_sources(search_geoapify_places(destination, country, max_results=8))
