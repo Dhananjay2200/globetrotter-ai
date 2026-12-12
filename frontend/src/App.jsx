@@ -10,6 +10,7 @@ import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import TrustPage from './components/TrustPage';
 import RequestSourcePage from './components/RequestSourcePage';
 import CookieConsentBanner from './components/CookieConsentBanner';
+import AdBanner from './components/AdBanner';
 import ReaderLoginModal from './components/ReaderLoginModal';
 import BrandLoader from './components/BrandLoader';
 import { ErrorBanner } from './components/States';
@@ -679,6 +680,8 @@ export default function App() {
         onLogoutReader={handleReaderLogout}
       />
 
+      <AdBanner slot="header" />
+
       <main className="flex-1">
         {privacyView && !selectedPost ? (
           <PrivacyPolicyPage onBack={goHome} />
@@ -696,6 +699,7 @@ export default function App() {
               onBack={handleClosePost}
               onOpenPost={handleOpenPost}
             />
+            <AdBanner slot="inArticle" className="mt-6" />
           </Suspense>
         ) : error ? (
           <div className="wt-container py-10">
@@ -744,6 +748,8 @@ export default function App() {
           />
         )}
       </main>
+
+      <AdBanner slot="footer" />
 
       <Footer
         categories={metadata.categories}
