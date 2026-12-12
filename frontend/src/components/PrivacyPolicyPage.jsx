@@ -45,10 +45,10 @@ export default function PrivacyPolicyPage({ onBack }) {
 
           <section className="space-y-2">
             <h2 className="font-heading text-base sm:text-lg font-bold text-[var(--wt-ink)]">
-              2. Local Bookmarks &amp; Essential Cookies
+              2. Local Bookmarks &amp; Preferences
             </h2>
             <p>
-              Saved articles in your <strong className="text-[var(--wt-ink)]">Saved</strong> reading list are stored locally in your browser&apos;s <code className="px-1.5 py-0.5 rounded bg-[var(--wt-mist)] text-[var(--wt-ink)]">localStorage</code> and are never uploaded to our servers. Administrative authentication routes (<code className="px-1.5 py-0.5 rounded bg-[var(--wt-mist)] text-[var(--wt-ink)]">/admin</code>) use strict session tokens and <code className="px-1.5 py-0.5 rounded bg-[var(--wt-mist)] text-[var(--wt-ink)]">HttpOnly</code> security cookies only for authorized site administrators.
+              Saved articles in your <strong className="text-[var(--wt-ink)]">Saved</strong> reading list and display preferences are stored locally in your browser&apos;s <code className="px-1.5 py-0.5 rounded bg-[var(--wt-mist)] text-[var(--wt-ink)]">localStorage</code> and are never uploaded to our servers.
             </p>
           </section>
 
