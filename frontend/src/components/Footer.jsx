@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { getShortCategoryLabel } from "../utils/categories";
@@ -119,12 +119,26 @@ export default function Footer({
     }
   }
 
+  const [liveSocial, setLiveSocial] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/admin-ops/public/site-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.social) setLiveSocial(d.social);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const resolvedSocial = liveSocial || social;
   const socials = [
-    { label: "YouTube", href: social.youtube, icon: <YoutubeIcon size={20} /> },
-    { label: "Instagram", href: social.instagram, icon: <InstagramIcon size={20} /> },
-    { label: "Facebook", href: social.facebook, icon: <FacebookIcon size={20} /> },
-    { label: "X", href: social.x, icon: <XIcon size={18} /> },
-  ];
+    { label: "YouTube", href: resolvedSocial.youtube, icon: <YoutubeIcon size={20} /> },
+    { label: "Instagram", href: resolvedSocial.instagram, icon: <InstagramIcon size={20} /> },
+    { label: "Facebook", href: resolvedSocial.facebook, icon: <FacebookIcon size={20} /> },
+    { label: "X", href: resolvedSocial.x, icon: <XIcon size={18} /> },
+  ].filter((s) => Boolean(s.href && s.href.trim()));
 
   const headingCls = "mb-3 font-heading text-[22px] font-bold leading-none tracking-tight text-[var(--f-ink)]";
 
