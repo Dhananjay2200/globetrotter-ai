@@ -303,6 +303,11 @@ def publish_article(
         blog_cache.bump_shared_epoch(db)
 
         payload = format_blog_payload(article, topic, images, sources)
+        try:
+            from app.services.indexnow_service import ping_indexnow
+            ping_indexnow(website_url, settings.SITE_URL)
+        except Exception:
+            pass
         logger.info(f"[+] Article ID {article.id} successfully published to '{website_url}' (Job ID: {job.id})")
         return job, payload
 

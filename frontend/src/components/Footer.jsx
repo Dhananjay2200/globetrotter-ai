@@ -88,6 +88,8 @@ export default function Footer({
   onAllStories = () => {},
   onHome = () => {},
   onOpenPrivacy = () => {},
+  onNavigatePage = () => {},
+  onOpenCookieSettings = () => {},
   links = { about: "#about", contact: "#contact" },
   social = { youtube: "#", instagram: "#", facebook: "#", x: "#" },
   contact = { address: "", phone: "", email: "" },
@@ -302,7 +304,34 @@ export default function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex items-center justify-center gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)]">
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)]">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
+            {[
+              { label: 'Editorial Policy', path: '/editorial-policy' },
+              { label: 'Corrections', path: '/corrections' },
+              { label: 'Terms', path: '/terms' },
+              { label: 'Disclaimer', path: '/disclaimer' },
+              { label: 'Request a Source', path: '/request-source' },
+              { label: 'Grievance Officer', path: '/grievance' },
+              { label: 'Image Credits', path: '/credits' },
+            ].map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => onNavigatePage(item.path)}
+                className="hover:text-[var(--f-teal)] transition-colors cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={onOpenCookieSettings}
+              className="hover:text-[var(--f-teal)] transition-colors cursor-pointer"
+            >
+              Cookie Settings
+            </button>
+          </div>
           <span>
             &copy; {new Date().getFullYear()} World Tourism. All rights reserved.<span className="hidden md:inline"> |</span>{" "}
             Developed by{" "}

@@ -7,6 +7,9 @@ import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 import BookmarksDrawer from './components/BookmarksDrawer';
 import PrivacyPolicyPage from './components/PrivacyPolicyPage';
+import TrustPage from './components/TrustPage';
+import RequestSourcePage from './components/RequestSourcePage';
+import CookieConsentBanner from './components/CookieConsentBanner';
 import ReaderLoginModal from './components/ReaderLoginModal';
 import BrandLoader from './components/BrandLoader';
 import { ErrorBanner } from './components/States';
@@ -102,6 +105,19 @@ export default function App() {
   const [privacyView, setPrivacyView] = useState(() => {
     const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
     return p === '/privacy-policy' || p === '/privacy';
+  });
+  const [staticPage, setStaticPage] = useState(() => {
+    const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (p === '/request-source') return 'request-source';
+    const m = p.match(/^\/(editorial-policy|corrections|terms|disclaimer|grievance|credits)$/);
+    return m ? m[1] : null;
+  });
+  const [cookieBannerOpen, setCookieBannerOpen] = useState(() => {
+    try {
+      return !localStorage.getItem('wt_cookie_consent');
+    } catch {
+      return false;
+    }
   });
 
   useEffect(() => {
@@ -259,6 +275,12 @@ export default function App() {
       const path = window.location.pathname;
       const cleanPath = path.toLowerCase().replace(/\/+$/, '');
       setPrivacyView(cleanPath === '/privacy-policy' || cleanPath === '/privacy');
+      if (cleanPath === '/request-source') {
+        setStaticPage('request-source');
+      } else {
+        const m = cleanPath.match(/^\/(editorial-policy|corrections|terms|disclaimer|grievance|credits)$/);
+        setStaticPage(m ? m[1] : null);
+      }
       setArchiveView(hash === '#stories');
 
       let slug = null;
@@ -556,6 +578,7 @@ export default function App() {
     setSelectedPost(null);
     setArchiveView(false);
     setPrivacyView(false);
+    setStaticPage(null);
     setStoriesPage(1);
     setActiveRegion('');
     setActiveCategory('');
@@ -570,6 +593,7 @@ export default function App() {
   const goToStories = useCallback(() => {
     setSelectedPost(null);
     setPrivacyView(false);
+    setStaticPage(null);
     setStoriesPage(1);
     setArchiveView(true);
     window.location.hash = 'stories';
@@ -658,6 +682,10 @@ export default function App() {
       <main className="flex-1">
         {privacyView && !selectedPost ? (
           <PrivacyPolicyPage onBack={goHome} />
+        ) : staticPage === 'request-source' && !selectedPost ? (
+          <RequestSourcePage onBack={goHome} />
+        ) : staticPage && !selectedPost ? (
+          <TrustPage pageKey={staticPage} onBack={goHome} />
         ) : selectedPost ? (
           <Suspense fallback={<BrandLoader label="Loading article…" />}>
             <ArticleDetailPage
@@ -730,10 +758,26 @@ export default function App() {
         onOpenPrivacy={() => {
           setSelectedPost(null);
           setArchiveView(false);
+          setStaticPage(null);
           setPrivacyView(true);
           window.history.pushState('', document.title, '/privacy-policy');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onNavigatePage={(p) => {
+          setSelectedPost(null);
+          setArchiveView(false);
+          setPrivacyView(false);
+          const clean = p.toLowerCase().replace(/\/+$/, '');
+          if (clean === '/request-source') {
+            setStaticPage('request-source');
+          } else {
+            const m = clean.match(/^\/(editorial-policy|corrections|terms|disclaimer|grievance|credits)$/);
+            setStaticPage(m ? m[1] : null);
+          }
+          window.history.pushState('', document.title, p);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenCookieSettings={() => setCookieBannerOpen(true)}
         onSendMail={(email, msg) => api.sendFooterContactMail(email, msg)}
         social={{
           youtube: import.meta.env.VITE_YOUTUBE_URL || 'https://www.youtube.com',
@@ -754,6 +798,18 @@ export default function App() {
           handleOpenPost(p);
         }}
         onRemoveBookmark={(p) => toggleBookmark(p)}
+      />
+
+      <CookieConsentBanner
+        open={cookieBannerOpen}
+        onAcceptAll={() => {
+          try { localStorage.setItem('wt_cookie_consent', 'all'); } catch {}
+          setCookieBannerOpen(false);
+        }}
+        onNecessaryOnly={() => {
+          try { localStorage.setItem('wt_cookie_consent', 'necessary'); } catch {}
+          setCookieBannerOpen(false);
+        }}
       />
 
       <ReaderLoginModal

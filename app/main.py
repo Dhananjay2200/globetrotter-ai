@@ -240,6 +240,76 @@ def create_app() -> FastAPI:
         )
         return Response(content=xml_body, media_type="application/xml")
 
+    @application.get("/news-sitemap.xml", include_in_schema=False)
+    async def serve_news_sitemap(db: Session = Depends(get_db)):
+        from datetime import datetime, timedelta
+        from xml.sax.saxutils import escape
+        base_url = settings.SITE_URL.rstrip("/")
+        cutoff = datetime.utcnow() - timedelta(hours=48)
+        recent = (
+            db.query(Article)
+            .filter(Article.status == "published", Article.published_at >= cutoff)
+            .order_by(Article.published_at.desc())
+            .limit(1000)
+            .all()
+        )
+        items = []
+        for art in recent:
+            pub = (art.published_at or art.created_at).strftime("%Y-%m-%dT%H:%M:%SZ")
+            items.append(
+                f"  <url>\n"
+                f"    <loc>{base_url}/blog/{art.slug}</loc>\n"
+                f"    <news:news>\n"
+                f"      <news:publication><news:name>World Tourism</news:name><news:language>en</news:language></news:publication>\n"
+                f"      <news:publication_date>{pub}</news:publication_date>\n"
+                f"      <news:title>{escape(art.title or '')}</news:title>\n"
+                f"    </news:news>\n"
+                f"  </url>"
+            )
+        xml_body = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n'
+            + "\n".join(items)
+            + "\n</urlset>"
+        )
+        return Response(content=xml_body, media_type="application/xml")
+
+    @application.get("/rss.xml", include_in_schema=False)
+    async def serve_rss(db: Session = Depends(get_db)):
+        from xml.sax.saxutils import escape
+        from email.utils import format_datetime
+        base_url = settings.SITE_URL.rstrip("/")
+        published = (
+            db.query(Article)
+            .filter(Article.status == "published")
+            .order_by(Article.published_at.desc())
+            .limit(50)
+            .all()
+        )
+        items = []
+        for art in published:
+            dt = art.published_at or art.created_at
+            pub = format_datetime(dt) if dt else ""
+            desc = escape((getattr(art, "summary", None) or getattr(art, "meta_description", None) or art.title or "")[:400])
+            items.append(
+                f"  <item>\n"
+                f"    <title>{escape(art.title or '')}</title>\n"
+                f"    <link>{base_url}/blog/{art.slug}</link>\n"
+                f"    <guid>{base_url}/blog/{art.slug}</guid>\n"
+                f"    <pubDate>{pub}</pubDate>\n"
+                f"    <description>{desc}</description>\n"
+                f"  </item>"
+            )
+        xml_body = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<rss version="2.0">\n<channel>\n'
+            f'  <title>World Tourism</title>\n  <link>{base_url}/</link>\n'
+            '  <description>Global travel guides, destination stories, itineraries, and cultural dispatches.</description>\n'
+            + "\n".join(items)
+            + "\n</channel>\n</rss>"
+        )
+        return Response(content=xml_body, media_type="application/rss+xml")
+
     @application.get("/llms.txt", include_in_schema=False)
     async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
         try:
@@ -370,6 +440,13 @@ def create_app() -> FastAPI:
     @application.get("/admin", tags=["Frontend"])
     @application.get("/privacy", tags=["Frontend"])
     @application.get("/privacy-policy", tags=["Frontend"])
+    @application.get("/editorial-policy", tags=["Frontend"])
+    @application.get("/corrections", tags=["Frontend"])
+    @application.get("/terms", tags=["Frontend"])
+    @application.get("/disclaimer", tags=["Frontend"])
+    @application.get("/request-source", tags=["Frontend"])
+    @application.get("/grievance", tags=["Frontend"])
+    @application.get("/credits", tags=["Frontend"])
     @application.get("/admin/{full_path:path}", tags=["Frontend"])
     @application.get("/blog/{full_path:path}", tags=["Frontend"])
     @application.get("/article/{full_path:path}", tags=["Frontend"])
