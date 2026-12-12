@@ -492,6 +492,7 @@ export default function App() {
   const handleOpenPost = async (item) => {
     const post = item?.raw || item;
     if (!post?.slug) return;
+    setPrivacyView(false);
     setSelectedPost(post);
     window.location.hash = `post/${encodeURIComponent(post.slug)}`;
 
@@ -655,7 +656,9 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {selectedPost ? (
+        {privacyView && !selectedPost ? (
+          <PrivacyPolicyPage onBack={goHome} />
+        ) : selectedPost ? (
           <Suspense fallback={<BrandLoader label="Loading article…" />}>
             <ArticleDetailPage
               post={selectedPost}
@@ -672,8 +675,6 @@ export default function App() {
           </div>
         ) : loading ? (
           <BrandLoader label="Loading World Tourism…" className="py-24" />
-        ) : privacyView ? (
-          <PrivacyPolicyPage onBack={goHome} />
         ) : archiveView ? (
           archiveLoading && archivePosts.length === 0 ? (
             <BrandLoader label="Loading articles…" className="py-24" />
