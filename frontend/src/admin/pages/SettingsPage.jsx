@@ -164,6 +164,20 @@ export default function SettingsPage({ onAuthExpired }) {
     }
   };
 
+  const handleSendNewsletterDigest = async () => {
+    try {
+      const res = await fetch('/api/v1/auth/newsletter/send-digest', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not send newsletter.');
+      setToast(data.total_subscribers ? `Queued latest headlines to ${data.total_subscribers} subscriber(s).` : 'No active subscribers yet.');
+    } catch (err) {
+      setToast(err?.message || 'Failed to queue newsletter digest.');
+    }
+  };
+
   if (loading && !settings) return <p className="text-xs text-[var(--wt-muted)] p-4">Loading settings...</p>;
   if (!settings) {
     return (
@@ -296,6 +310,15 @@ export default function SettingsPage({ onAuthExpired }) {
             <Field label="Failure Alert Threshold" type="number" value={settings.notifications.failureThreshold} onChange={(v) => update('notifications', 'failureThreshold', Number(v) || 3)} />
             <Toggle label="Email on pipeline failures" checked={settings.notifications.notifyOnFailure} onChange={(v) => update('notifications', 'notifyOnFailure', v)} />
             <Toggle label="Email when daily 200 quota reached" checked={settings.notifications.notifyOnQuota} onChange={(v) => update('notifications', 'notifyOnQuota', v)} />
+            <div className="pt-3 border-t border-[var(--wt-line)] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold">Subscriber Newsletter Digest</p>
+                <p className="text-[11px] text-[var(--wt-muted)]">Manually send the latest published headlines to all active subscribers.</p>
+              </div>
+              <button type="button" onClick={handleSendNewsletterDigest} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">
+                <Send className="w-3.5 h-3.5" /> Send Latest Headlines Now
+              </button>
+            </div>
           </>
         )}
 
