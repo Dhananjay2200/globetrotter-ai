@@ -287,17 +287,9 @@ export default function Footer({
                     <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 </div>
-                <input
-                  type="text"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Short note (optional)"
-                  aria-label="Optional message"
-                  className="mt-2 h-9 w-full rounded-full border border-[var(--f-line)] bg-[var(--f-input)]/70 px-3.5 text-sm text-[var(--f-ink)] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[var(--f-muted)] focus:border-[var(--f-teal)]"
-                />
                 {status !== "idle" && (
                   <p role="status" className="mt-2 text-[13px] font-medium text-[var(--f-ink)]">
-                    {status === "done" && "Message sent! Our World Tourism desk will reply shortly."}
+                    {status === "done" && "Thanks for subscribing! Latest headlines have been sent to your email."}
                     {status === "error" && errorText}
                   </p>
                 )}
