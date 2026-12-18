@@ -53,10 +53,6 @@ export default function HomeView({
     ? list.map(a => ({ ...a, ...cache.cards[a.articleId] })) : list;
   const grid = expanded ? rest : rest.slice(0, visibleCount);
   const hasMore = rest.length > grid.length;
-  const stats = { Guides:list.length,
-    Countries:new Set(list.map(a=>a.country).filter(Boolean)).size,
-    Topics:new Set(list.map(a=>a.category).filter(Boolean)).size };
-
   const currentMonth = useMemo(
     () => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", month: "long" }).format(new Date()),
     []
@@ -106,7 +102,7 @@ export default function HomeView({
 
   return (
     <>
-      <HeroSection lead={lead} stats={stats} isBookmarked={isBookmarked} {...handlers} />
+      <HeroSection lead={lead} hasMoreGuides={grid.length > 0} isBookmarked={isBookmarked} {...handlers} />
       {language !== 'en' && <p className="wt-container pt-4 text-sm">Open a guide to translate it. Saved translations appear here.</p>}
       {(!lead || grid.length > 0) && <EditorialGrid
         articles={grid}

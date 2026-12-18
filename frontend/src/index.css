@@ -168,5 +168,4 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
  .travel-hero { padding:36px 0; min-height:auto; }
  .travel-hero h1 {line-height:1.1;}
  .travel-hero button,.travel-hero .read-guide {font-size:12px;padding:0 9px;height:40px}
- .travel-hero aside {padding:12px;}
 }
