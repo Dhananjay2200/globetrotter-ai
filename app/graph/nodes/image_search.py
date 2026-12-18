@@ -42,24 +42,34 @@ def discover_and_attach_images(
         f"Cultural atmosphere and landscape at {topic.destination}",
     ]
 
+    from app.services.travel_media import image_key, illustrate
+    seen = {image_key(url) for url, in db.query(ImageAsset.image_url).yield_per(500)}
     discovered_images: List[DiscoveredImage] = discover_article_images(
         destination=topic.destination,
         country=topic.country,
         keywords=keywords,
         alt_suggestions=alt_suggestions,
         target_count=target_count,
+        excluded_keys=seen,
     )
 
-    if not discovered_images:
-        logger.warning(f"No legally permitted images found for '{topic.destination}'.")
+    # Never attach unlicensed search results. Replacements retain the former gallery.
+    candidates = [img for img in discovered_images if img.is_legal and img.image_url.startswith("https://")]
+    fresh = []
+    for img in candidates:
+        key = image_key(img.image_url)
+        if key and key not in seen:
+            fresh.append(img)
+            seen.add(key)
+    if not fresh:
+        generated = illustrate(db, article, topic)
+        if generated:
+            fresh.append(generated)
+    if not fresh:
         return []
-
-    # Clear existing assets for this article if re-running
-    existing_assets = db.query(ImageAsset).filter(ImageAsset.article_id == article.id).all()
-    if existing_assets:
-        for old_asset in existing_assets:
-            db.delete(old_asset)
-        db.commit()
+    db.query(Article).filter_by(id=article_id).with_for_update().one()
+    db.query(ImageAsset).filter_by(article_id=article_id, is_featured=True).update({"is_featured":False})
+    discovered_images = fresh[:target_count]
 
     saved_assets: List[ImageAsset] = []
     for img in discovered_images:
@@ -72,12 +82,14 @@ def discover_and_attach_images(
             license_name=img.license_name,
             attribution=img.attribution,
             alt_text=img.alt_text,
-            is_featured=img.is_featured,
+            is_featured=not saved_assets,
         )
         db.add(asset)
-        db.commit()
-        db.refresh(asset)
         saved_assets.append(asset)
+    db.commit()
+    from app.services.cache_service import blog_cache
+    blog_cache.invalidate()
+    blog_cache.bump_shared_epoch()
 
     logger.info(
         f"[+] Successfully saved {len(saved_assets)} image assets for Article ID {article.id}. "
@@ -114,6 +126,7 @@ def backfill_missing_images(limit: int = 10) -> int:
                     if art.slug:
                         blog_cache.invalidate_prefix(f"post:{art.slug}")
             except Exception as exc:
+                db.rollback()
                 logger.warning(f"[Images] Backfill skipped Article ID {art.id}: {exc}")
         if updated > 0:
             blog_cache.invalidate_prefix("feed:")

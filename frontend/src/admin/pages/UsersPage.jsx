@@ -12,6 +12,7 @@ function getToken() {
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
   const [history, setHistory] = useState([]);
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState('Editor');
@@ -40,12 +41,12 @@ export default function UsersPage() {
     const res = await fetch('/api/v1/admin-ops/users/invite', {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({ email: email.trim(), name: name.trim(), role }),
+      body: JSON.stringify({ email: email.trim(), name: name.trim(), username, role }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setEmail('');
-      setName('');
+      setName('');setUsername('');
       setToast(`Invited ${data.user?.email} (${role}).`);
       await loadUsers();
     } else {
@@ -112,13 +113,15 @@ export default function UsersPage() {
         <form onSubmit={handleInvite} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 space-y-4 h-fit shadow-[var(--wt-shadow)]">
           <h2 className="text-sm font-bold flex items-center gap-2"><UserPlus className="w-4 h-4 text-[var(--wt-teal)]" /> Invite Team Member</h2>
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (optional)" className="w-full h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
+          <input aria-label="Login username" placeholder="Login username (optional)" value={username} onChange={e=>setUsername(e.target.value)} className="w-full h-10 px-3 rounded-lg border bg-transparent"/>
+          <small>Assigned usernames use the team password and an email code. Leave blank for a record only.</small>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="editor@worldtourism.in" className="w-full h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
           <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none">
-            <option value="Owner">Owner (TOTP Required)</option>
-            <option value="Editor">Editor (TOTP Required)</option>
+            <option value="Owner">Owner</option>
+            <option value="Editor">Editor</option>
             <option value="Viewer">Viewer</option>
           </select>
-          <button type="submit" className="w-full h-10 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">Send Invite</button>
+          <button type="submit" className="w-full h-10 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">Save team member</button>
         </form>
 
         <div className="lg:col-span-2 space-y-6">
@@ -137,6 +140,13 @@ export default function UsersPage() {
                   <tr key={u.id}>
                     <td className="py-3.5 px-4">
                       <p className="font-semibold">{u.name}</p>
+                      <button className="text-xs underline" onClick={async ()=>{
+                        const username=window.prompt('Login username. Clear it to revoke access.',u.username || '');
+                        if(username===null)return;
+                        const res=await fetch('/api/v1/admin-ops/users/'+u.id+'/login',{method:'PUT',headers:getHeaders(),body:JSON.stringify({username})});
+                        if(res.ok){setToast('Login updated');await loadUsers();}
+                        else setToast((await res.json()).detail || 'Unable to update login');
+                      }}>{u.username || 'Assign username'}</button>
                       <p className="text-[11px] text-[var(--wt-muted)]">{u.email}</p>
                     </td>
                     <td className="py-3.5 px-4">

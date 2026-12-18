@@ -427,6 +427,12 @@ def get_traffic_analytics(
     if end_dt is not None:
         q_filter.append(TrafficEvent.created_at < end_dt)
 
+    average = db.query(func.avg(TrafficEvent.duration_seconds)).filter(*q_filter).scalar()
+    live = db.query(func.count(TrafficEvent.id)).filter(
+        TrafficEvent.last_seen_at >= now_utc - timedelta(minutes=5)).scalar()
+    day = (func.date(TrafficEvent.created_at, "+330 minutes") if db.bind.dialect.name == "sqlite"
+           else func.date(func.timezone("Asia/Kolkata", TrafficEvent.created_at)))
+    daily = db.query(day, func.count(TrafficEvent.id)).filter(*q_filter).group_by(day).order_by(day).all()
     total_visits = db.query(func.count(TrafficEvent.id)).filter(*q_filter).scalar() or 0
     total_visits_all_time = db.query(func.count(TrafficEvent.id)).scalar() or 0
     today_visits = db.query(func.count(TrafficEvent.id)).filter(TrafficEvent.created_at >= today_ist_start_utc).scalar() or 0
@@ -455,6 +461,9 @@ def get_traffic_analytics(
         "start_date": start_date,
         "end_date": end_date,
         "total_visits": total_visits,
+        "summary": {"total_visits": total_visits, "avg_duration_seconds": round(average or 0)},
+        "daily_series": [{"date":str(d),"visits":n} for d,n in daily],
+        "active_events": live,
         "today_visits": today_visits,
         "total_visits_all_time": total_visits_all_time,
         "ai_visits": ai_visits,

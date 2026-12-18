@@ -159,6 +159,7 @@ def discover_topics(
     count: int = 5,
     target_region: Optional[str] = None,
     target_category: Optional[str] = None,
+    subtopic: Optional[str] = None,
 ) -> List[TopicProposal]:
     """
     Discovers new worldwide tourism topics using the configured NVIDIA LLM.
@@ -182,6 +183,9 @@ def discover_topics(
         if target_category
         else f"Select diverse categories from: {', '.join(TOURISM_CATEGORIES[:8])}."
     )
+
+    if subtopic:
+        category_clause += f" Focus on this travel theme: {subtopic}. Keep the parent category unchanged."
 
     system_prompt = (
         "You are the Chief Travel Editor and Topic Discovery Intelligence for GlobeTrotter AI. "

@@ -329,7 +329,7 @@ def _build_query_cascade(destination: str, country: str, keywords: Optional[List
                     queries.append(f"{clean_dest} {kw}".strip())
                 for p in parts:
                     queries.append(f"{p} {kw}".strip())
-    if country:
+    if country and not clean_dest:
         queries.append(f"{country} landmark landscape")
         queries.append(f"{country} tourism nature")
 
@@ -409,20 +409,19 @@ def discover_article_images(
     keywords: Optional[List[str]] = None,
     alt_suggestions: Optional[List[str]] = None,
     target_count: int = 3,
+    excluded_keys: Optional[set[str]] = None,
 ) -> List[DiscoveredImage]:
-    """
-    Multi-provider media discovery pipeline:
-    1. First Priority: Legal open-license images (Unsplash, Pexels, Wikimedia Commons).
-    2. Fallback: If fewer than `target_count` legal images are found, falls back to
-       non-open-license Wikimedia files and DuckDuckGo web images so articles never lack photos.
-    3. Sorts legal images first, then landscape orientation, and selects Featured + gallery images.
-    """
+    """Exclude previously used or unsuitable photos before limiting results."""
+    from app.services.travel_media import image_key
     candidates: List[DiscoveredImage] = []
     seen_urls = set()
 
     def _add_candidate(img: DiscoveredImage) -> None:
-        if img.image_url and img.image_url not in seen_urls:
-            seen_urls.add(img.image_url)
+        if not img.is_legal or not img.image_url.startswith("https://"):
+            return
+        key = image_key(img.image_url)
+        if key and key not in seen_urls and (not excluded_keys or key not in excluded_keys):
+            seen_urls.add(key)
             candidates.append(img)
 
     query_list = _build_query_cascade(destination, country, keywords)
@@ -444,25 +443,7 @@ def discover_article_images(
         for img in search_openverse(primary_query, max_results=3):
             _add_candidate(img)
 
-    # Priority 2 Fallback: Non-open-license Wikimedia or DuckDuckGo web images ONLY if legal count < target_count
-    if len(candidates) < target_count:
-        logger.info(
-            f"[Images] Only {len(candidates)}/{target_count} legal images found for '{destination}'. "
-            "Using fallback image search..."
-        )
-        for q in query_list[:3]:
-            if len(candidates) >= target_count:
-                break
-            for img in search_wikimedia_commons(q, max_results=4, require_permitted_license=False):
-                _add_candidate(img)
-
-    if len(candidates) < target_count:
-        for q in query_list[:2]:
-            if len(candidates) >= target_count:
-                break
-            for img in search_duckduckgo_images(q, max_results=target_count - len(candidates)):
-                _add_candidate(img)
-
+    # Do not present unlicensed web results as publishable photographs.
     # Always prioritize legal images first, then landscape orientation (width >= height)
     candidates.sort(
         key=lambda img: (

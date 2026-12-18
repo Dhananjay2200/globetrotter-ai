@@ -3,13 +3,22 @@ GlobeTrotter AI - LangGraph Workflow API Router.
 Provides endpoints to trigger, inspect, and monitor autonomous end-to-end pipelines.
 """
 
-from typing import Optional, List, Dict, Any
+import hashlib
+import json
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal, Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 
 from app.api.routes.auth import require_admin
 from app.graph.workflow import run_globetrotter_pipeline, globetrotter_graph
 from app.utils.logging import logger
+from app.database.models import GenerationJob, Article
+from app.database.session import SessionLocal
+from app.services.publisher_service import publish_article
+from app.config import get_settings
+from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/workflow", tags=["LangGraph Workflow"])
 
@@ -82,7 +91,7 @@ def execute_workflow(
         )
     except Exception as exc:
         logger.error(f"Workflow execution failed: {exc}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Pipeline error: {str(exc)}")
+        raise HTTPException(status_code=500, detail="Travel guide generation failed. Review the server logs.")
 
 
 @router.get("/stages")
@@ -163,3 +172,70 @@ def get_workflow_stages():
             },
         ],
     }
+
+class DeskBrief(WorkflowRunRequest):
+    mode: Literal["draft","buffer","publish"] = "buffer"
+
+
+def finish_job(job_id, brief):
+    try:
+        payload = brief.model_dump(exclude={"mode"}, exclude_none=True)
+        payload["quality_threshold"] = max(get_settings().DEFAULT_QUALITY_THRESHOLD,
+                                           payload.get("quality_threshold", 0))
+        result = execute_workflow(WorkflowRunRequest(**payload), "desk")
+        if result.article_id and not result.is_duplicate:
+            with SessionLocal() as db:
+                article = db.get(Article, result.article_id, with_for_update=True)
+                if not article:
+                    raise ValueError("No article saved")
+                if brief.mode == "draft" and article.status != "published":
+                    article.status = "draft"
+                    db.commit()
+                    result.status = "draft"
+                elif (brief.mode == "publish" and result.passes_quality and
+                      result.status == "quality_passed" and article.status == "quality_passed"
+                      and (article.quality_score or 0) >= payload["quality_threshold"]):
+                    publish_article(db, article.id, force=False)
+                    result.status = "published"
+        data = result.model_dump(mode="json", exclude={"logs"})
+    except Exception as exc:
+        logger.error("Travel job %s failed: %s", job_id, type(exc).__name__)
+        data = {"status":"failed", "message":"Generation failed. Check the article list before retrying."}
+    with SessionLocal() as db:
+        job = db.get(GenerationJob, job_id)
+        job.result = json.dumps(data)
+        job.active_key = None
+        db.commit()
+
+
+@router.post("/jobs", status_code=202)
+def submit(brief: DeskBrief, background: BackgroundTasks, owner: str = Depends(require_admin)):
+    key = hashlib.sha256((owner + brief.model_dump_json()).encode()).hexdigest()
+    with SessionLocal() as db:
+        db.query(GenerationJob).filter(GenerationJob.active_key == key,
+            GenerationJob.created_at < datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(hours=1)).update({"active_key":None})
+        job_id = uuid.uuid4().hex
+        db.add(GenerationJob(id=job_id, active_key=key, owner=owner))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing = db.query(GenerationJob).filter_by(active_key=key,owner=owner).first()
+            if not existing:
+                raise HTTPException(409, "Job state changed. Refresh the article list.")
+            return {"id":existing.id}
+    background.add_task(finish_job, job_id, brief)
+    return {"id":job_id}
+
+
+@router.get("/jobs/{job_id}")
+def job_status(job_id: str, owner: str = Depends(require_admin)):
+    with SessionLocal() as db:
+        job = db.get(GenerationJob,job_id)
+        if not job or job.owner != owner:
+            raise HTTPException(404, "Job unavailable.")
+        if job.result:
+            return json.loads(job.result)
+        if job.created_at < datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(hours=1):
+            raise HTTPException(409, "This job timed out. Check Articles before retrying.")
+        return {"status":"running"}

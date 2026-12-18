@@ -12,7 +12,7 @@ const normalizedOrigin = String(rawBaseUrl)
   .trim()
   .replace(/\/+$/, '')
   .replace(/\/api(\/v1)?$/i, '');
-const API_BASE = `${normalizedOrigin}/api/v1`;
+export const API_BASE = `${normalizedOrigin}/api/v1`;
 
 const LEGACY_TOKEN_KEY = 'globetrotter_admin_token';
 const LEGACY_USER_KEY = 'globetrotter_admin_user';
@@ -237,6 +237,17 @@ export const api = {
     return fetchJson('/publish/cache/flush', { method: 'POST', cache: 'no-store' });
   },
 
+  async queueGuide(payload) {
+    const {id} = await fetchJson('/workflow/jobs', {method:'POST',body:JSON.stringify(payload)});
+    for (;;) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      const result = await fetchJson('/workflow/jobs/' + id, {cache:'no-store'});
+      if (result.status === 'failed') throw new Error(result.message);
+      if (result.is_duplicate) throw new Error('This brief matches an existing guide.');
+      if (result.status !== 'running') return result;
+    }
+  },
+
   async runWorkflow(payload) {
     return fetchJson('/workflow/run', {
       method: 'POST',
@@ -280,12 +291,12 @@ export const api = {
   },
 
   // Admin Authentication (Persisted for 15 days across reloads; cleared on Logout or 15-day expiry)
-  async login(username, password) {
+  async login(username, password, code = '') {
     clearLegacyAdminStorage();
     const data = await fetchJson('/auth/login', {
       method: 'POST',
       cache: 'no-store',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, code }),
     });
     if (data.token) {
       inMemoryAdminToken = data.token;

@@ -1,28 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pause, Play, RefreshCw } from 'lucide-react';
-import { adminMockService } from '../api/adminMockService';
+import { useDesk } from '../api/useDesk';
 
-const PIPELINE_TABS = [
-  { id: 'live', label: 'Live' },
-  { id: 'runs', label: 'Runs' },
-  { id: 'sources', label: 'Sources' },
-  { id: 'matrix', label: 'Topic matrix' },
-  { id: 'schedule', label: 'Schedule' },
-  { id: 'dedup', label: 'De-dup report' },
-];
-
-export default function PipelinePage({
-  automationStatus,
-  jobs = [],
-  onToggleAutopilot,
-  onTriggerSingle,
-  toggling,
-}) {
-  const [tab, setTab] = useState('live');
-  const [data] = useState(() => adminMockService.getPipelineData());
-  const [sources, setSources] = useState(data.sources);
-  const [testNotice, setTestNotice] = useState('');
-
+export default function PipelinePage({automationStatus, jobs = [], onToggleAutopilot, onTriggerSingle, toggling}) {
+  const {data, error, refresh} = useDesk('metrics', 30000);
   const isRunning = Boolean(automationStatus?.is_running);
 
   return (
@@ -30,7 +11,7 @@ export default function PipelinePage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold">Pipeline</h1>
-          <p className="text-xs text-[var(--wt-muted)]">10-stage content engine telemetry, source connectors, topic matrix, and de-duplication</p>
+          <p className="text-xs text-[var(--wt-muted)]">Automation, publishing and duplicate records</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -54,156 +35,27 @@ export default function PipelinePage({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[var(--wt-line)] pb-3">
-        {PIPELINE_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`h-9 rounded-full px-4 text-xs font-semibold cursor-pointer ${
-              tab === t.id ? 'bg-[var(--wt-teal)] text-white' : 'bg-[var(--wt-surface)] border border-[var(--wt-line)]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <button onClick={()=>refresh()} className="underline text-sm">Refresh activity</button>
+      {error && <p role="alert">{error}</p>}
+      <div className="rounded-xl border border-[var(--wt-line)] p-4">
+        <h2>Schedule ? {isRunning ? 'Active' : 'Paused'}</h2>
+        <p>Daily goal {automationStatus?.daily_target ?? '?'} ? Interval {automationStatus?.interval_seconds ?? '?'} seconds</p>
+        {(automationStatus?.recent_logs || []).slice(-5).map((line,i)=><p key={i} className="text-xs break-words">{line}</p>)}
       </div>
-
-      {testNotice && (
-        <div className="rounded-[14px] border border-[var(--wt-teal)]/30 bg-[var(--wt-mist)]/50 px-4 py-2 text-xs font-semibold">
-          {testNotice}
-        </div>
-      )}
-
-      {tab === 'live' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {data.live.map((item) => (
-            <div key={item.attemptId} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <img src="/brand/loader.svg" alt="" className="w-8 h-8" />
-                <div>
-                  <p className="text-sm font-bold">{item.topic}</p>
-                  <p className="text-xs text-[var(--wt-muted)]">{item.stage} · {item.provider}</p>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-semibold text-[var(--wt-teal)]">{item.elapsedSec}s</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'runs' && (
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)]">
-                <th className="p-3">Run ID</th>
-                <th className="p-3">Stage</th>
-                <th className="p-3">Model</th>
-                <th className="p-3">Tokens (In/Out)</th>
-                <th className="p-3">Latency</th>
-                <th className="p-3">Result</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--wt-line)]">
-              {data.runs.map((r) => (
-                <tr key={r.id}>
-                  <td className="p-3 font-mono">{r.id}</td>
-                  <td className="p-3 font-semibold">{r.stage}</td>
-                  <td className="p-3">{r.model}</td>
-                  <td className="p-3">{r.tokensIn} / {r.tokensOut}</td>
-                  <td className="p-3">{r.latencyMs} ms</td>
-                  <td className="p-3"><span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-700 font-semibold">{r.result}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'sources' && (
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] divide-y divide-[var(--wt-line)]">
-          {sources.map((s) => (
-            <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div>
-                <p className="font-bold text-sm">{s.name}</p>
-                <p className="text-[var(--wt-muted)]">{s.type} · {s.lastStatus}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setTestNotice(`Tested "${s.name}": ${s.lastStatus}`)}
-                  className="rounded-xl border border-[var(--wt-line)] px-3 py-1.5 font-semibold cursor-pointer hover:border-[var(--wt-teal)]"
-                >
-                  Test now
-                </button>
-                <input
-                  type="checkbox"
-                  checked={s.enabled}
-                  onChange={() => setSources(sources.map((x) => (x.id === s.id ? { ...x, enabled: !x.enabled } : x)))}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'matrix' && (
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)]">
-                <th className="p-3">Evergreen Angle</th>
-                <th className="p-3 text-right">Open Keys</th>
-                <th className="p-3 text-right">Used Keys</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--wt-line)]">
-              {data.topicMatrix.map((m) => (
-                <tr key={m.angle}>
-                  <td className="p-3 font-semibold">{m.angle}</td>
-                  <td className="p-3 text-right text-[var(--wt-teal)] font-bold">{m.open}</td>
-                  <td className="p-3 text-right">{m.used}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'schedule' && (
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 text-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold text-sm">Cadence: Every 5 min (300s interval)</p>
-            <span className="text-[var(--wt-muted)]">Recent Publishing Jobs ({jobs.length})</span>
-          </div>
-          <div className="divide-y divide-[var(--wt-line)]">
-            {jobs.slice(0, 10).map((j) => (
-              <div key={j.id} className="py-2 flex items-center justify-between">
-                <span>Article #{j.article_id} · {j.idempotency_key?.slice(0, 12)}</span>
-                <span className="font-semibold text-[var(--wt-teal)]">{j.status}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'dedup' && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-          {[
-            { label: 'L1 Source Dropped', value: data.dedupReport.l1Dropped },
-            { label: 'L2 Story Dropped', value: data.dedupReport.l2Dropped },
-            { label: 'L3 Rewritten', value: data.dedupReport.l3Rewritten },
-            { label: 'L4 Slug Fixed', value: data.dedupReport.l4SlugFixed },
-            { label: 'Published Near-Dupes', value: data.dedupReport.publishedPairsAboveThreshold },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4">
-              <p className="text-xs text-[var(--wt-muted)]">{stat.label}</p>
-              <p className="mt-1 font-heading text-2xl font-bold">{stat.value}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <h2>Duplicate decisions ? last 24 hours</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {Object.entries(data?.blocked || {}).map(([name,count])=><div key={name} className="rounded-xl border border-[var(--wt-line)] p-4 text-sm">{name}<strong className="block text-xl">{count}</strong></div>)}
+      </div>
+      <h2>Repeated values across saved records</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {Object.entries(data?.repeated || {}).map(([name,count])=><div key={name} className="rounded-xl border border-[var(--wt-line)] p-4 text-sm">{name}<strong className="block text-xl">{count}</strong></div>)}
+      </div>
+      <h2>Recent guides</h2>
+      <div className="divide-y divide-[var(--wt-line)]">{data?.recent.map(item=><div key={item.id} className="flex justify-between gap-3 text-sm py-3">
+        <span>{item.title}</span><span>{item.status} ? {item.score ?? 'Unscored'}</span>
+      </div>)}</div>
+      <h2>Publishing jobs</h2>
+      {jobs.slice(0,10).map(job=><p key={job.id}>#{job.article_id} ? {job.status}</p>)}
     </div>
   );
 }

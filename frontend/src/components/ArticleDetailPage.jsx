@@ -1,3 +1,5 @@
+import { useGuideLanguage } from './GuideLanguage';
+import { API_BASE } from '../services/api';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -49,13 +51,35 @@ function saveLikedIds(setObj) {
 }
 
 export default function ArticleDetailPage({
-  post,
+  post: original,
   relatedPosts = [],
   isBookmarked,
   onToggleBookmark,
   onBack,
   onOpenPost,
 }) {
+  const { language, selector } = useGuideLanguage();
+  const [localized, setLocalized] = useState(null);
+  const [message, setMessage] = useState('');
+  const id = original?.article_id ?? original?.id;
+  const post = useMemo(() => localized?.id === id && localized?.language === language && localized?.data
+    ? { ...original, ...localized.data, body_markdown: localized.data.content ?? original.body_markdown }
+    : original, [id, original, localized, language]);
+
+  useEffect(() => {
+    setLocalized(null);
+    setMessage('');
+    if (!id || language === 'en') return;
+    const ctrl = new AbortController();
+    setMessage('Translating this guide...');
+    fetch(API_BASE + '/travel/articles/' + id + '/translation/' + language, {method:'POST', signal:ctrl.signal})
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Translation unavailable.');
+        if (!ctrl.signal.aborted) {setLocalized({id,language,data});setMessage('');}
+      }).catch(err=>{if (!ctrl.signal.aborted) setMessage(err.message + ' Showing English.');});
+    return () => ctrl.abort();
+  }, [id, language]);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [failedUrl, setFailedUrl] = useState(null);
   const [likesCount, setLikesCount] = useState(Number(post?.likes_count || 0));
@@ -500,7 +524,11 @@ export default function ArticleDetailPage({
                 )}
               </div>
 
-              <h1 className="font-heading text-2xl sm:text-4xl font-bold text-[var(--wt-ink)] leading-[1.15] mb-4 break-words">
+              {selector && <div className="mb-3">
+                {selector}
+                <span className="text-xs ml-2" role="status">{message}</span>
+              </div>}
+              <h1 dir="auto" className="font-heading text-2xl sm:text-4xl font-bold text-[var(--wt-ink)] leading-[1.15] mb-4 break-words">
                 {post.title}
               </h1>
 
@@ -566,7 +594,7 @@ export default function ArticleDetailPage({
 
         {/* Body Prose */}
         <div className="leading-relaxed">
-          <MarkdownArticle markdown={post.body_markdown} />
+          <div dir={localized && ['ar','ur'].includes(language) ? 'rtl' : 'ltr'}><MarkdownArticle markdown={post.body_markdown} /></div>
         </div>
 
         {/* Optional Gallery */}

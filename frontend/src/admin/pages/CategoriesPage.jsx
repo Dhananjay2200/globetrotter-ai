@@ -1,18 +1,30 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from 'lucide-react';
-import { adminMockService } from '../api/adminMockService';
+import { desk, useDesk } from '../api/useDesk';
 
-export default function CategoriesPage({ initialCategories = [] }) {
-  const [cats, setCats] = useState(() => adminMockService.getCategories(initialCategories));
+export default function CategoriesPage() {
+  const {data, error, refresh} = useDesk('categories');
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const cats = draft ?? data?.rows ?? [];
   const [newName, setNewName] = useState('');
   const [mergeSource, setMergeSource] = useState('');
   const [mergeTarget, setMergeTarget] = useState('');
   const [notice, setNotice] = useState('');
 
-  const persist = (next) => {
-    setCats(next);
-    adminMockService.saveCategories(next);
-  };
+  const persist = setDraft;
+  async function save() {
+    setBusy(true);
+    try {
+      const items = cats.map(c => ({...c, subtopics: (c.themes ?? (c.subtopics || []).join(',')).split(',').map(t=>t.trim()).filter(Boolean)}));
+      const updated = await desk('categories', {method:'PUT',body:JSON.stringify(items)});
+      setDraft(updated.rows);
+      await refresh();
+      setDraft(null);
+      setNotice('Rotation saved. Existing articles keep their category.');
+    } catch(err) { setNotice(err.message); }
+    finally { setBusy(false); }
+  }
 
   const notify = (msg) => {
     setNotice(msg);
@@ -31,7 +43,7 @@ export default function CategoriesPage({ initialCategories = [] }) {
         parent: '',
         isDefault: false,
         showInMenu: true,
-        dailySharePct: 5,
+        subtopics: [],
         seoIntro: `Travel guides and practical tips for ${newName.trim()}.`,
         order: cats.length,
       },
@@ -52,27 +64,36 @@ export default function CategoriesPage({ initialCategories = [] }) {
   const handleDelete = (id) => {
     if (cats.length <= 1) return;
     const target = cats.find((c) => c.id !== id);
-    if (!window.confirm(`Reassign articles from this category to "${target?.name}" and delete?`)) return;
+    if (!window.confirm(`Remove this category from future rotation? Existing articles will stay unchanged.`)) return;
     persist(cats.filter((c) => c.id !== id));
-    notify(`Reassigned articles to "${target?.name}" and deleted category.`);
+    notify(`Removed from draft rotation. Save to apply.`);
   };
 
   const handleMerge = (e) => {
     e.preventDefault();
     if (!mergeSource || !mergeTarget || mergeSource === mergeTarget) return;
-    persist(cats.filter((c) => c.id !== mergeSource));
+    const themes = c => (c.themes ?? (c.subtopics || []).join(',')).split(',').map(t=>t.trim()).filter(Boolean);
+    const source = cats.find(c=>c.id===mergeSource);
+    persist(cats.filter(c=>c.id!==mergeSource).map(c=>c.id===mergeTarget ?
+      {...c,themes:[...new Set([...themes(c),...themes(source)])].join(', ')} : c));
     setMergeSource('');
     setMergeTarget('');
-    notify('Categories merged.');
+    notify('Rotation updated in draft. Published guides stay unchanged.');
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold">Categories & Tags</h1>
-        <p className="text-xs text-[var(--wt-muted)]">Add, rename, reorder, set default, configure daily scheduler share %, or merge categories</p>
+        <p className="text-xs text-[var(--wt-muted)]">Add, rename, reorder, set default, set travel subcategories, or combine future coverage. Targets are split evenly.</p>
       </div>
 
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-4 items-center text-sm">
+        <button className="rounded-xl bg-[var(--wt-teal)] text-white px-4 py-2 disabled:opacity-50" onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
+        {data && <span>Today {data.publishedToday} / {data.target} &middot; Next {data.next.name} {data.next.nextSubtopic}</span>}
+      </div>
+      <fieldset disabled={busy || !data} className="min-w-0 space-y-5">
       {notice && (
         <div className="rounded-[14px] border border-[var(--wt-teal)]/30 bg-[var(--wt-mist)]/50 px-4 py-2.5 text-xs font-semibold">
           {notice}
@@ -115,7 +136,7 @@ export default function CategoriesPage({ initialCategories = [] }) {
               <th className="p-3">Order</th>
               <th className="p-3">Name & SEO Intro</th>
               <th className="p-3">Menu</th>
-              <th className="p-3">Daily Share %</th>
+              <th className="p-3">Today / target</th>
               <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -137,10 +158,14 @@ export default function CategoriesPage({ initialCategories = [] }) {
                   />
                   <input
                     type="text"
-                    value={c.seoIntro}
+                    value={c.seoIntro || ''}
                     onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, seoIntro: e.target.value } : x)))}
                     className="text-[11px] text-[var(--wt-muted)] bg-transparent w-full outline-none"
                   />
+                  <input aria-label={'Subcategories for '+c.name} className="w-full border rounded-lg p-2 bg-transparent" placeholder="Travel themes separated by commas"
+                    value={c.themes ?? (c.subtopics || []).join(', ')}
+                    onChange={e=>persist(cats.map(x=>x.id===c.id ? {...x,themes:e.target.value}:x))}/>
+                  {c.nextSubtopic && <div>Next theme ? {c.nextSubtopic}</div>}
                 </td>
                 <td className="p-3">
                   <input
@@ -150,14 +175,8 @@ export default function CategoriesPage({ initialCategories = [] }) {
                   />
                 </td>
                 <td className="p-3">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={c.dailySharePct}
-                    onChange={(e) => persist(cats.map((x) => (x.id === c.id ? { ...x, dailySharePct: Number(e.target.value) } : x)))}
-                    className="w-16 rounded-lg border border-[var(--wt-line)] bg-[var(--wt-page)] px-2 py-1 text-xs"
-                  />
+                  {c.today ?? 0} / {c.target ?? '-'}
+                  <div>{c.total ?? 0} all time</div>
                 </td>
                 <td className="p-3 text-right">
                   <div className="inline-flex items-center gap-2">
@@ -185,6 +204,7 @@ export default function CategoriesPage({ initialCategories = [] }) {
           </tbody>
         </table>
       </div>
+      </fieldset>
     </div>
   );
 }

@@ -12,7 +12,7 @@ const AnalyticsPage = lazy(() => import('../admin/pages/AnalyticsPage'));
 const SourceRequestsPage = lazy(() => import('../admin/pages/SourceRequestsPage'));
 const SettingsPage = lazy(() => import('../admin/pages/SettingsPage'));
 const UsersPage = lazy(() => import('../admin/pages/UsersPage'));
-import { adminMockService } from '../admin/api/adminMockService';
+
 import { api } from '../services/api';
 
 const ADMIN_THEME_KEY = 'wt_admin_theme';
@@ -142,7 +142,8 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
     }).length;
   }, [articles]);
 
-  const extra = useMemo(() => adminMockService.getDashboardExtra(articles), [articles]);
+  const extra = useMemo(() => ({ alerts: articles.filter(a=>['failed','needs_review'].includes(a.status))
+    .slice(0,5).map(a=>({id:a.id,title:a.title,message:a.status})) }), [articles]);
   const activities = useMemo(
     () =>
       jobs.slice(0, 8).map((j) => ({
@@ -158,7 +159,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
       if (automationStatus?.is_running) {
         await api.stopAutomation();
       } else {
-        await api.startAutomation(300, 200);
+        await api.startAutomation(automationStatus?.interval_seconds ?? 300, automationStatus?.daily_target ?? 200);
       }
       const next = await api.getAutomationStatus().catch(() => null);
       if (next) setAutomationStatus(next);
@@ -218,8 +219,8 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
         api.logout();
         setIsAuthenticated(false);
       }}
-      publishedToday={publishedToday}
-      dailyTarget={200}
+      publishedToday={automationStatus?.articles_generated_today ?? publishedToday}
+      dailyTarget={automationStatus?.daily_target ?? 200}
       alerts={extra.alerts}
       activities={activities}
       articles={articles}

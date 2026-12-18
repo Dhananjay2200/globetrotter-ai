@@ -14,7 +14,7 @@ def get_chat_llm(
     temperature: Optional[float] = None,
     max_tokens: Optional[int] = None,
     timeout: Optional[int] = None,
-) -> ChatOpenAI:
+):
     """
     Factory function to instantiate the configured Chat LLM.
     Defaults to NVIDIA NIM via OpenAI-compatible API specifications.
@@ -34,15 +34,31 @@ def get_chat_llm(
         f"base_url={settings.NVIDIA_BASE_URL}, temp={selected_temp}"
     )
 
-    return ChatOpenAI(
+    primary = ChatOpenAI(
         model=selected_model,
         api_key=settings.NVIDIA_API_KEY,
         base_url=settings.NVIDIA_BASE_URL,
         temperature=selected_temp,
         max_tokens=selected_tokens,
         timeout=selected_timeout,
-        max_retries=2,
+        max_retries=1,
     )
+    if model_name:
+        return primary
+    backups = []
+    if settings.GROQ_API_KEY.strip():
+        backups.append(ChatOpenAI(model=settings.GROQ_MODEL, api_key=settings.GROQ_API_KEY,
+            base_url="https://api.groq.com/openai/v1", temperature=selected_temp,
+            max_tokens=selected_tokens, timeout=selected_timeout, max_retries=1))
+    if settings.NVIDIA_FALLBACK_MODEL and settings.NVIDIA_FALLBACK_MODEL != selected_model:
+        backups.append(ChatOpenAI(model=settings.NVIDIA_FALLBACK_MODEL, api_key=settings.NVIDIA_API_KEY,
+            base_url=settings.NVIDIA_BASE_URL, temperature=selected_temp, max_tokens=selected_tokens,
+            timeout=selected_timeout, max_retries=1))
+    if not backups:
+        return primary
+    if not settings.NVIDIA_API_KEY or settings.NVIDIA_API_KEY.startswith("nvapi-placeholder"):
+        return backups[0].with_fallbacks(backups[1:])
+    return primary.with_fallbacks(backups)
 
 
 async def check_llm_connection() -> dict:
@@ -63,7 +79,7 @@ async def check_llm_connection() -> dict:
         }
 
     try:
-        llm = get_chat_llm(max_tokens=32, temperature=0.1)
+        llm = get_chat_llm(model_name=settings.NVIDIA_MODEL_NAME, max_tokens=32, temperature=0.1)
         start_time = time.perf_counter()
         
         # Simple test query

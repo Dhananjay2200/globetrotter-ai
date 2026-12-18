@@ -126,7 +126,8 @@ export default function SourceRequestsPage({ articles = [] }) {
         body: JSON.stringify({ reason: rejectReason.trim() }),
       });
       if (res.ok) {
-        setToast('Request rejected with reason.');
+        const result = await res.json();
+        setToast(result.emailed ? 'Rejection emailed.' : 'Rejected. Email was not delivered.');
         setSelected(null);
         await loadRequests();
       }

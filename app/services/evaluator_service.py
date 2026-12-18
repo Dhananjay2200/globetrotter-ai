@@ -6,6 +6,7 @@ targeted revision passes.
 """
 
 import json
+import math
 import re
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
@@ -147,19 +148,24 @@ def evaluate_article_quality(
         # Ensure all 11 dimensions exist
         normalized_scores: Dict[str, float] = {}
         for dim in EVALUATION_DIMENSIONS:
-            val = float(raw_scores.get(dim, 8.0))
+            val = float(raw_scores[dim])
+            if not math.isfinite(val) or not 1 <= val <= 10:
+                raise ValueError("Invalid quality score")
             normalized_scores[dim] = max(1.0, min(10.0, round(val, 1)))
 
         # Calculate true overall average
         overall_score = round(sum(normalized_scores.values()) / len(normalized_scores), 2)
-        passes = overall_score >= quality_threshold
+        cited = any(str(source.get("url") or "").startswith(("https://", "http://")) for source in sources)
+        passes = overall_score >= quality_threshold and cited
+        if not cited:
+            parsed["deficiencies"] = [*parsed.get("deficiencies", []), "No linked research source."]
 
         result = QualityEvaluationResult(
             overall_score=overall_score,
             passes_threshold=passes,
             threshold_used=quality_threshold,
             dimension_scores=normalized_scores,
-            strengths=parsed.get("strengths", ["Solid structural organization", "Verified reference citations"]),
+            strengths=parsed.get("strengths", []),
             deficiencies=parsed.get("deficiencies", []),
             revision_recommendations=parsed.get("revision_recommendations", []),
         )
@@ -167,35 +173,11 @@ def evaluate_article_quality(
         return result
 
     except Exception as exc:
-        logger.warning(f"Error during LLM quality evaluation: {exc}. Performing deterministic fallback evaluation.")
-        # Fallback scoring based on structure and word count
-        has_min_words = 9.0 if word_count >= 800 else 6.5
-        has_min_headers = 9.5 if len(detected_headers) >= 8 else 6.0
-        has_sources = 9.0 if len(sources) >= 1 else 5.0
-        has_images = 9.5 if len(images) >= 1 else 5.0
-
-        scores = {
-            "factual_accuracy": 8.5,
-            "source_reliability": has_sources,
-            "research_completeness": 8.0,
-            "originality": 8.0,
-            "readability": 8.5,
-            "grammar_and_style": 8.5,
-            "seo_quality": 8.5,
-            "article_structure": has_min_headers,
-            "word_count_compliance": has_min_words,
-            "image_relevance": has_images,
-            "image_license_compliance": 9.5,
-        }
-        overall = round(sum(scores.values()) / len(scores), 2)
+        logger.warning("Incomplete travel evaluation: %s", type(exc).__name__)
         return QualityEvaluationResult(
-            overall_score=overall,
-            passes_threshold=overall >= quality_threshold,
-            threshold_used=quality_threshold,
-            dimension_scores=scores,
-            strengths=["Structured Markdown formatting", "Verified citation references"],
-            deficiencies=["Could incorporate deeper local culinary insights"] if overall < quality_threshold else [],
-            revision_recommendations=["Expand practical itinerary steps and cultural anecdotes"] if overall < quality_threshold else [],
+            overall_score=0, passes_threshold=False, threshold_used=quality_threshold,
+            dimension_scores={}, strengths=[], deficiencies=["Evaluation unavailable or incomplete."],
+            revision_recommendations=["Retry evaluation with all eleven scores before publishing."],
         )
 
 

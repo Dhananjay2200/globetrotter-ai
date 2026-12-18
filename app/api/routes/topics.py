@@ -60,11 +60,12 @@ class DiscoverResponse(BaseModel):
 
 
 @router.get("/metadata", tags=["Topic Discovery & Management"])
-def get_discovery_metadata(response: Response):
+def get_discovery_metadata(response: Response, db: Session = Depends(get_db)):
+    from app.services.travel_desk import categories
     """Returns available tourism categories and global regions for targeting."""
-    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=600"
+    response.headers["Cache-Control"] = "no-cache"
     return {
-        "tourism_categories": TOURISM_CATEGORIES,
+        "tourism_categories": [row["name"] for row in categories(db) if row["showInMenu"]],
         "global_regions": GLOBAL_REGIONS,
     }
 

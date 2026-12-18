@@ -1,0 +1,5137 @@
+{
+ "world_games": {
+  ".github/workflows/deploy.yml": {
+   "lines": 84,
+   "api": []
+  },
+  ".impeccable/surfaces/pitchside.md": {
+   "lines": 31,
+   "api": []
+  },
+  ".impeccable/surfaces/world-games-spatial.md": {
+   "lines": 21,
+   "api": []
+  },
+  "ADMIN_API_TODO.md": {
+   "lines": 12,
+   "api": [
+    "/api/v1/admin/categories",
+    "/api/v1/admin/dashboard/metrics",
+    "/api/v1/admin/media",
+    "/api/v1/admin/pipeline/",
+    "/api/v1/admin/settings",
+    "/api/v1/admin/source-requests/",
+    "/api/v1/admin/users",
+    "/api/v1/analytics/",
+    "/api/v1/articles",
+    "/api/v1/articles/",
+    "/api/v1/articles/bulk",
+    "/api/v1/auth/",
+    "/api/v1/automation/",
+    "/api/v1/engagement/",
+    "/api/v1/publish/",
+    "/api/v1/workflow/bulk"
+   ]
+  },
+  "ADMIN_EMAIL_LOGIN.md": {
+   "lines": 21,
+   "api": []
+  },
+  "BRAND_CHANGELOG.md": {
+   "lines": 35,
+   "api": []
+  },
+  "DECISIONS.md": {
+   "lines": 7,
+   "api": []
+  },
+  "GA4_SETUP.md": {
+   "lines": 29,
+   "api": []
+  },
+  "PRODUCT.md": {
+   "lines": 46,
+   "api": []
+  },
+  "README.md": {
+   "lines": 113,
+   "api": []
+  },
+  "SETTINGS_TEST_SAMPLES.md": {
+   "lines": 58,
+   "api": []
+  },
+  "app/__init__.py": {
+   "lines": 6,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/__init__.py": {
+   "lines": 1,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/__init__.py": {
+   "lines": 1,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/admin_ops.py": {
+   "lines": 1024,
+   "definitions": [
+    "_ensure_tables",
+    "_mask_secret",
+    "_default_settings",
+    "provider_health",
+    "_integration_status",
+    "_seed_initial_users",
+    "SourceRequestCreate",
+    "SendSourcesPayload",
+    "RejectRequestPayload",
+    "_article_ref",
+    "_lookup_article",
+    "_valid_address",
+    "list_source_requests",
+    "PublicSourceRequestCreate",
+    "create_public_source_request",
+    "create_source_request",
+    "_send_smtp_mail",
+    "send_sources_by_email",
+    "reject_source_request",
+    "ga4_report",
+    "search_bots_allowed",
+    "_measurement_id",
+    "get_public_site_config",
+    "upload_ad_image",
+    "get_ad_image",
+    "get_generated_image",
+    "delete_ad_image",
+    "get_admin_settings",
+    "save_admin_settings",
+    "test_smtp_connection",
+    "UsernamePayload",
+    "_assign_username",
+    "rename_user",
+    "InviteUserPayload",
+    "UpdateRolePayload",
+    "OwnerEmailPayload",
+    "update_member_email",
+    "update_owner_email",
+    "list_admin_users",
+    "invite_admin_user",
+    "update_user_role",
+    "delete_admin_user",
+    "image_usage",
+    "backfill_missing_images"
+   ],
+   "routes": [
+    [
+     "get",
+     "/provider-health"
+    ],
+    [
+     "get",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/public/source-request"
+    ],
+    [
+     "post",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/send-email"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/reject"
+    ],
+    [
+     "get",
+     "/ga4"
+    ],
+    [
+     "get",
+     "/public/site-config"
+    ],
+    [
+     "post",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/public/ad-image/{filename}"
+    ],
+    [
+     "get",
+     "/public/generated-image/{filename}"
+    ],
+    [
+     "delete",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/settings"
+    ],
+    [
+     "put",
+     "/settings"
+    ],
+    [
+     "post",
+     "/settings/smtp-test"
+    ],
+    [
+     "patch",
+     "/users/{user_id}/username"
+    ],
+    [
+     "patch",
+     "/users/{user_id:int}/email"
+    ],
+    [
+     "patch",
+     "/users/owner/email"
+    ],
+    [
+     "get",
+     "/users"
+    ],
+    [
+     "post",
+     "/users/invite"
+    ],
+    [
+     "patch",
+     "/users/{user_id}/role"
+    ],
+    [
+     "delete",
+     "/users/{user_id}"
+    ],
+    [
+     "get",
+     "/image-usage"
+    ],
+    [
+     "post",
+     "/backfill-missing-images"
+    ]
+   ],
+   "settings": [
+    "ADMIN_PASSWORD"
+   ]
+  },
+  "app/api/routes/articles.py": {
+   "lines": 156,
+   "definitions": [
+    "_cache_headers",
+    "get_articles",
+    "get_article_by_slug",
+    "get_article_by_id",
+    "translated_cards",
+    "translated_article",
+    "_load_articles",
+    "_load_slug",
+    "_load_id"
+   ],
+   "routes": [
+    [
+     "get",
+     "/slug/{slug}"
+    ],
+    [
+     "get",
+     "/id/{article_id}"
+    ],
+    [
+     "get",
+     "/translations/{language}"
+    ],
+    [
+     "post",
+     "/id/{article_id}/translation/{language}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/auth.py": {
+   "lines": 623,
+   "definitions": [
+    "_get_client_ip",
+    "_read_lockouts",
+    "_write_lockouts",
+    "_check_ip_lockout",
+    "_record_failed_attempt",
+    "_clear_failed_attempts",
+    "LoginRequest",
+    "OtpStep",
+    "TokenResponse",
+    "create_access_token",
+    "_mask_email",
+    "_ensure_admin_host",
+    "_ensure_otp_table",
+    "_send_otp_email",
+    "_otp_digest",
+    "_create_and_send_otp",
+    "_verify_email_otp",
+    "_member",
+    "require_admin",
+    "get_lockout_status",
+    "login",
+    "verify_token",
+    "GoogleLoginRequest",
+    "_verify_google_id_token",
+    "_set_reader_session",
+    "google_auth_config",
+    "google_login",
+    "reader_me",
+    "reader_logout",
+    "ContactMailRequest",
+    "send_footer_contact_mail",
+    "SubscribeRequest",
+    "subscribe_newsletter",
+    "unsubscribe_newsletter",
+    "trigger_newsletter_digest"
+   ],
+   "routes": [
+    [
+     "get",
+     "/lockout-status"
+    ],
+    [
+     "post",
+     "/login"
+    ],
+    [
+     "get",
+     "/verify"
+    ],
+    [
+     "get",
+     "/google/config"
+    ],
+    [
+     "post",
+     "/google"
+    ],
+    [
+     "get",
+     "/reader/me"
+    ],
+    [
+     "post",
+     "/reader/logout"
+    ],
+    [
+     "post",
+     "/contact"
+    ],
+    [
+     "post",
+     "/subscribe"
+    ],
+    [
+     "get",
+     "/unsubscribe"
+    ],
+    [
+     "post",
+     "/newsletter/send-digest"
+    ]
+   ],
+   "settings": [
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
+    "JWT_ALGORITHM",
+    "JWT_SECRET_KEY"
+   ]
+  },
+  "app/api/routes/automation.py": {
+   "lines": 102,
+   "definitions": [
+    "StartAutomationRequest",
+    "start_automation",
+    "stop_automation",
+    "get_automation_status",
+    "get_topic_cycles"
+   ],
+   "routes": [
+    [
+     "post",
+     "/start"
+    ],
+    [
+     "post",
+     "/stop"
+    ],
+    [
+     "get",
+     "/status"
+    ],
+    [
+     "get",
+     "/topic-cycles"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/editorial.py": {
+   "lines": 232,
+   "definitions": [
+    "Child",
+    "Category",
+    "save_categories",
+    "inventory",
+    "preview",
+    "Action",
+    "change_articles",
+    "replace_image",
+    "dedup_report",
+    "server_usage",
+    "capacity"
+   ],
+   "routes": [
+    [
+     "put",
+     "/categories"
+    ],
+    [
+     "get",
+     "/inventory"
+    ],
+    [
+     "get",
+     "/inventory/{article_id}"
+    ],
+    [
+     "post",
+     "/inventory"
+    ],
+    [
+     "post",
+     "/inventory/{article_id}/image"
+    ],
+    [
+     "get",
+     "/dedup-report"
+    ],
+    [
+     "get",
+     "/server-usage"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/engagement.py": {
+   "lines": 173,
+   "definitions": [
+    "CommentCreateRequest",
+    "CommentResponse",
+    "like_article",
+    "unlike_article",
+    "share_article",
+    "list_article_comments",
+    "create_article_comment",
+    "list_admin_comments",
+    "set_comment_visibility",
+    "delete_admin_comment"
+   ],
+   "routes": [
+    [
+     "post",
+     "/articles/{article_id}/like"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/unlike"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/share"
+    ],
+    [
+     "get",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "get",
+     "/admin/comments"
+    ],
+    [
+     "post",
+     "/admin/comments/{comment_id}/visibility"
+    ],
+    [
+     "delete",
+     "/admin/comments/{comment_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/health.py": {
+   "lines": 33,
+   "definitions": [
+    "health_check"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_ENV",
+    "APP_NAME"
+   ]
+  },
+  "app/api/routes/news.py": {
+   "lines": 38,
+   "definitions": [
+    "get_live_sports_news"
+   ],
+   "routes": [
+    [
+     "get",
+     "/live"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/publishing.py": {
+   "lines": 212,
+   "definitions": [
+    "BatchPublishRequest",
+    "_cache_headers",
+    "get_public_feed",
+    "get_review_queue",
+    "batch_publish",
+    "get_system_stats",
+    "get_cache_telemetry",
+    "flush_cache",
+    "publish_single_article",
+    "delete_article",
+    "_load_feed",
+    "_load_stats"
+   ],
+   "routes": [
+    [
+     "get",
+     "/feed"
+    ],
+    [
+     "get",
+     "/review-queue"
+    ],
+    [
+     "post",
+     "/batch"
+    ],
+    [
+     "get",
+     "/stats"
+    ],
+    [
+     "get",
+     "/cache/stats"
+    ],
+    [
+     "post",
+     "/cache/flush"
+    ],
+    [
+     "post",
+     "/{article_id}"
+    ],
+    [
+     "delete",
+     "/{article_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/topics.py": {
+   "lines": 71,
+   "definitions": [
+    "DiscoverTopicRequest",
+    "list_topics",
+    "get_taxonomy",
+    "trigger_discovery"
+   ],
+   "routes": [
+    [
+     "get",
+     "/taxonomy"
+    ],
+    [
+     "post",
+     "/discover"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/workflow.py": {
+   "lines": 132,
+   "definitions": [
+    "RunWorkflowRequest",
+    "trigger_workflow",
+    "_generate",
+    "start_generation",
+    "generation_status"
+   ],
+   "routes": [
+    [
+     "post",
+     "/run"
+    ],
+    [
+     "post",
+     "/jobs"
+    ],
+    [
+     "get",
+     "/jobs/{job_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/config.py": {
+   "lines": 127,
+   "definitions": [
+    "Settings",
+    "get_settings",
+    "parse_debug",
+    "strip_apitube_key",
+    "cookie_secure_flag"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/crawlers.py": {
+   "lines": 41,
+   "definitions": [
+    "classify_crawler"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/__init__.py": {
+   "lines": 5,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/models.py": {
+   "lines": 168,
+   "definitions": [
+    "GameTopic",
+    "GameArticle",
+    "ArticleResearch",
+    "QualityEvaluation",
+    "SystemSetting",
+    "GameComment",
+    "AutomationState",
+    "ReaderUser",
+    "DedupDecision",
+    "ArticleTranslation",
+    "GenerationJob"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/session.py": {
+   "lines": 82,
+   "definitions": [
+    "get_db",
+    "init_models"
+   ],
+   "routes": [],
+   "settings": [
+    "DATABASE_URL",
+    "DB_ECHO",
+    "DB_MAX_OVERFLOW",
+    "DB_POOL_SIZE"
+   ]
+  },
+  "app/graph/__init__.py": {
+   "lines": 5,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes.py": {
+   "lines": 295,
+   "definitions": [
+    "discover_node",
+    "_reject_story",
+    "news_slug",
+    "deduplicate_node",
+    "research_node",
+    "writer_node",
+    "seo_node",
+    "image_node",
+    "quality_node",
+    "revision_node",
+    "publisher_node"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/state.py": {
+   "lines": 39,
+   "definitions": [
+    "WorldGamesState"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/workflow.py": {
+   "lines": 144,
+   "definitions": [
+    "route_after_deduplication",
+    "route_after_quality",
+    "build_world_games_graph",
+    "run_single_game_workflow"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/llm.py": {
+   "lines": 121,
+   "definitions": [
+    "get_chat_llm",
+    "check_llm_connection",
+    "validate_reply"
+   ],
+   "routes": [],
+   "settings": [
+    "GROQ_API_KEY",
+    "LLM_MAX_TOKENS",
+    "LLM_TEMPERATURE",
+    "LLM_TIMEOUT",
+    "NVIDIA_API_KEY",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_FALLBACK_MODEL",
+    "NVIDIA_MODEL_NAME"
+   ]
+  },
+  "app/main.py": {
+   "lines": 346,
+   "definitions": [
+    "lifespan",
+    "block_crawlers",
+    "serve_robots",
+    "serve_sitemap",
+    "serve_news_sitemap",
+    "serve_rss",
+    "serve_llms_txt",
+    "serve_llms_full_txt",
+    "api_root",
+    "serve_favicon_ico",
+    "serve_favicon_svg",
+    "serve_manifest",
+    "serve_react_app",
+    "root_endpoint"
+   ],
+   "routes": [
+    [
+     "get",
+     "/robots.txt"
+    ],
+    [
+     "get",
+     "/sitemap.xml"
+    ],
+    [
+     "get",
+     "/news-sitemap.xml"
+    ],
+    [
+     "get",
+     "/rss.xml"
+    ],
+    [
+     "get",
+     "/llms.txt"
+    ],
+    [
+     "get",
+     "/llms-full.txt"
+    ],
+    [
+     "get",
+     "/api"
+    ],
+    [
+     "get",
+     "/favicon.ico"
+    ],
+    [
+     "get",
+     "/app/favicon.ico"
+    ],
+    [
+     "get",
+     "/favicon.svg"
+    ],
+    [
+     "get",
+     "/app/favicon.svg"
+    ],
+    [
+     "get",
+     "/site.webmanifest"
+    ],
+    [
+     "get",
+     "/app/site.webmanifest"
+    ],
+    [
+     "get",
+     "/"
+    ],
+    [
+     "get",
+     "/app"
+    ],
+    [
+     "get",
+     "/catalog"
+    ],
+    [
+     "get",
+     "/privacy"
+    ],
+    [
+     "get",
+     "/privacy-policy"
+    ],
+    [
+     "get",
+     "/editorial-policy"
+    ],
+    [
+     "get",
+     "/corrections"
+    ],
+    [
+     "get",
+     "/terms"
+    ],
+    [
+     "get",
+     "/disclaimer"
+    ],
+    [
+     "get",
+     "/request-source"
+    ],
+    [
+     "get",
+     "/grievance"
+    ],
+    [
+     "get",
+     "/credits"
+    ],
+    [
+     "get",
+     "/article/{slug}"
+    ],
+    [
+     "get",
+     "/app/{full_path:path}"
+    ],
+    [
+     "get",
+     "/"
+    ]
+   ],
+   "settings": [
+    "APP_ENV",
+    "APP_NAME",
+    "DEBUG",
+    "HOST",
+    "PORT",
+    "SITE_URL"
+   ]
+  },
+  "app/services/__init__.py": {
+   "lines": 30,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/apitube_service.py": {
+   "lines": 226,
+   "definitions": [
+    "APITubeNewsService",
+    "__init__",
+    "_matches_keyword",
+    "_is_relevant_sport_item",
+    "map_article_to_worldgames",
+    "fetch_sports_news",
+    "pick_fresh_sports_story",
+    "_tokens"
+   ],
+   "routes": [],
+   "settings": [
+    "API_TUBE_BASE_URL",
+    "API_TUBE_KEY"
+   ]
+  },
+  "app/services/cache_service.py": {
+   "lines": 158,
+   "definitions": [
+    "HighConcurrencyCache",
+    "__init__",
+    "compute_etag",
+    "get",
+    "set",
+    "get_json",
+    "get_or_set",
+    "invalidate",
+    "invalidate_prefix",
+    "get_stats"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/dedup_report.py": {
+   "lines": 122,
+   "definitions": [
+    "digest",
+    "sources",
+    "features",
+    "similarity",
+    "daily_report",
+    "compare"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/discovery_service.py": {
+   "lines": 208,
+   "definitions": [
+    "generate_canonical_key",
+    "compute_sha256_hash",
+    "DiscoveryService",
+    "__init__",
+    "get_balanced_region_and_genre",
+    "discover_new_game"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/espn_news_service.py": {
+   "lines": 148,
+   "definitions": [
+    "get_latest_sports_news",
+    "_strip_html",
+    "ESPNNewsService",
+    "fetch_sports_news",
+    "pick_fresh_sports_story",
+    "_tokens"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/evaluator_service.py": {
+   "lines": 193,
+   "definitions": [
+    "get_quality_threshold",
+    "EvaluatorService",
+    "__init__",
+    "evaluate_article",
+    "revise_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/ga4.py": {
+   "lines": 115,
+   "definitions": [
+    "report",
+    "request",
+    "fetch"
+   ],
+   "routes": [],
+   "settings": [
+    "GA4_PROPERTY_ID",
+    "GOOGLE_APPLICATION_CREDENTIALS"
+   ]
+  },
+  "app/services/gaming_news_service.py": {
+   "lines": 223,
+   "definitions": [
+    "_parse_rss_items",
+    "GamingNewsService",
+    "fetch_steam_news",
+    "fetch_console_rss",
+    "fetch_google_news_rss",
+    "fetch_gdelt_gaming",
+    "pick_fresh_gaming_story",
+    "select"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/image_identity.py": {
+   "lines": 134,
+   "definitions": [
+    "image_key",
+    "fingerprint",
+    "ImageIndex",
+    "reserve_image",
+    "image_report",
+    "__init__",
+    "match",
+    "add",
+    "load"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/image_service.py": {
+   "lines": 648,
+   "definitions": [
+    "plain",
+    "normalized",
+    "subject_of",
+    "keywords",
+    "queries",
+    "related",
+    "matches_article",
+    "photo_hash",
+    "game_asset",
+    "ImageService",
+    "unsplash",
+    "_unsplash_candidates",
+    "commons",
+    "wordpress",
+    "openverse",
+    "pexels",
+    "steam_store",
+    "rawg",
+    "igdb_games",
+    "igdb",
+    "wikipedia_images",
+    "_selected",
+    "_choose",
+    "_build_ai_image_prompt",
+    "_save_generated_webp",
+    "generate_ai_image",
+    "get_permitted_image"
+   ],
+   "routes": [],
+   "settings": [
+    "AWS_L4_IMAGE_ENDPOINT",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_IMAGE_MODEL",
+    "IGDB_CLIENT_ID",
+    "IGDB_CLIENT_SECRET",
+    "NVIDIA_API_KEY"
+   ]
+  },
+  "app/services/indexnow_service.py": {
+   "lines": 46,
+   "definitions": [
+    "get_indexnow_key",
+    "ping_indexnow",
+    "_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/newsletter_service.py": {
+   "lines": 277,
+   "definitions": [
+    "ensure_newsletter_table",
+    "_get_latest_headlines",
+    "_build_email_message",
+    "_open_smtp",
+    "subscribe_user",
+    "send_digest_to_all",
+    "unsubscribe_by_token",
+    "_send_welcome",
+    "_batch_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/provider_health.py": {
+   "lines": 137,
+   "definitions": [
+    "check_image_providers",
+    "check_providers",
+    "rawg",
+    "igdb",
+    "cloudflare",
+    "probe",
+    "add",
+    "chat",
+    "run"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/publisher_service.py": {
+   "lines": 492,
+   "definitions": [
+    "clean_article_title",
+    "serialize_article",
+    "_clear_image",
+    "public_cards",
+    "PublisherService",
+    "__init__",
+    "save_and_publish_article",
+    "_increment_daily_counter",
+    "get_public_feed",
+    "build_feed_cache_key",
+    "fetch_and_cache_public_feed",
+    "get_cached_public_feed",
+    "fetch_and_cache_article_by_slug",
+    "fetch_and_cache_article_by_id",
+    "get_cached_article_by_slug",
+    "get_cached_article_by_id",
+    "get_review_queue",
+    "batch_publish",
+    "get_system_stats",
+    "get_cached_system_stats",
+    "_fetch_from_db"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/research_service.py": {
+   "lines": 274,
+   "definitions": [
+    "ResearchService",
+    "__init__",
+    "fetch_wikipedia_summary",
+    "fetch_tavily_research",
+    "fetch_espn_news",
+    "fetch_apitube_news",
+    "gather_full_research",
+    "fetch_google_news_rss",
+    "fetch_gdelt_news",
+    "fetch_steam_game_info"
+   ],
+   "routes": [],
+   "settings": [
+    "TAVILY_API_KEY",
+    "TAVILY_SEARCH_DEPTH"
+   ]
+  },
+  "app/services/scheduler_service.py": {
+   "lines": 291,
+   "definitions": [
+    "SchedulerService",
+    "is_running",
+    "reconcile_stale_state",
+    "start_automation",
+    "stop_automation",
+    "_pick_auto_news_candidate",
+    "_sleep_checking_db",
+    "_worker_loop"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/seo_service.py": {
+   "lines": 68,
+   "definitions": [
+    "SEOService",
+    "__init__",
+    "generate_slug",
+    "calculate_reading_time",
+    "generate_seo_metadata"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/topic_cycles.py": {
+   "lines": 286,
+   "definitions": [
+    "_ist_today_start_utc",
+    "classify",
+    "publishing_categories",
+    "migrate_categories",
+    "child_stats",
+    "get_topic_cycle_stats",
+    "pick_next_round_robin_topic"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/translation.py": {
+   "lines": 196,
+   "definitions": [
+    "_lecto_targets",
+    "_reserve",
+    "_generate",
+    "_card",
+    "_fingerprint",
+    "cached_cards",
+    "translate_article"
+   ],
+   "routes": [],
+   "settings": [
+    "GOOGLE_TRANSLATE_API_KEY",
+    "LECTO_API_KEY"
+   ]
+  },
+  "app/services/writer_service.py": {
+   "lines": 181,
+   "definitions": [
+    "WriterService",
+    "__init__",
+    "generate_game_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/__init__.py": {
+   "lines": 1,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/logging.py": {
+   "lines": 16,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "console/index.html": {
+   "lines": 18,
+   "api": []
+  },
+  "console/src/App.jsx": {
+   "lines": 418,
+   "api": []
+  },
+  "console/src/components/Gauge.jsx": {
+   "lines": 96,
+   "api": []
+  },
+  "console/src/components/Keycap.jsx": {
+   "lines": 43,
+   "api": []
+  },
+  "console/src/components/LedLamp.jsx": {
+   "lines": 58,
+   "api": []
+  },
+  "console/src/components/LedgerRow.jsx": {
+   "lines": 122,
+   "api": []
+  },
+  "console/src/components/Odometer.jsx": {
+   "lines": 77,
+   "api": []
+  },
+  "console/src/components/ScopeChart.jsx": {
+   "lines": 117,
+   "api": []
+  },
+  "console/src/components/Sidebar.jsx": {
+   "lines": 182,
+   "api": []
+  },
+  "console/src/components/SiteKnob.jsx": {
+   "lines": 138,
+   "api": []
+  },
+  "console/src/components/ToggleSwitch.jsx": {
+   "lines": 55,
+   "api": []
+  },
+  "console/src/components/TopBar.jsx": {
+   "lines": 91,
+   "api": []
+  },
+  "console/src/data/sampleData.js": {
+   "lines": 199,
+   "api": []
+  },
+  "console/src/index.css": {
+   "lines": 322,
+   "api": []
+  },
+  "console/src/main.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "console/vite.config.js": {
+   "lines": 7,
+   "api": []
+  },
+  "deploy.sh": {
+   "lines": 31,
+   "api": []
+  },
+  "docker-compose.production.yml": {
+   "lines": 83,
+   "api": []
+  },
+  "fix_duplicate_images.py": {
+   "lines": 123,
+   "definitions": [
+    "backfill",
+    "suspect",
+    "repair_one",
+    "run"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "frontend/index.html": {
+   "lines": 56,
+   "api": []
+  },
+  "frontend/src/App.jsx": {
+   "lines": 643,
+   "api": []
+  },
+  "frontend/src/admin/AdminShell.jsx": {
+   "lines": 416,
+   "api": []
+  },
+  "frontend/src/admin/api/adminMockService.js": {
+   "lines": 199,
+   "api": []
+  },
+  "frontend/src/admin/api/dashboardMetrics.js": {
+   "lines": 25,
+   "api": []
+  },
+  "frontend/src/admin/pages/AnalyticsPage.jsx": {
+   "lines": 30,
+   "api": []
+  },
+  "frontend/src/admin/pages/ArticlesPage.jsx": {
+   "lines": 465,
+   "api": []
+  },
+  "frontend/src/admin/pages/CategoriesPage.jsx": {
+   "lines": 387,
+   "api": [
+    "/api/v1/automation/topic-cycles"
+   ]
+  },
+  "frontend/src/admin/pages/DashboardPage.jsx": {
+   "lines": 259,
+   "api": [
+    "/api/v1/admin-ops/provider-health"
+   ]
+  },
+  "frontend/src/admin/pages/DedupReport.jsx": {
+   "lines": 88,
+   "api": [
+    "/api/v1/admin-ops/dedup-report"
+   ]
+  },
+  "frontend/src/admin/pages/GeneratePage.jsx": {
+   "lines": 142,
+   "api": []
+  },
+  "frontend/src/admin/pages/GoogleAnalyticsReport.jsx": {
+   "lines": 176,
+   "api": [
+    "/api/v1/admin-ops/ga4"
+   ]
+  },
+  "frontend/src/admin/pages/MediaPage.jsx": {
+   "lines": 143,
+   "api": [
+    "/api/v1/admin-ops/image-usage"
+   ]
+  },
+  "frontend/src/admin/pages/PipelinePage.jsx": {
+   "lines": 101,
+   "api": [
+    "/api/v1/admin-ops/provider-health"
+   ]
+  },
+  "frontend/src/admin/pages/ServerUsage.jsx": {
+   "lines": 83,
+   "api": [
+    "/api/v1/admin-ops/server-usage"
+   ]
+  },
+  "frontend/src/admin/pages/SettingsPage.jsx": {
+   "lines": 541,
+   "api": [
+    "/api/v1/admin-ops/public/ad-image/",
+    "/api/v1/admin-ops/public/site-config",
+    "/api/v1/admin-ops/settings",
+    "/api/v1/admin-ops/settings/ad-image",
+    "/api/v1/admin-ops/settings/smtp-test",
+    "/api/v1/auth/newsletter/send-digest"
+   ]
+  },
+  "frontend/src/admin/pages/SourceRequestsPage.jsx": {
+   "lines": 284,
+   "api": [
+    "/api/v1/admin-ops/source-requests",
+    "/api/v1/admin-ops/source-requests/"
+   ]
+  },
+  "frontend/src/admin/pages/UsersPage.jsx": {
+   "lines": 221,
+   "api": [
+    "/api/v1/admin-ops/users",
+    "/api/v1/admin-ops/users/",
+    "/api/v1/admin-ops/users/invite"
+   ]
+  },
+  "frontend/src/components/AdBanner.jsx": {
+   "lines": 71,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/AdminPortal.jsx": {
+   "lines": 498,
+   "api": []
+  },
+  "frontend/src/components/ArticleDetail.jsx": {
+   "lines": 621,
+   "api": []
+  },
+  "frontend/src/components/BrandLoader.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "frontend/src/components/BreakingTicker.jsx": {
+   "lines": 48,
+   "api": []
+  },
+  "frontend/src/components/CookieConsentBanner.jsx": {
+   "lines": 42,
+   "api": []
+  },
+  "frontend/src/components/HeroSplit.jsx": {
+   "lines": 147,
+   "api": []
+  },
+  "frontend/src/components/ImageCredit.jsx": {
+   "lines": 17,
+   "api": []
+  },
+  "frontend/src/components/Navbar.jsx": {
+   "lines": 201,
+   "api": []
+  },
+  "frontend/src/components/NewsGrid.jsx": {
+   "lines": 124,
+   "api": []
+  },
+  "frontend/src/components/PlaybookModal.jsx": {
+   "lines": 242,
+   "api": []
+  },
+  "frontend/src/components/PrivacyPolicyPage.jsx": {
+   "lines": 101,
+   "api": []
+  },
+  "frontend/src/components/RequestSourcePage.jsx": {
+   "lines": 134,
+   "api": [
+    "/api/v1/admin-ops/public/source-request"
+   ]
+  },
+  "frontend/src/components/Skeletons.jsx": {
+   "lines": 112,
+   "api": []
+  },
+  "frontend/src/components/TrustPage.jsx": {
+   "lines": 110,
+   "api": []
+  },
+  "frontend/src/components/UserPortal.jsx": {
+   "lines": 434,
+   "api": [
+    "/api/v1/publish/feed"
+   ]
+  },
+  "frontend/src/components/pitchside/CatalogGrid.jsx": {
+   "lines": 258,
+   "api": []
+  },
+  "frontend/src/components/pitchside/CategoryFilterBar.jsx": {
+   "lines": 76,
+   "api": []
+  },
+  "frontend/src/components/pitchside/ChalkLines.jsx": {
+   "lines": 76,
+   "api": []
+  },
+  "frontend/src/components/pitchside/GameBlocksSection.jsx": {
+   "lines": 166,
+   "api": []
+  },
+  "frontend/src/components/pitchside/Hero.jsx": {
+   "lines": 127,
+   "api": []
+  },
+  "frontend/src/components/pitchside/HighlightsRow.jsx": {
+   "lines": 95,
+   "api": []
+  },
+  "frontend/src/components/pitchside/LiveScoresRail.jsx": {
+   "lines": 63,
+   "api": []
+  },
+  "frontend/src/components/pitchside/Navbar.jsx": {
+   "lines": 520,
+   "api": []
+  },
+  "frontend/src/components/pitchside/NewsletterFooter.jsx": {
+   "lines": 328,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/pitchside/PlayerSpotlight.jsx": {
+   "lines": 69,
+   "api": []
+  },
+  "frontend/src/components/pitchside/ReaderLoginModal.jsx": {
+   "lines": 169,
+   "api": []
+  },
+  "frontend/src/components/pitchside/ShareModal.jsx": {
+   "lines": 180,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/pitchside/StandingsFixtures.jsx": {
+   "lines": 153,
+   "api": []
+  },
+  "frontend/src/components/pitchside/TopStories.jsx": {
+   "lines": 203,
+   "api": []
+  },
+  "frontend/src/config.js": {
+   "lines": 5,
+   "api": []
+  },
+  "frontend/src/data/pitchsideData.js": {
+   "lines": 224,
+   "api": []
+  },
+  "frontend/src/data/pitchsideWorstCase.js": {
+   "lines": 52,
+   "api": []
+  },
+  "frontend/src/index.css": {
+   "lines": 144,
+   "api": []
+  },
+  "frontend/src/languages.js": {
+   "lines": 87,
+   "api": []
+  },
+  "frontend/src/main.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "frontend/src/services/api.js": {
+   "lines": 238,
+   "api": [
+    "/api/v1/articles/id/",
+    "/api/v1/articles/slug/",
+    "/api/v1/auth/contact",
+    "/api/v1/auth/google",
+    "/api/v1/auth/google/config",
+    "/api/v1/auth/lockout-status",
+    "/api/v1/auth/login",
+    "/api/v1/auth/reader/logout",
+    "/api/v1/auth/reader/me",
+    "/api/v1/engagement/admin/comments",
+    "/api/v1/engagement/admin/comments/",
+    "/api/v1/engagement/articles/",
+    "/api/v1/publish/feed",
+    "/api/v1/publish/stats",
+    "/api/v1/topics/taxonomy"
+   ]
+  },
+  "frontend/src/services/googleAnalytics.js": {
+   "lines": 66,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/useTranslations.js": {
+   "lines": 154,
+   "api": [
+    "/api/v1/articles/id/",
+    "/api/v1/articles/translations/"
+   ]
+  },
+  "frontend/src/utils/categoryColors.js": {
+   "lines": 90,
+   "api": []
+  },
+  "frontend/src/utils/formatters.js": {
+   "lines": 139,
+   "api": []
+  },
+  "frontend/src/utils/sportsIcons.jsx": {
+   "lines": 127,
+   "api": []
+  },
+  "frontend/vite.config.js": {
+   "lines": 42,
+   "api": []
+  },
+  "init_db.py": {
+   "lines": 17,
+   "definitions": [
+    "init_postgres"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "migrate_news.py": {
+   "lines": 16,
+   "definitions": [
+    "migrate"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "run_automation.py": {
+   "lines": 29,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "run_server.py": {
+   "lines": 17,
+   "definitions": [],
+   "routes": [],
+   "settings": [
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "APP_NAME",
+    "DEBUG",
+    "HOST",
+    "PORT"
+   ]
+  },
+  "start.py": {
+   "lines": 189,
+   "definitions": [
+    "_find_npm",
+    "_stream_output",
+    "_wait_for_backend",
+    "_terminate_tree",
+    "main",
+    "_handle_sig"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_NAME",
+    "HOST",
+    "PORT"
+   ]
+  },
+  "test_admin_auth.py": {
+   "lines": 88,
+   "definitions": [
+    "AdminEmailTests",
+    "setUp",
+    "issue",
+    "test_hosts",
+    "test_mask",
+    "test_expiry_and_throttle",
+    "test_delivery_failure_and_retry",
+    "owner_client",
+    "test_owner_login",
+    "test_owner_email_conflict"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_api.py": {
+   "lines": 63,
+   "definitions": [
+    "test_api_endpoints"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_combinatorial_filters.py": {
+   "lines": 70,
+   "definitions": [
+    "test_filters"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_concurrency.py": {
+   "lines": 168,
+   "definitions": [
+    "run_concurrent_load_test",
+    "run_concurrency_diagnostics",
+    "fetch_feed",
+    "run_benchmark"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_db.py": {
+   "lines": 48,
+   "definitions": [
+    "verify_database"
+   ],
+   "routes": [],
+   "settings": [
+    "DAILY_ARTICLE_LIMIT",
+    "DATABASE_URL"
+   ]
+  },
+  "test_discovery.py": {
+   "lines": 41,
+   "definitions": [
+    "test_discovery"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_editorial_admin.py": {
+   "lines": 613,
+   "definitions": [
+    "EditorialTests",
+    "setUp",
+    "test_daily_rotation_and_retries",
+    "test_extra_slots_rotate_over_nine_days",
+    "test_category_tree_migration_and_filters",
+    "test_disabled_children_and_public_feed_cache",
+    "test_scheduled_child_persists_on_article",
+    "test_nested_rotation_across_sessions",
+    "test_release_feed_falls_back_after_filtering",
+    "test_category_rotation",
+    "test_four_layer_audit",
+    "test_owner_managed_sign_in",
+    "test_server_usage",
+    "test_lecto_translation_targets_cache_and_cap",
+    "test_lecto_supported_languages_and_markdown",
+    "test_public_translation",
+    "test_translation_budget_and_markdown",
+    "test_inventory_and_preview",
+    "test_access",
+    "test_editorial_actions",
+    "test_menu",
+    "test_all_default_categories_share_publishing_target",
+    "test_publish_disabled_header_without_changing_other_slots",
+    "test_platform_tabs",
+    "test_save_reload_and_invalid_cadence",
+    "test_generate_news_draft_and_repeat",
+    "test_background_generation",
+    "test_generation_mode",
+    "test_team",
+    "database",
+    "login",
+    "headers",
+    "issue",
+    "act",
+    "run"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_ga4.py": {
+   "lines": 47,
+   "definitions": [
+    "AnalyticsTests",
+    "test_tracking_config",
+    "test_crawlers",
+    "test_report_requires_login",
+    "test_report",
+    "visit"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_image_dedup.py": {
+   "lines": 328,
+   "definitions": [
+    "ImageTests",
+    "setUp",
+    "test_openverse_cooldown_shared_between_searches",
+    "publish",
+    "test_public_cards_remove_wrong_artwork_and_repeated_images",
+    "test_canonical",
+    "test_publish_rechecks_stale_candidates",
+    "test_select_next",
+    "test_unsplash_selection",
+    "test_unsplash_pages_past_reused_photos",
+    "test_unsplash_fallback",
+    "test_no_reuse_and_content_generation",
+    "test_generated_image_and_duplicate_guard",
+    "test_live_image_health_statuses",
+    "test_review_and_repair_unrelated_legacy_caption",
+    "test_ai_after_timeout",
+    "test_wordpress_directory",
+    "test_repair",
+    "empty",
+    "throttled",
+    "candidates",
+    "respond",
+    "respond",
+    "commons",
+    "photos",
+    "empty",
+    "respond",
+    "respond",
+    "respond",
+    "generate"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_images.py": {
+   "lines": 30,
+   "definitions": [
+    "test_images"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_news_workflow.py": {
+   "lines": 80,
+   "definitions": [
+    "test_news"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_nim.py": {
+   "lines": 30,
+   "definitions": [
+    "test_nim"
+   ],
+   "routes": [],
+   "settings": [
+    "NVIDIA_API_KEY",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_MODEL_NAME"
+   ]
+  },
+  "test_reader_traffic.py": {
+   "lines": 44,
+   "definitions": [
+    "GoogleTrafficTests",
+    "test_custom_routes_removed",
+    "test_google_breakdowns_and_access_error"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_research.py": {
+   "lines": 37,
+   "definitions": [
+    "test_research"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_source_requests.py": {
+   "lines": 115,
+   "definitions": [
+    "auth",
+    "InboxTests",
+    "setUp",
+    "inbox",
+    "test_access",
+    "test_public_request",
+    "test_reject",
+    "test_rejection_email",
+    "test_legacy_notification",
+    "test_mail",
+    "send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_workflow.py": {
+   "lines": 113,
+   "definitions": [
+    "test_workflow"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "workflow.md": {
+   "lines": 69,
+   "api": []
+  }
+ },
+ "Verdicts AI": {
+  ".github/deploy-verdicts.sh": {
+   "lines": 70,
+   "api": []
+  },
+  ".github/workflows/deploy.yml": {
+   "lines": 54,
+   "api": []
+  },
+  "ADMIN_API_TODO.md": {
+   "lines": 15,
+   "api": [
+    "/api/v1/admin/media",
+    "/api/v1/admin/settings",
+    "/api/v1/admin/source-requests",
+    "/api/v1/admin/telemetry/24h",
+    "/api/v1/admin/users",
+    "/api/v1/articles/",
+    "/api/v1/automation/runs",
+    "/api/v1/workflows/bulk-trigger"
+   ]
+  },
+  "BRAND_CHANGELOG.md": {
+   "lines": 40,
+   "api": [
+    "/api/v1/auth/contact"
+   ]
+  },
+  "DECISIONS.md": {
+   "lines": 17,
+   "api": [
+    "/api/v1/analytics/",
+    "/api/v1/articles",
+    "/api/v1/auth/",
+    "/api/v1/automation/",
+    "/api/v1/engagement/",
+    "/api/v1/publishing/stats",
+    "/api/v1/topics",
+    "/api/v1/workflows/trigger"
+   ]
+  },
+  "README.md": {
+   "lines": 133,
+   "api": []
+  },
+  "VERDICTS_PARITY.md": {
+   "lines": 31,
+   "api": []
+  },
+  "app/__init__.py": {
+   "lines": 2,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/__init__.py": {
+   "lines": 1,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/__init__.py": {
+   "lines": 1,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/admin_ops.py": {
+   "lines": 981,
+   "definitions": [
+    "_ensure_tables",
+    "_mask_secret",
+    "_default_settings",
+    "_integration_status",
+    "_seed_initial_users",
+    "SourceRequestCreate",
+    "SendSourcesPayload",
+    "RejectRequestPayload",
+    "list_source_requests",
+    "PublicSourceRequestCreate",
+    "create_public_source_request",
+    "create_source_request",
+    "_valid_address",
+    "_send_smtp_mail",
+    "send_sources_by_email",
+    "reject_source_request",
+    "search_bots_allowed",
+    "get_public_site_config",
+    "upload_ad_image",
+    "get_ad_image",
+    "delete_ad_image",
+    "get_admin_settings",
+    "save_admin_settings",
+    "test_smtp_connection",
+    "InviteUserPayload",
+    "UpdateRolePayload",
+    "list_admin_users",
+    "invite_admin_user",
+    "update_user_role",
+    "UpdateEmailPayload",
+    "update_user_email",
+    "delete_admin_user",
+    "provider_health",
+    "ga4_report",
+    "server_usage",
+    "image_usage",
+    "desk_report",
+    "category_tracker",
+    "CategoryTopics",
+    "set_subtopics",
+    "set_categories",
+    "legal_illustration",
+    "capacity",
+    "_sync_auto"
+   ],
+   "routes": [
+    [
+     "get",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/public/source-request"
+    ],
+    [
+     "post",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/send-email"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/reject"
+    ],
+    [
+     "get",
+     "/public/site-config"
+    ],
+    [
+     "post",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/public/ad-image/{filename}"
+    ],
+    [
+     "delete",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/settings"
+    ],
+    [
+     "put",
+     "/settings"
+    ],
+    [
+     "post",
+     "/settings/smtp-test"
+    ],
+    [
+     "get",
+     "/users"
+    ],
+    [
+     "post",
+     "/users/invite"
+    ],
+    [
+     "patch",
+     "/users/{user_id}/role"
+    ],
+    [
+     "patch",
+     "/users/{user_id}/email"
+    ],
+    [
+     "delete",
+     "/users/{user_id}"
+    ],
+    [
+     "get",
+     "/provider-health"
+    ],
+    [
+     "get",
+     "/ga4"
+    ],
+    [
+     "get",
+     "/server-usage"
+    ],
+    [
+     "get",
+     "/image-usage"
+    ],
+    [
+     "get",
+     "/desk-report"
+    ],
+    [
+     "get",
+     "/categories"
+    ],
+    [
+     "put",
+     "/categories/subtopics"
+    ],
+    [
+     "put",
+     "/categories"
+    ],
+    [
+     "get",
+     "/public/generated-image/{filename}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/analytics.py": {
+   "lines": 476,
+   "definitions": [
+    "_to_ist_iso",
+    "classify_traffic_source",
+    "detect_device_name",
+    "_format_duration",
+    "_is_private_ip",
+    "_lookup_ip_state_country",
+    "detect_location",
+    "record_traffic_event",
+    "TrackVisitRequest",
+    "track_visit",
+    "get_traffic_analytics"
+   ],
+   "routes": [
+    [
+     "post",
+     "/track"
+    ],
+    [
+     "get",
+     "/traffic"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/articles.py": {
+   "lines": 254,
+   "definitions": [
+    "_cache_headers",
+    "_not_modified_response",
+    "_cached_json_response",
+    "_build_articles_cache_key",
+    "get_articles",
+    "get_article_by_slug",
+    "get_article_by_id",
+    "translated_cards",
+    "translated_article",
+    "_load_articles",
+    "_load_slug",
+    "_load_id"
+   ],
+   "routes": [
+    [
+     "get",
+     "/slug/{slug}"
+    ],
+    [
+     "get",
+     "/id/{article_id}"
+    ],
+    [
+     "get",
+     "/translations/{language}"
+    ],
+    [
+     "post",
+     "/id/{article_id}/translation/{language}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/auth.py": {
+   "lines": 627,
+   "definitions": [
+    "_get_client_ip",
+    "_read_lockouts",
+    "_write_lockouts",
+    "_check_ip_lockout",
+    "_record_failed_attempt",
+    "_clear_failed_attempts",
+    "LoginRequest",
+    "EmailCodeRequest",
+    "VerifyEmailCodeRequest",
+    "GoogleLoginRequest",
+    "_normalize_email",
+    "_send_login_code",
+    "_set_reader_session",
+    "send_email_code",
+    "verify_email_code",
+    "google_auth_config",
+    "google_login",
+    "reader_me",
+    "reader_logout",
+    "ContactMailRequest",
+    "send_footer_contact_mail",
+    "SubscribeRequest",
+    "subscribe_newsletter",
+    "unsubscribe_newsletter",
+    "hash_pw",
+    "team_password_status",
+    "team_member",
+    "_mask_email",
+    "_ensure_admin_host",
+    "_ensure_otp_table",
+    "_otp_digest",
+    "_create_and_send_otp",
+    "_verify_email_otp",
+    "require_admin",
+    "get_lockout_status",
+    "login",
+    "logout",
+    "trigger_newsletter_digest"
+   ],
+   "routes": [
+    [
+     "post",
+     "/email/send-code"
+    ],
+    [
+     "post",
+     "/email/verify-code"
+    ],
+    [
+     "get",
+     "/google/config"
+    ],
+    [
+     "post",
+     "/google"
+    ],
+    [
+     "get",
+     "/reader/me"
+    ],
+    [
+     "post",
+     "/reader/logout"
+    ],
+    [
+     "post",
+     "/contact"
+    ],
+    [
+     "post",
+     "/subscribe"
+    ],
+    [
+     "get",
+     "/unsubscribe"
+    ],
+    [
+     "get",
+     "/lockout-status"
+    ],
+    [
+     "post",
+     "/login"
+    ],
+    [
+     "post",
+     "/logout"
+    ],
+    [
+     "post",
+     "/newsletter/send-digest"
+    ]
+   ],
+   "settings": [
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "APP_ENV",
+    "COOKIE_DOMAIN",
+    "COOKIE_SAMESITE",
+    "GOOGLE_CLIENT_ID",
+    "JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
+    "JWT_ALGORITHM",
+    "JWT_SECRET_KEY",
+    "TEAM_PASSWORD"
+   ]
+  },
+  "app/api/routes/automation.py": {
+   "lines": 55,
+   "definitions": [
+    "StartAutomationRequest",
+    "get_automation_status",
+    "start_automation",
+    "stop_automation",
+    "trigger_single_run",
+    "reset_daily_counter"
+   ],
+   "routes": [
+    [
+     "get",
+     "/status"
+    ],
+    [
+     "post",
+     "/start"
+    ],
+    [
+     "post",
+     "/stop"
+    ],
+    [
+     "post",
+     "/trigger-single"
+    ],
+    [
+     "post",
+     "/reset-counter"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/engagement.py": {
+   "lines": 215,
+   "definitions": [
+    "LikeRequest",
+    "CommentCreateRequest",
+    "CommentVisibilityRequest",
+    "CommentResponse",
+    "AdminCommentResponse",
+    "_invalidate_article_cache",
+    "toggle_article_like",
+    "record_article_share",
+    "list_public_comments",
+    "create_public_comment",
+    "list_all_comments_admin",
+    "set_comment_visibility",
+    "delete_comment_admin"
+   ],
+   "routes": [
+    [
+     "post",
+     "/articles/{article_id}/like"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/share"
+    ],
+    [
+     "get",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "get",
+     "/admin/comments"
+    ],
+    [
+     "patch",
+     "/admin/comments/{comment_id}/visibility"
+    ],
+    [
+     "delete",
+     "/admin/comments/{comment_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/health.py": {
+   "lines": 38,
+   "definitions": [
+    "liveness_probe",
+    "health_check"
+   ],
+   "routes": [
+    [
+     "get",
+     "/live"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/publishing.py": {
+   "lines": 206,
+   "definitions": [
+    "UpdateStatusRequest",
+    "_cache_headers",
+    "replace_image",
+    "pin_article",
+    "update_article_status",
+    "toggle_article_status",
+    "delete_article",
+    "batch_publish_in_review",
+    "get_publishing_stats",
+    "get_cache_telemetry",
+    "flush_cache",
+    "_load_stats"
+   ],
+   "routes": [
+    [
+     "post",
+     "/articles/{article_id}/image"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/pin"
+    ],
+    [
+     "post",
+     "/update-status"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/toggle-status"
+    ],
+    [
+     "delete",
+     "/articles/{article_id}"
+    ],
+    [
+     "post",
+     "/batch-publish"
+    ],
+    [
+     "get",
+     "/stats"
+    ],
+    [
+     "get",
+     "/cache/stats"
+    ],
+    [
+     "post",
+     "/cache/flush"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/topics.py": {
+   "lines": 126,
+   "definitions": [
+    "_cache_headers",
+    "get_latest_legal_news",
+    "get_topics",
+    "_load_topics"
+   ],
+   "routes": [
+    [
+     "get",
+     "/latest-news"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/workflow.py": {
+   "lines": 91,
+   "definitions": [
+    "RunWorkflowRequest",
+    "trigger_workflow",
+    "store_job",
+    "execute_job",
+    "submit_job",
+    "job_status"
+   ],
+   "routes": [
+    [
+     "post",
+     "/run"
+    ],
+    [
+     "post",
+     "/jobs"
+    ],
+    [
+     "get",
+     "/jobs/{job_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/config.py": {
+   "lines": 158,
+   "definitions": [
+    "Settings",
+    "get_settings",
+    "parse_debug",
+    "sanitize_database_url",
+    "cookie_secure_flag",
+    "cors_origins_list"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/crawlers.py": {
+   "lines": 41,
+   "definitions": [
+    "classify_crawler"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/__init__.py": {
+   "lines": 4,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/models.py": {
+   "lines": 212,
+   "definitions": [
+    "VerdictTopic",
+    "VerdictArticle",
+    "QualityAudit",
+    "AdminUser",
+    "ReaderUser",
+    "EmailLoginCode",
+    "SystemSetting",
+    "VerdictComment",
+    "TrafficEvent",
+    "ArticleTranslation",
+    "DeskDecision",
+    "VerdictSource",
+    "TeamLogin"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/session.py": {
+   "lines": 81,
+   "definitions": [
+    "get_db",
+    "init_models"
+   ],
+   "routes": [],
+   "settings": [
+    "DATABASE_URL",
+    "DB_ECHO",
+    "DB_MAX_OVERFLOW",
+    "DB_POOL_SIZE"
+   ]
+  },
+  "app/graph/nodes.py": {
+   "lines": 233,
+   "definitions": [
+    "discover_node",
+    "deduplicate_node",
+    "research_node",
+    "writer_node",
+    "seo_node",
+    "image_node",
+    "quality_node",
+    "revision_node",
+    "publisher_node",
+    "check_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/state.py": {
+   "lines": 39,
+   "definitions": [
+    "VerdictState"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/workflow.py": {
+   "lines": 140,
+   "definitions": [
+    "route_after_deduplication",
+    "route_after_quality",
+    "build_verdicts_graph",
+    "run_verdict_pipeline"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/llm.py": {
+   "lines": 83,
+   "definitions": [
+    "get_chat_llm",
+    "check_llm_connection"
+   ],
+   "routes": [],
+   "settings": [
+    "GROQ_API_KEY",
+    "LLM_MAX_TOKENS",
+    "LLM_TEMPERATURE",
+    "LLM_TIMEOUT",
+    "NVIDIA_API_KEY",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_FALLBACK_MODEL",
+    "NVIDIA_MODEL_NAME"
+   ]
+  },
+  "app/main.py": {
+   "lines": 374,
+   "definitions": [
+    "_flush_buffered_views",
+    "_periodic_view_flusher",
+    "lifespan",
+    "api_root",
+    "block_crawlers",
+    "serve_robots",
+    "serve_sitemap",
+    "serve_news_sitemap",
+    "serve_rss",
+    "serve_llms_txt",
+    "serve_llms_full_txt",
+    "serve_favicon_ico",
+    "serve_manifest",
+    "serve_react_app",
+    "root"
+   ],
+   "routes": [
+    [
+     "get",
+     "/api"
+    ],
+    [
+     "get",
+     "/robots.txt"
+    ],
+    [
+     "get",
+     "/sitemap.xml"
+    ],
+    [
+     "get",
+     "/news-sitemap.xml"
+    ],
+    [
+     "get",
+     "/rss.xml"
+    ],
+    [
+     "get",
+     "/llms.txt"
+    ],
+    [
+     "get",
+     "/llms-full.txt"
+    ],
+    [
+     "get",
+     "/favicon.ico"
+    ],
+    [
+     "get",
+     "/app/favicon.ico"
+    ],
+    [
+     "get",
+     "/site.webmanifest"
+    ],
+    [
+     "get",
+     "/app/site.webmanifest"
+    ],
+    [
+     "get",
+     "/"
+    ],
+    [
+     "get",
+     "/app"
+    ],
+    [
+     "get",
+     "/privacy"
+    ],
+    [
+     "get",
+     "/privacy-policy"
+    ],
+    [
+     "get",
+     "/editorial-policy"
+    ],
+    [
+     "get",
+     "/corrections"
+    ],
+    [
+     "get",
+     "/terms"
+    ],
+    [
+     "get",
+     "/disclaimer"
+    ],
+    [
+     "get",
+     "/request-source"
+    ],
+    [
+     "get",
+     "/grievance"
+    ],
+    [
+     "get",
+     "/credits"
+    ],
+    [
+     "get",
+     "/article/{full_path:path}"
+    ],
+    [
+     "get",
+     "/app/{full_path:path}"
+    ],
+    [
+     "get",
+     "/"
+    ]
+   ],
+   "settings": [
+    "APP_ENV",
+    "APP_NAME",
+    "SITE_URL"
+   ]
+  },
+  "app/services/cache_service.py": {
+   "lines": 228,
+   "definitions": [
+    "HighConcurrencyCache",
+    "__init__",
+    "_get_flight_lock",
+    "compute_etag",
+    "get",
+    "set",
+    "get_json",
+    "get_response_bytes",
+    "get_or_load_response",
+    "get_or_set",
+    "record_view",
+    "pop_pending_views",
+    "invalidate",
+    "invalidate_prefix",
+    "get_stats"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/desk_dedup.py": {
+   "lines": 61,
+   "definitions": [
+    "source_key",
+    "blocked",
+    "prior_topic",
+    "shingles",
+    "prior_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/desk_report.py": {
+   "lines": 94,
+   "definitions": [
+    "build_report",
+    "legal_categories",
+    "subtopics",
+    "cycle_selection",
+    "cycle_category",
+    "repeated"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/discovery_service.py": {
+   "lines": 330,
+   "definitions": [
+    "generate_canonical_key",
+    "DiscoveryService",
+    "__init__",
+    "discover_new_verdict"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/evaluator_service.py": {
+   "lines": 83,
+   "definitions": [
+    "EvaluatorService",
+    "__init__",
+    "evaluate_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/ga4.py": {
+   "lines": 115,
+   "definitions": [
+    "report",
+    "request",
+    "fetch"
+   ],
+   "routes": [],
+   "settings": [
+    "GA4_PROPERTY_ID",
+    "GOOGLE_APPLICATION_CREDENTIALS"
+   ]
+  },
+  "app/services/image_identity.py": {
+   "lines": 94,
+   "definitions": [
+    "image_key",
+    "fingerprint",
+    "ImageIndex",
+    "reserve_image",
+    "__init__",
+    "match",
+    "add",
+    "load"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/image_service.py": {
+   "lines": 527,
+   "definitions": [
+    "clean_html",
+    "sanitize_image_url",
+    "resolve_jurisdiction",
+    "ImageService",
+    "repair_existing_article_images",
+    "__init__",
+    "_search",
+    "_page",
+    "get_image_for_verdict",
+    "verify",
+    "search",
+    "first_valid"
+   ],
+   "routes": [],
+   "settings": [
+    "PEXELS_API_KEY",
+    "UNSPLASH_ACCESS_KEY"
+   ]
+  },
+  "app/services/indexnow_service.py": {
+   "lines": 46,
+   "definitions": [
+    "get_indexnow_key",
+    "ping_indexnow",
+    "_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/india_news.py": {
+   "lines": 50,
+   "definitions": [
+    "india_slot",
+    "matches",
+    "state_news"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/legal_art.py": {
+   "lines": 152,
+   "definitions": [
+    "plain",
+    "photo_hash",
+    "LegalArt",
+    "_build_ai_image_prompt",
+    "_save_generated_webp",
+    "generate_ai_image"
+   ],
+   "routes": [],
+   "settings": [
+    "AWS_L4_IMAGE_ENDPOINT",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_IMAGE_MODEL"
+   ]
+  },
+  "app/services/mail_transport.py": {
+   "lines": 49,
+   "definitions": [
+    "open_smtp",
+    "deliver"
+   ],
+   "routes": [],
+   "settings": [
+    "SMTP_FROM_EMAIL",
+    "SMTP_HOST",
+    "SMTP_PASSWORD",
+    "SMTP_PORT",
+    "SMTP_USERNAME",
+    "SMTP_USE_TLS"
+   ]
+  },
+  "app/services/newsletter_service.py": {
+   "lines": 270,
+   "definitions": [
+    "ensure_newsletter_table",
+    "_get_latest_headlines",
+    "_build_email_message",
+    "_open_smtp",
+    "subscribe_user",
+    "send_digest_to_all",
+    "unsubscribe_by_token",
+    "_send_welcome",
+    "_batch_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/provider_health.py": {
+   "lines": 100,
+   "definitions": [
+    "check_providers",
+    "add",
+    "chat",
+    "cloudflare",
+    "run"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/publisher_service.py": {
+   "lines": 164,
+   "definitions": [
+    "PublisherService",
+    "__init__",
+    "publish_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/research_service.py": {
+   "lines": 365,
+   "definitions": [
+    "_clean_rss_text",
+    "_format_news_date",
+    "ResearchService",
+    "__init__",
+    "fetch_wikipedia_summary",
+    "fetch_tavily_research",
+    "fetch_rss_legal_news",
+    "fetch_latest_news",
+    "fetch_gdelt_legal_news",
+    "synthesize_research"
+   ],
+   "routes": [],
+   "settings": [
+    "TAVILY_API_KEY",
+    "TAVILY_SEARCH_DEPTH"
+   ]
+  },
+  "app/services/scheduler_service.py": {
+   "lines": 447,
+   "definitions": [
+    "_pid_is_alive",
+    "_default_state",
+    "_parse_iso",
+    "AutomationManager",
+    "_read_state",
+    "_mutate_state",
+    "get_articles_today_count",
+    "reset_counter",
+    "get_status",
+    "execute_single_autonomous_iteration",
+    "_spawn_worker_task",
+    "ensure_running_on_startup",
+    "release_leadership_on_shutdown",
+    "start",
+    "stop",
+    "_mark_start",
+    "_sleep_checking_state",
+    "_worker",
+    "_try_claim",
+    "_release_only",
+    "_activate",
+    "_deactivate",
+    "_mark_success",
+    "_mark_fail",
+    "_mark_error",
+    "_release_owner"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_ENV",
+    "AUTO_START_AUTOMATION",
+    "DAILY_ARTICLE_LIMIT"
+   ]
+  },
+  "app/services/seo_service.py": {
+   "lines": 47,
+   "definitions": [
+    "SEOService",
+    "__init__",
+    "generate_slug",
+    "generate_meta_description",
+    "generate_legal_tags"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/translation.py": {
+   "lines": 196,
+   "definitions": [
+    "_lecto_targets",
+    "_reserve",
+    "_generate",
+    "_card",
+    "_fingerprint",
+    "cached_cards",
+    "translate_article"
+   ],
+   "routes": [],
+   "settings": [
+    "GOOGLE_TRANSLATE_API_KEY",
+    "LECTO_API_KEY"
+   ]
+  },
+  "app/services/writer_service.py": {
+   "lines": 137,
+   "definitions": [
+    "WriterService",
+    "__init__",
+    "write_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/__init__.py": {
+   "lines": 3,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/logging.py": {
+   "lines": 21,
+   "definitions": [
+    "setup_logging"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "backfill_missing_images.py": {
+   "lines": 143,
+   "definitions": [
+    "confirmed_missing",
+    "run"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "backfill_regions_dates.py": {
+   "lines": 62,
+   "definitions": [
+    "backfill"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "clean_db_images.py": {
+   "lines": 54,
+   "definitions": [
+    "clean_database_media"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "deploy.sh": {
+   "lines": 83,
+   "api": [
+    "/api/v1/health/live"
+   ]
+  },
+  "deploy/setup-admin.sh": {
+   "lines": 30,
+   "api": [
+    "/api/v1/health/live"
+   ]
+  },
+  "docker-compose.production.yml": {
+   "lines": 86,
+   "api": []
+  },
+  "frontend/index.html": {
+   "lines": 62,
+   "api": []
+  },
+  "frontend/src/App.jsx": {
+   "lines": 1074,
+   "api": []
+  },
+  "frontend/src/admin/AdminShell.jsx": {
+   "lines": 390,
+   "api": []
+  },
+  "frontend/src/admin/api/adminMockService.js": {
+   "lines": 203,
+   "api": []
+  },
+  "frontend/src/admin/desk.css": {
+   "lines": 190,
+   "api": []
+  },
+  "frontend/src/admin/pages/AnalyticsPage.jsx": {
+   "lines": 30,
+   "api": []
+  },
+  "frontend/src/admin/pages/ArticlesPage.jsx": {
+   "lines": 453,
+   "api": []
+  },
+  "frontend/src/admin/pages/CategoriesPage.jsx": {
+   "lines": 178,
+   "api": [
+    "/api/v1/admin-ops/categories",
+    "/api/v1/admin-ops/categories/subtopics"
+   ]
+  },
+  "frontend/src/admin/pages/DashboardPage.jsx": {
+   "lines": 383,
+   "api": [
+    "/api/v1/admin-ops/",
+    "/api/v1/admin-ops/provider-health",
+    "/api/v1/admin-ops/server-usage"
+   ]
+  },
+  "frontend/src/admin/pages/GeneratePage.jsx": {
+   "lines": 124,
+   "api": []
+  },
+  "frontend/src/admin/pages/GoogleAnalyticsReport.jsx": {
+   "lines": 176,
+   "api": [
+    "/api/v1/admin-ops/ga4"
+   ]
+  },
+  "frontend/src/admin/pages/MediaPage.jsx": {
+   "lines": 154,
+   "api": [
+    "/api/v1/admin-ops/image-usage"
+   ]
+  },
+  "frontend/src/admin/pages/PipelinePage.jsx": {
+   "lines": 178,
+   "api": [
+    "/api/v1/admin-ops/desk-report"
+   ]
+  },
+  "frontend/src/admin/pages/SettingsPage.jsx": {
+   "lines": 511,
+   "api": [
+    "/api/v1/admin-ops/public/ad-image/",
+    "/api/v1/admin-ops/settings",
+    "/api/v1/admin-ops/settings/ad-image",
+    "/api/v1/admin-ops/settings/smtp-test",
+    "/api/v1/auth/newsletter/send-digest"
+   ]
+  },
+  "frontend/src/admin/pages/SourceRequestsPage.jsx": {
+   "lines": 386,
+   "api": [
+    "/api/v1/admin-ops/source-requests",
+    "/api/v1/admin-ops/source-requests/"
+   ]
+  },
+  "frontend/src/admin/pages/UsersPage.jsx": {
+   "lines": 270,
+   "api": [
+    "/api/v1/admin-ops/users"
+   ]
+  },
+  "frontend/src/components/AdBanner.jsx": {
+   "lines": 72,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/AdminLoginGate.jsx": {
+   "lines": 209,
+   "api": []
+  },
+  "frontend/src/components/AdminModal.jsx": {
+   "lines": 252,
+   "api": [
+    "/api/v1/automation/start",
+    "/api/v1/automation/status",
+    "/api/v1/automation/stop",
+    "/api/v1/publishing/stats",
+    "/api/v1/workflow/run"
+   ]
+  },
+  "frontend/src/components/ArticleDetail.jsx": {
+   "lines": 653,
+   "api": []
+  },
+  "frontend/src/components/ArticleModal.jsx": {
+   "lines": 212,
+   "api": []
+  },
+  "frontend/src/components/BrandLoader.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "frontend/src/components/BroadsheetFooter.jsx": {
+   "lines": 53,
+   "api": []
+  },
+  "frontend/src/components/BroadsheetHome.jsx": {
+   "lines": 356,
+   "api": []
+  },
+  "frontend/src/components/CategoryRail.jsx": {
+   "lines": 79,
+   "api": []
+  },
+  "frontend/src/components/CookieConsentBanner.jsx": {
+   "lines": 43,
+   "api": []
+  },
+  "frontend/src/components/FeaturedVerdict.jsx": {
+   "lines": 73,
+   "api": []
+  },
+  "frontend/src/components/Filters.jsx": {
+   "lines": 207,
+   "api": []
+  },
+  "frontend/src/components/Footer.jsx": {
+   "lines": 371,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/Header.jsx": {
+   "lines": 150,
+   "api": []
+  },
+  "frontend/src/components/Hero.jsx": {
+   "lines": 59,
+   "api": []
+  },
+  "frontend/src/components/Masthead.jsx": {
+   "lines": 396,
+   "api": []
+  },
+  "frontend/src/components/Navbar.jsx": {
+   "lines": 829,
+   "api": []
+  },
+  "frontend/src/components/NewsSection.jsx": {
+   "lines": 127,
+   "api": []
+  },
+  "frontend/src/components/Newsletter.jsx": {
+   "lines": 66,
+   "api": []
+  },
+  "frontend/src/components/PostEngagementBar.jsx": {
+   "lines": 281,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/PrivacyPolicyModal.jsx": {
+   "lines": 105,
+   "api": []
+  },
+  "frontend/src/components/PrivacyPolicyPage.jsx": {
+   "lines": 93,
+   "api": []
+  },
+  "frontend/src/components/ReaderLoginModal.jsx": {
+   "lines": 128,
+   "api": []
+  },
+  "frontend/src/components/RequestSourcePage.jsx": {
+   "lines": 134,
+   "api": [
+    "/api/v1/admin-ops/public/source-request"
+   ]
+  },
+  "frontend/src/components/StampCard.jsx": {
+   "lines": 100,
+   "api": []
+  },
+  "frontend/src/components/States.jsx": {
+   "lines": 73,
+   "api": []
+  },
+  "frontend/src/components/Timeline.jsx": {
+   "lines": 96,
+   "api": []
+  },
+  "frontend/src/components/TrustPage.jsx": {
+   "lines": 110,
+   "api": []
+  },
+  "frontend/src/components/VerdictCard.jsx": {
+   "lines": 194,
+   "api": []
+  },
+  "frontend/src/components/VerdictsSections.jsx": {
+   "lines": 247,
+   "api": []
+  },
+  "frontend/src/components/console/Gauge.jsx": {
+   "lines": 108,
+   "api": []
+  },
+  "frontend/src/components/console/Keycap.jsx": {
+   "lines": 43,
+   "api": []
+  },
+  "frontend/src/components/console/LedLamp.jsx": {
+   "lines": 58,
+   "api": []
+  },
+  "frontend/src/components/console/Odometer.jsx": {
+   "lines": 77,
+   "api": []
+  },
+  "frontend/src/components/console/ScopeChart.jsx": {
+   "lines": 117,
+   "api": []
+  },
+  "frontend/src/components/console/SiteKnob.jsx": {
+   "lines": 138,
+   "api": []
+  },
+  "frontend/src/components/console/ToggleSwitch.jsx": {
+   "lines": 55,
+   "api": []
+  },
+  "frontend/src/config.js": {
+   "lines": 11,
+   "api": []
+  },
+  "frontend/src/data/sampleVerdicts.js": {
+   "lines": 173,
+   "api": []
+  },
+  "frontend/src/index.css": {
+   "lines": 170,
+   "api": []
+  },
+  "frontend/src/legalLabels.js": {
+   "lines": 17,
+   "api": []
+  },
+  "frontend/src/main.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "frontend/src/services/api.js": {
+   "lines": 539,
+   "api": [
+    "/api/v1/articles",
+    "/api/v1/articles/id/",
+    "/api/v1/articles/slug/",
+    "/api/v1/auth/contact",
+    "/api/v1/auth/email/send-code",
+    "/api/v1/auth/email/verify-code",
+    "/api/v1/auth/google",
+    "/api/v1/auth/google/config",
+    "/api/v1/auth/lockout-status",
+    "/api/v1/auth/login",
+    "/api/v1/auth/logout",
+    "/api/v1/auth/reader/logout",
+    "/api/v1/auth/reader/me",
+    "/api/v1/engagement/admin/comments",
+    "/api/v1/engagement/admin/comments/",
+    "/api/v1/engagement/articles/",
+    "/api/v1/health",
+    "/api/v1/publishing/stats",
+    "/api/v1/topics",
+    "/api/v1/topics/latest-news"
+   ]
+  },
+  "frontend/src/services/articleLabels.js": {
+   "lines": 14,
+   "api": []
+  },
+  "frontend/src/services/googleAnalytics.js": {
+   "lines": 66,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/services/india.js": {
+   "lines": 21,
+   "api": []
+  },
+  "frontend/src/styles/skeuoConsole.css": {
+   "lines": 202,
+   "api": []
+  },
+  "frontend/src/useTranslations.js": {
+   "lines": 154,
+   "api": [
+    "/api/v1/articles/id/",
+    "/api/v1/articles/translations/"
+   ]
+  },
+  "frontend/src/utils/categories.js": {
+   "lines": 110,
+   "api": []
+  },
+  "frontend/src/views/AdminPortal.jsx": {
+   "lines": 522,
+   "api": [
+    "/api/v1/admin-ops/categories",
+    "/api/v1/automation/start",
+    "/api/v1/automation/status",
+    "/api/v1/automation/stop",
+    "/api/v1/automation/trigger-single",
+    "/api/v1/publishing/articles/",
+    "/api/v1/publishing/update-status",
+    "/api/v1/workflow/jobs",
+    "/api/v1/workflow/jobs/"
+   ]
+  },
+  "frontend/vite.config.js": {
+   "lines": 39,
+   "api": []
+  },
+  "init_db.py": {
+   "lines": 97,
+   "definitions": [
+    "get_pg_params",
+    "ensure_database_exists",
+    "hash_password",
+    "seed_initial_data",
+    "main"
+   ],
+   "routes": [],
+   "settings": [
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "DAILY_ARTICLE_LIMIT",
+    "DATABASE_URL"
+   ]
+  },
+  "run_automation.py": {
+   "lines": 93,
+   "definitions": [
+    "print_banner",
+    "run_single_once",
+    "run_daemon",
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "run_server.py": {
+   "lines": 19,
+   "definitions": [],
+   "routes": [],
+   "settings": [
+    "APP_NAME",
+    "DEBUG",
+    "HOST",
+    "PORT"
+   ]
+  },
+  "seed_showcase.py": {
+   "lines": 36,
+   "definitions": [
+    "seed_showcase"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "start.py": {
+   "lines": 190,
+   "definitions": [
+    "_find_npm",
+    "_stream_output",
+    "_wait_for_backend",
+    "_terminate_tree",
+    "main",
+    "_handle_sig"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_NAME",
+    "HOST",
+    "PORT"
+   ]
+  },
+  "test_api.py": {
+   "lines": 46,
+   "definitions": [
+    "test_all_endpoints"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_concurrency.py": {
+   "lines": 158,
+   "definitions": [
+    "run_concurrent_load_test",
+    "run_concurrency_diagnostics",
+    "fetch_once",
+    "run_benchmark"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_db.py": {
+   "lines": 32,
+   "definitions": [
+    "test_db_connection"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_desk_features.py": {
+   "lines": 401,
+   "definitions": [
+    "DeskTests",
+    "setUp",
+    "admin",
+    "test_admin_dashboard_connections",
+    "test_public_access",
+    "test_language_menu",
+    "test_request_delivery",
+    "test_crawler_settings",
+    "test_source_lookup",
+    "test_media_usage",
+    "test_image_replacement_and_pin",
+    "test_india_tracker",
+    "test_categories",
+    "test_report_and_image",
+    "test_translation",
+    "test_background_job",
+    "test_decision_layers",
+    "test_pipeline_discovery_and_rolling_counts",
+    "test_pipeline_repeated_values",
+    "test_missing_sources_go_to_review",
+    "test_publish_modes",
+    "test_signin_mail_transport",
+    "test_team_signin_and_revocation",
+    "local_db"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_discovery.py": {
+   "lines": 29,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_india_news.py": {
+   "lines": 26,
+   "definitions": [
+    "IndiaCoverage",
+    "test_selection",
+    "test_matching",
+    "find"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_nim.py": {
+   "lines": 16,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_research.py": {
+   "lines": 23,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_workflow.py": {
+   "lines": 46,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "update_database_images.py": {
+   "lines": 92,
+   "definitions": [
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "workflow.md": {
+   "lines": 69,
+   "api": []
+  }
+ },
+ "project_tourist": {
+  ".github/workflows/deploy.yml": {
+   "lines": 85,
+   "api": []
+  },
+  "ADMIN_API_TODO.md": {
+   "lines": 44,
+   "api": [
+    "/api/v1/admin/alerts/",
+    "/api/v1/admin/categories",
+    "/api/v1/admin/categories/",
+    "/api/v1/admin/categories/merge",
+    "/api/v1/admin/dashboard/metrics",
+    "/api/v1/admin/media",
+    "/api/v1/admin/media/",
+    "/api/v1/admin/pipeline/dedup-report",
+    "/api/v1/admin/pipeline/live",
+    "/api/v1/admin/pipeline/runs",
+    "/api/v1/admin/pipeline/sources",
+    "/api/v1/admin/pipeline/sources/",
+    "/api/v1/admin/pipeline/topic-matrix",
+    "/api/v1/admin/settings",
+    "/api/v1/admin/source-requests",
+    "/api/v1/admin/source-requests/",
+    "/api/v1/admin/users",
+    "/api/v1/articles/",
+    "/api/v1/articles/bulk",
+    "/api/v1/workflow/bulk"
+   ]
+  },
+  "BRAND_CHANGELOG.md": {
+   "lines": 49,
+   "api": [
+    "/api/v1/auth/contact"
+   ]
+  },
+  "DECISIONS.md": {
+   "lines": 8,
+   "api": [
+    "/api/v1/publish/feed"
+   ]
+  },
+  "app/__init__.py": {
+   "lines": 4,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/__init__.py": {
+   "lines": 3,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/__init__.py": {
+   "lines": 3,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/api/routes/admin_ops.py": {
+   "lines": 753,
+   "definitions": [
+    "_ensure_tables",
+    "_mask_secret",
+    "_default_settings",
+    "_integration_status",
+    "_generate_totp_code",
+    "_verify_totp_code",
+    "_seed_initial_users",
+    "SourceRequestCreate",
+    "SendSourcesPayload",
+    "RejectRequestPayload",
+    "list_source_requests",
+    "PublicSourceRequestCreate",
+    "create_public_source_request",
+    "create_source_request",
+    "_send_smtp_mail",
+    "send_sources_by_email",
+    "reject_source_request",
+    "get_public_site_config",
+    "upload_ad_image",
+    "get_ad_image",
+    "delete_ad_image",
+    "get_admin_settings",
+    "save_admin_settings",
+    "test_smtp_connection",
+    "InviteUserPayload",
+    "UpdateRolePayload",
+    "VerifyTotpPayload",
+    "list_admin_users",
+    "invite_admin_user",
+    "update_user_role",
+    "setup_user_totp",
+    "verify_user_totp",
+    "delete_admin_user",
+    "_sync_auto"
+   ],
+   "routes": [
+    [
+     "get",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/public/source-request"
+    ],
+    [
+     "post",
+     "/source-requests"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/send-email"
+    ],
+    [
+     "post",
+     "/source-requests/{req_id}/reject"
+    ],
+    [
+     "get",
+     "/public/site-config"
+    ],
+    [
+     "post",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/public/ad-image/{filename}"
+    ],
+    [
+     "delete",
+     "/settings/ad-image"
+    ],
+    [
+     "get",
+     "/settings"
+    ],
+    [
+     "put",
+     "/settings"
+    ],
+    [
+     "post",
+     "/settings/smtp-test"
+    ],
+    [
+     "get",
+     "/users"
+    ],
+    [
+     "post",
+     "/users/invite"
+    ],
+    [
+     "patch",
+     "/users/{user_id}/role"
+    ],
+    [
+     "post",
+     "/users/{user_id}/totp/setup"
+    ],
+    [
+     "post",
+     "/users/{user_id}/totp/verify"
+    ],
+    [
+     "delete",
+     "/users/{user_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/analytics.py": {
+   "lines": 482,
+   "definitions": [
+    "_to_ist_iso",
+    "classify_traffic_source",
+    "detect_device_name",
+    "_format_duration",
+    "_is_private_ip",
+    "_lookup_ip_state_country",
+    "detect_location",
+    "record_traffic_event",
+    "TrackVisitRequest",
+    "track_visit",
+    "get_traffic_analytics"
+   ],
+   "routes": [
+    [
+     "post",
+     "/track"
+    ],
+    [
+     "get",
+     "/traffic"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/articles.py": {
+   "lines": 205,
+   "definitions": [
+    "ArticleSummaryResponse",
+    "ArticleDetailResponse",
+    "generate_article",
+    "list_articles",
+    "get_article_detail",
+    "delete_article",
+    "Config",
+    "Config"
+   ],
+   "routes": [
+    [
+     "post",
+     "/generate/{topic_id}"
+    ],
+    [
+     "get",
+     "/{article_id}"
+    ],
+    [
+     "delete",
+     "/{article_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/auth.py": {
+   "lines": 603,
+   "definitions": [
+    "LoginRequest",
+    "LoginResponse",
+    "VerifyResponse",
+    "_get_client_ip",
+    "_read_lockouts",
+    "_write_lockouts",
+    "_check_ip_lockout",
+    "_record_failed_attempt",
+    "_clear_failed_attempts",
+    "generate_admin_token",
+    "verify_admin_token",
+    "_extract_token",
+    "require_admin",
+    "get_lockout_status",
+    "login_admin",
+    "logout_admin",
+    "verify_session",
+    "GoogleLoginRequest",
+    "_verify_google_id_token",
+    "_sign_reader_token",
+    "_verify_reader_token",
+    "google_auth_config",
+    "google_login",
+    "reader_me",
+    "reader_logout",
+    "ContactMailRequest",
+    "send_footer_contact_mail",
+    "SubscribeRequest",
+    "subscribe_newsletter",
+    "unsubscribe_newsletter",
+    "trigger_newsletter_digest"
+   ],
+   "routes": [
+    [
+     "get",
+     "/lockout-status"
+    ],
+    [
+     "post",
+     "/login"
+    ],
+    [
+     "post",
+     "/logout"
+    ],
+    [
+     "get",
+     "/verify"
+    ],
+    [
+     "get",
+     "/google/config"
+    ],
+    [
+     "post",
+     "/google"
+    ],
+    [
+     "get",
+     "/reader/me"
+    ],
+    [
+     "post",
+     "/reader/logout"
+    ],
+    [
+     "post",
+     "/contact"
+    ],
+    [
+     "post",
+     "/subscribe"
+    ],
+    [
+     "get",
+     "/unsubscribe"
+    ],
+    [
+     "post",
+     "/newsletter/send-digest"
+    ]
+   ],
+   "settings": [
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "APP_ENV",
+    "COOKIE_DOMAIN",
+    "COOKIE_SAMESITE",
+    "JWT_SECRET_KEY"
+   ]
+  },
+  "app/api/routes/automation.py": {
+   "lines": 123,
+   "definitions": [
+    "AutomationStartRequest",
+    "AutomationStatusResponse",
+    "get_automation_status",
+    "start_automation_daemon",
+    "stop_automation_daemon",
+    "trigger_single_run"
+   ],
+   "routes": [
+    [
+     "get",
+     "/status"
+    ],
+    [
+     "post",
+     "/start"
+    ],
+    [
+     "post",
+     "/stop"
+    ],
+    [
+     "post",
+     "/trigger-single"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/engagement.py": {
+   "lines": 219,
+   "definitions": [
+    "LikeRequest",
+    "CommentCreateRequest",
+    "CommentVisibilityRequest",
+    "CommentResponse",
+    "AdminCommentResponse",
+    "_invalidate_article_cache",
+    "toggle_article_like",
+    "record_article_share",
+    "list_public_comments",
+    "create_public_comment",
+    "list_all_comments_admin",
+    "set_comment_visibility",
+    "delete_comment_admin"
+   ],
+   "routes": [
+    [
+     "post",
+     "/articles/{article_id}/like"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/share"
+    ],
+    [
+     "get",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "post",
+     "/articles/{article_id}/comments"
+    ],
+    [
+     "get",
+     "/admin/comments"
+    ],
+    [
+     "patch",
+     "/admin/comments/{comment_id}/visibility"
+    ],
+    [
+     "delete",
+     "/admin/comments/{comment_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/evaluation.py": {
+   "lines": 79,
+   "definitions": [
+    "EvaluationResponse",
+    "trigger_quality_evaluation",
+    "get_article_quality_status"
+   ],
+   "routes": [
+    [
+     "post",
+     "/{article_id}"
+    ],
+    [
+     "get",
+     "/{article_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/health.py": {
+   "lines": 51,
+   "definitions": [
+    "SystemHealthResponse",
+    "get_system_health",
+    "liveness_probe",
+    "get_llm_health",
+    "get_db_health"
+   ],
+   "routes": [
+    [
+     "get",
+     "/live"
+    ],
+    [
+     "get",
+     "/llm"
+    ],
+    [
+     "get",
+     "/db"
+    ]
+   ],
+   "settings": [
+    "APP_ENV",
+    "APP_NAME"
+   ]
+  },
+  "app/api/routes/images.py": {
+   "lines": 111,
+   "definitions": [
+    "ImageAssetResponse",
+    "trigger_image_discovery",
+    "get_article_images",
+    "Config"
+   ],
+   "routes": [
+    [
+     "post",
+     "/discover/{article_id}"
+    ],
+    [
+     "get",
+     "/article/{article_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/publishing.py": {
+   "lines": 283,
+   "definitions": [
+    "PublishResponse",
+    "BatchPublishResponse",
+    "BatchPublishSelectedRequest",
+    "PublishingJobItem",
+    "publish_single_article",
+    "unpublish_single_article",
+    "publish_pending_articles",
+    "publish_selected_articles",
+    "list_publishing_jobs",
+    "get_published_feed",
+    "get_single_published_post",
+    "get_cache_telemetry",
+    "flush_cache",
+    "_load_post"
+   ],
+   "routes": [
+    [
+     "post",
+     "/{article_id}"
+    ],
+    [
+     "post",
+     "/unpublish/{article_id}"
+    ],
+    [
+     "post",
+     "/batch/run"
+    ],
+    [
+     "post",
+     "/batch/selected"
+    ],
+    [
+     "get",
+     "/jobs"
+    ],
+    [
+     "get",
+     "/feed"
+    ],
+    [
+     "get",
+     "/post/{slug}"
+    ],
+    [
+     "get",
+     "/cache/stats"
+    ],
+    [
+     "post",
+     "/cache/flush"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/research.py": {
+   "lines": 96,
+   "definitions": [
+    "ResearchSourceResponse",
+    "ResearchExecutionResponse",
+    "trigger_topic_research",
+    "get_topic_sources",
+    "Config"
+   ],
+   "routes": [
+    [
+     "post",
+     "/{topic_id}"
+    ],
+    [
+     "get",
+     "/{topic_id}/sources"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/seo.py": {
+   "lines": 87,
+   "definitions": [
+    "SEOResponse",
+    "trigger_seo_optimization",
+    "get_article_seo"
+   ],
+   "routes": [
+    [
+     "post",
+     "/optimize/{article_id}"
+    ],
+    [
+     "get",
+     "/{article_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/topics.py": {
+   "lines": 215,
+   "definitions": [
+    "DiscoverRequest",
+    "TopicItemResponse",
+    "RejectionItem",
+    "DiscoverResponse",
+    "get_discovery_metadata",
+    "trigger_topic_discovery",
+    "get_topics",
+    "get_topic_by_id",
+    "Config"
+   ],
+   "routes": [
+    [
+     "get",
+     "/metadata"
+    ],
+    [
+     "post",
+     "/discover"
+    ],
+    [
+     "get",
+     "/{topic_id}"
+    ]
+   ],
+   "settings": []
+  },
+  "app/api/routes/workflow.py": {
+   "lines": 165,
+   "definitions": [
+    "WorkflowRunRequest",
+    "WorkflowRunResponse",
+    "execute_workflow",
+    "get_workflow_stages"
+   ],
+   "routes": [
+    [
+     "post",
+     "/run"
+    ],
+    [
+     "get",
+     "/stages"
+    ]
+   ],
+   "settings": []
+  },
+  "app/config.py": {
+   "lines": 136,
+   "definitions": [
+    "Settings",
+    "get_settings",
+    "parse_debug",
+    "sanitize_database_url",
+    "cors_origins_list",
+    "cookie_secure_flag"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/__init__.py": {
+   "lines": 29,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/base.py": {
+   "lines": 10,
+   "definitions": [
+    "Base"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/init_db.py": {
+   "lines": 97,
+   "definitions": [
+    "init_db"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/models.py": {
+   "lines": 294,
+   "definitions": [
+    "Destination",
+    "SystemSetting",
+    "Topic",
+    "Article",
+    "ResearchSource",
+    "ImageAsset",
+    "PublishingJob",
+    "ArticleComment",
+    "TrafficEvent",
+    "ReaderUser",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__",
+    "__repr__"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/database/session.py": {
+   "lines": 128,
+   "definitions": [
+    "ensure_database_exists",
+    "get_db",
+    "check_db_connection"
+   ],
+   "routes": [],
+   "settings": [
+    "DATABASE_URL",
+    "DB_ECHO",
+    "DB_MAX_OVERFLOW",
+    "DB_POOL_SIZE"
+   ]
+  },
+  "app/database/topic_store.py": {
+   "lines": 118,
+   "definitions": [
+    "slugify_text",
+    "generate_canonical_key",
+    "save_topic_if_unique",
+    "list_topics",
+    "update_topic_status"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/duplicate_check.py": {
+   "lines": 153,
+   "definitions": [
+    "tokenize_text",
+    "calculate_jaccard_similarity",
+    "check_level1_canonical_duplicate",
+    "check_level2_semantic_duplicate",
+    "evaluate_and_persist_topic"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/image_search.py": {
+   "lines": 124,
+   "definitions": [
+    "discover_and_attach_images",
+    "backfill_missing_images"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/quality_check.py": {
+   "lines": 137,
+   "definitions": [
+    "evaluate_and_route_article"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/research.py": {
+   "lines": 102,
+   "definitions": [
+    "conduct_topic_research"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/seo.py": {
+   "lines": 80,
+   "definitions": [
+    "ensure_unique_slug",
+    "optimize_article_seo"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/nodes/writer.py": {
+   "lines": 135,
+   "definitions": [
+    "write_article_for_topic"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/state.py": {
+   "lines": 67,
+   "definitions": [
+    "GlobeTrotterState"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/graph/workflow.py": {
+   "lines": 688,
+   "definitions": [
+    "discover_node",
+    "deduplicate_node",
+    "research_node",
+    "writer_node",
+    "seo_node",
+    "image_node",
+    "quality_node",
+    "revision_node",
+    "route_after_deduplication",
+    "route_after_quality_check",
+    "build_globetrotter_workflow",
+    "run_globetrotter_pipeline"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/llm.py": {
+   "lines": 88,
+   "definitions": [
+    "get_chat_llm",
+    "check_llm_connection"
+   ],
+   "routes": [],
+   "settings": [
+    "LLM_MAX_TOKENS",
+    "LLM_TEMPERATURE",
+    "LLM_TIMEOUT",
+    "NVIDIA_API_KEY",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_MODEL_NAME"
+   ]
+  },
+  "app/main.py": {
+   "lines": 477,
+   "definitions": [
+    "lifespan",
+    "create_app",
+    "_api_status_payload",
+    "api_info",
+    "track_ai_crawler_fetches",
+    "_resolve_static",
+    "serve_robots",
+    "serve_sitemap",
+    "serve_news_sitemap",
+    "serve_rss",
+    "serve_llms_txt",
+    "serve_llms_full_txt",
+    "serve_favicon",
+    "serve_brand_asset",
+    "serve_favicon_ico",
+    "serve_manifest",
+    "serve_icons",
+    "root",
+    "serve_react_app"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_ENV",
+    "APP_NAME",
+    "DEBUG",
+    "HOST",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_MODEL_NAME",
+    "PORT",
+    "SITE_URL"
+   ]
+  },
+  "app/services/cache_service.py": {
+   "lines": 288,
+   "definitions": [
+    "HighConcurrencyCache",
+    "__init__",
+    "_get_flight_lock",
+    "compute_etag",
+    "get",
+    "set",
+    "get_json",
+    "get_response_bytes",
+    "get_or_load_response",
+    "get_or_set",
+    "invalidate",
+    "invalidate_prefix",
+    "bump_shared_epoch",
+    "sync_shared_epoch",
+    "get_stats"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/discovery_service.py": {
+   "lines": 244,
+   "definitions": [
+    "TopicProposal",
+    "TopicDiscoveryBatch",
+    "reserve_destination",
+    "get_recent_destinations",
+    "clean_json_response",
+    "get_next_balanced_region_and_category",
+    "discover_topics"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/evaluator_service.py": {
+   "lines": 246,
+   "definitions": [
+    "QualityEvaluationResult",
+    "clean_json_response",
+    "evaluate_article_quality",
+    "revise_article_content"
+   ],
+   "routes": [],
+   "settings": [
+    "DEFAULT_QUALITY_THRESHOLD"
+   ]
+  },
+  "app/services/image_service.py": {
+   "lines": 495,
+   "definitions": [
+    "DiscoveredImage",
+    "is_license_permitted",
+    "clean_html",
+    "search_wikimedia_commons",
+    "search_unsplash",
+    "search_pexels",
+    "search_openverse",
+    "_build_query_cascade",
+    "search_duckduckgo_images",
+    "discover_article_images",
+    "_add_candidate"
+   ],
+   "routes": [],
+   "settings": [
+    "PEXELS_API_KEY",
+    "UNSPLASH_ACCESS_KEY"
+   ]
+  },
+  "app/services/indexnow_service.py": {
+   "lines": 46,
+   "definitions": [
+    "get_indexnow_key",
+    "ping_indexnow",
+    "_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/newsletter_service.py": {
+   "lines": 277,
+   "definitions": [
+    "ensure_newsletter_table",
+    "_get_latest_headlines",
+    "_build_email_message",
+    "_open_smtp",
+    "subscribe_user",
+    "send_digest_to_all",
+    "unsubscribe_by_token",
+    "_send_welcome",
+    "_batch_send"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/publisher_service.py": {
+   "lines": 464,
+   "definitions": [
+    "resolve_region",
+    "generate_idempotency_key",
+    "format_blog_payload",
+    "publish_article",
+    "publish_all_pending",
+    "get_public_feed",
+    "get_single_published_post_data",
+    "unpublish_article",
+    "_fetch_from_db",
+    "_fetch_from_db"
+   ],
+   "routes": [],
+   "settings": [
+    "SITE_URL"
+   ]
+  },
+  "app/services/research_service.py": {
+   "lines": 719,
+   "definitions": [
+    "RawSource",
+    "StructuredEvidence",
+    "_extract_ddg_links",
+    "_parse_ddg_matches",
+    "search_duckduckgo",
+    "search_tavily",
+    "search_wikipedia_summary",
+    "search_wikipedia_articles",
+    "search_wikivoyage",
+    "search_geoapify_places",
+    "search_rest_country",
+    "search_google_news_rss",
+    "search_gdelt_travel",
+    "gather_multi_source_data",
+    "clean_json_response",
+    "synthesize_factual_evidence",
+    "_add_sources"
+   ],
+   "routes": [],
+   "settings": [
+    "GEOAPIFY_API_KEY",
+    "TAVILY_API_KEY",
+    "TAVILY_SEARCH_DEPTH"
+   ]
+  },
+  "app/services/scheduler_service.py": {
+   "lines": 565,
+   "definitions": [
+    "_pid_is_alive",
+    "_parse_iso",
+    "AutomationManager",
+    "__init__",
+    "_is_running",
+    "_is_running",
+    "_default_state",
+    "_read_state",
+    "_mutate_state",
+    "add_log",
+    "get_status",
+    "execute_single_autonomous_iteration",
+    "_worker_loop",
+    "ensure_running_on_startup",
+    "release_leadership_on_shutdown",
+    "start",
+    "stop",
+    "_mark_run_start",
+    "_sleep_checking_state",
+    "_try_claim",
+    "_release_only",
+    "_activate",
+    "_deactivate",
+    "_release_owner"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_ENV",
+    "AUTO_START_AUTOMATION"
+   ]
+  },
+  "app/services/seo_service.py": {
+   "lines": 134,
+   "definitions": [
+    "SEOMetadata",
+    "clean_json_response",
+    "clean_slug",
+    "generate_seo_metadata"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/services/writer_service.py": {
+   "lines": 260,
+   "definitions": [
+    "SectionOutline",
+    "ArticleOutline",
+    "GeneratedArticleData",
+    "count_words",
+    "slugify_title",
+    "clean_json_response",
+    "generate_article_outline",
+    "generate_full_article_markdown"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/__init__.py": {
+   "lines": 3,
+   "definitions": [],
+   "routes": [],
+   "settings": []
+  },
+  "app/utils/logging.py": {
+   "lines": 31,
+   "definitions": [
+    "setup_logger"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "deploy.sh": {
+   "lines": 130,
+   "api": [
+    "/api/v1/health/live"
+   ]
+  },
+  "docker-compose.production.yml": {
+   "lines": 52,
+   "api": [
+    "/api/v1/health/live"
+   ]
+  },
+  "frontend/README.md": {
+   "lines": 16,
+   "api": []
+  },
+  "frontend/index.html": {
+   "lines": 72,
+   "api": []
+  },
+  "frontend/src/App.jsx": {
+   "lines": 828,
+   "api": []
+  },
+  "frontend/src/admin/AdminShell.jsx": {
+   "lines": 452,
+   "api": []
+  },
+  "frontend/src/admin/api/adminMockService.js": {
+   "lines": 252,
+   "api": []
+  },
+  "frontend/src/admin/pages/AnalyticsPage.jsx": {
+   "lines": 310,
+   "api": []
+  },
+  "frontend/src/admin/pages/ArticlesPage.jsx": {
+   "lines": 497,
+   "api": []
+  },
+  "frontend/src/admin/pages/CategoriesPage.jsx": {
+   "lines": 190,
+   "api": []
+  },
+  "frontend/src/admin/pages/DashboardPage.jsx": {
+   "lines": 346,
+   "api": [
+    "/api/v1/admin-ops/settings"
+   ]
+  },
+  "frontend/src/admin/pages/GeneratePage.jsx": {
+   "lines": 188,
+   "api": []
+  },
+  "frontend/src/admin/pages/MediaPage.jsx": {
+   "lines": 28,
+   "api": []
+  },
+  "frontend/src/admin/pages/PipelinePage.jsx": {
+   "lines": 209,
+   "api": []
+  },
+  "frontend/src/admin/pages/SettingsPage.jsx": {
+   "lines": 451,
+   "api": [
+    "/api/v1/admin-ops/settings",
+    "/api/v1/admin-ops/settings/ad-image",
+    "/api/v1/admin-ops/settings/smtp-test",
+    "/api/v1/auth/newsletter/send-digest"
+   ]
+  },
+  "frontend/src/admin/pages/SourceRequestsPage.jsx": {
+   "lines": 246,
+   "api": [
+    "/api/v1/admin-ops/source-requests",
+    "/api/v1/admin-ops/source-requests/"
+   ]
+  },
+  "frontend/src/admin/pages/UsersPage.jsx": {
+   "lines": 211,
+   "api": [
+    "/api/v1/admin-ops/users",
+    "/api/v1/admin-ops/users/",
+    "/api/v1/admin-ops/users/invite"
+   ]
+  },
+  "frontend/src/components/AdBanner.jsx": {
+   "lines": 55,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/AdminDashboard.jsx": {
+   "lines": 420,
+   "api": []
+  },
+  "frontend/src/components/AdminLoginView.jsx": {
+   "lines": 246,
+   "api": []
+  },
+  "frontend/src/components/AdminNavbar.jsx": {
+   "lines": 191,
+   "api": []
+  },
+  "frontend/src/components/ArticleCard.jsx": {
+   "lines": 158,
+   "api": []
+  },
+  "frontend/src/components/ArticleDetailPage.jsx": {
+   "lines": 899,
+   "api": []
+  },
+  "frontend/src/components/BookmarksDrawer.jsx": {
+   "lines": 110,
+   "api": []
+  },
+  "frontend/src/components/BrandLoader.jsx": {
+   "lines": 10,
+   "api": []
+  },
+  "frontend/src/components/CookieConsentBanner.jsx": {
+   "lines": 42,
+   "api": []
+  },
+  "frontend/src/components/EditorialGrid.jsx": {
+   "lines": 54,
+   "api": []
+  },
+  "frontend/src/components/Footer.jsx": {
+   "lines": 357,
+   "api": [
+    "/api/v1/admin-ops/public/site-config",
+    "/api/v1/auth/contact"
+   ]
+  },
+  "frontend/src/components/Header.jsx": {
+   "lines": 416,
+   "api": []
+  },
+  "frontend/src/components/HeroSection.jsx": {
+   "lines": 115,
+   "api": []
+  },
+  "frontend/src/components/MarkdownArticle.jsx": {
+   "lines": 194,
+   "api": []
+  },
+  "frontend/src/components/PostEngagementBar.jsx": {
+   "lines": 310,
+   "api": [
+    "/api/v1/admin-ops/public/site-config"
+   ]
+  },
+  "frontend/src/components/PrivacyPolicyModal.jsx": {
+   "lines": 105,
+   "api": []
+  },
+  "frontend/src/components/PrivacyPolicyPage.jsx": {
+   "lines": 93,
+   "api": []
+  },
+  "frontend/src/components/ReaderLoginModal.jsx": {
+   "lines": 170,
+   "api": []
+  },
+  "frontend/src/components/RequestSourcePage.jsx": {
+   "lines": 133,
+   "api": [
+    "/api/v1/admin-ops/public/source-request"
+   ]
+  },
+  "frontend/src/components/ScrollToTop.jsx": {
+   "lines": 31,
+   "api": []
+  },
+  "frontend/src/components/States.jsx": {
+   "lines": 102,
+   "api": []
+  },
+  "frontend/src/components/TrustPage.jsx": {
+   "lines": 102,
+   "api": []
+  },
+  "frontend/src/components/WorkflowTrigger.jsx": {
+   "lines": 307,
+   "api": []
+  },
+  "frontend/src/components/console/Gauge.jsx": {
+   "lines": 108,
+   "api": []
+  },
+  "frontend/src/components/console/Keycap.jsx": {
+   "lines": 43,
+   "api": []
+  },
+  "frontend/src/components/console/LedLamp.jsx": {
+   "lines": 58,
+   "api": []
+  },
+  "frontend/src/components/console/Odometer.jsx": {
+   "lines": 77,
+   "api": []
+  },
+  "frontend/src/components/console/ScopeChart.jsx": {
+   "lines": 117,
+   "api": []
+  },
+  "frontend/src/components/console/SiteKnob.jsx": {
+   "lines": 138,
+   "api": []
+  },
+  "frontend/src/components/console/ToggleSwitch.jsx": {
+   "lines": 55,
+   "api": []
+  },
+  "frontend/src/index.css": {
+   "lines": 120,
+   "api": []
+  },
+  "frontend/src/lib/article.js": {
+   "lines": 43,
+   "api": []
+  },
+  "frontend/src/main.jsx": {
+   "lines": 11,
+   "api": []
+  },
+  "frontend/src/services/api.js": {
+   "lines": 357,
+   "api": []
+  },
+  "frontend/src/styles/skeuoConsole.css": {
+   "lines": 202,
+   "api": []
+  },
+  "frontend/src/styles/world-tourist.css": {
+   "lines": 7,
+   "api": []
+  },
+  "frontend/src/utils/categories.js": {
+   "lines": 117,
+   "api": []
+  },
+  "frontend/src/utils/editorial.js": {
+   "lines": 102,
+   "api": []
+  },
+  "frontend/src/utils/geoRegions.js": {
+   "lines": 311,
+   "api": []
+  },
+  "frontend/src/views/AdminPortal.jsx": {
+   "lines": 297,
+   "api": []
+  },
+  "frontend/src/views/HomeView.jsx": {
+   "lines": 280,
+   "api": []
+  },
+  "frontend/src/views/StoriesArchive.jsx": {
+   "lines": 93,
+   "api": []
+  },
+  "frontend/vite.config.js": {
+   "lines": 40,
+   "api": []
+  },
+  "generate_backend_pdf.py": {
+   "lines": 404,
+   "definitions": [
+    "NumberedCanvas",
+    "build_pdf",
+    "__init__",
+    "showPage",
+    "save",
+    "draw_page_number"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "generate_cache_service_pdf.py": {
+   "lines": 317,
+   "definitions": [
+    "NumberedCanvas",
+    "build_cache_pdf",
+    "__init__",
+    "showPage",
+    "save",
+    "draw_page_number"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "run_automation.py": {
+   "lines": 100,
+   "definitions": [
+    "print_banner",
+    "main"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "start_app.py": {
+   "lines": 190,
+   "definitions": [
+    "_find_npm",
+    "_stream_output",
+    "_wait_for_backend",
+    "_terminate_tree",
+    "main",
+    "_handle_sig"
+   ],
+   "routes": [],
+   "settings": [
+    "APP_NAME",
+    "HOST",
+    "PORT"
+   ]
+  },
+  "test_add_south_asia.py": {
+   "lines": 65,
+   "definitions": [
+    "generate_south_asia_mountain_story"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_admin_auth.py": {
+   "lines": 101,
+   "definitions": [
+    "run_auth_diagnostics"
+   ],
+   "routes": [],
+   "settings": [
+    "ADMIN_PASSWORD",
+    "ADMIN_USERNAME",
+    "JWT_SECRET_KEY"
+   ]
+  },
+  "test_automation.py": {
+   "lines": 132,
+   "definitions": [
+    "run_automation_diagnostics"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_combinatorial_filters.py": {
+   "lines": 84,
+   "definitions": [
+    "run_filter_tests"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_combinatorial_three_filters.py": {
+   "lines": 91,
+   "definitions": [
+    "test_combinatorial"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_concurrency.py": {
+   "lines": 152,
+   "definitions": [
+    "run_concurrent_load_test",
+    "run_concurrency_diagnostics",
+    "fetch_feed",
+    "run_benchmark"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_db.py": {
+   "lines": 133,
+   "definitions": [
+    "run_db_diagnostic"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_discovery.py": {
+   "lines": 167,
+   "definitions": [
+    "run_discovery_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_dual_frontend.py": {
+   "lines": 88,
+   "definitions": [
+    "test_dual_frontend_architecture"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_evaluator.py": {
+   "lines": 126,
+   "definitions": [
+    "run_evaluation_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_frontend.py": {
+   "lines": 79,
+   "definitions": [
+    "run_frontend_diagnostics"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_images.py": {
+   "lines": 110,
+   "definitions": [
+    "run_image_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_nim.py": {
+   "lines": 67,
+   "definitions": [
+    "run_nim_test"
+   ],
+   "routes": [],
+   "settings": [
+    "NVIDIA_API_KEY",
+    "NVIDIA_BASE_URL",
+    "NVIDIA_MODEL_NAME"
+   ]
+  },
+  "test_publisher.py": {
+   "lines": 149,
+   "definitions": [
+    "run_publisher_diagnostics"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_research.py": {
+   "lines": 110,
+   "definitions": [
+    "run_research_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_seo.py": {
+   "lines": 109,
+   "definitions": [
+    "run_seo_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_workflow.py": {
+   "lines": 218,
+   "definitions": [
+    "run_langgraph_diagnostics"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "test_writer.py": {
+   "lines": 112,
+   "definitions": [
+    "run_writer_test"
+   ],
+   "routes": [],
+   "settings": []
+  },
+  "workflow.md": {
+   "lines": 57,
+   "api": []
+  },
+  "workflow_graph_artifact.md": {
+   "lines": 57,
+   "api": []
+  }
+ }
+}

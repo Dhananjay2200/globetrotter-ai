@@ -40,10 +40,11 @@ def _ensure_tables() -> None:
     global _TABLES_READY
     if _TABLES_READY:
         return
+    key_type = "INTEGER" if engine.dialect.name == "sqlite" else "SERIAL"
     with engine.begin() as conn:
-        conn.execute(text("""
+        conn.execute(text(f"""
             CREATE TABLE IF NOT EXISTS admin_source_requests (
-                id SERIAL PRIMARY KEY,
+                id {key_type} PRIMARY KEY,
                 requester_name VARCHAR(160) DEFAULT '',
                 requester_email VARCHAR(255) DEFAULT '',
                 article_id INTEGER NULL,
@@ -59,16 +60,16 @@ def _ensure_tables() -> None:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        conn.execute(text("""
+        conn.execute(text(f"""
             CREATE TABLE IF NOT EXISTS admin_platform_settings (
                 id INTEGER PRIMARY KEY,
                 settings_json TEXT NOT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        conn.execute(text("""
+        conn.execute(text(f"""
             CREATE TABLE IF NOT EXISTS admin_team_users (
-                id SERIAL PRIMARY KEY,
+                id {key_type} PRIMARY KEY,
                 name VARCHAR(160) NOT NULL,
                 email VARCHAR(255) UNIQUE NOT NULL,
                 role VARCHAR(32) NOT NULL DEFAULT 'Editor',
@@ -80,9 +81,9 @@ def _ensure_tables() -> None:
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        conn.execute(text("""
+        conn.execute(text(f"""
             CREATE TABLE IF NOT EXISTS admin_login_history (
-                id SERIAL PRIMARY KEY,
+                id {key_type} PRIMARY KEY,
                 user_email VARCHAR(255) NOT NULL,
                 role VARCHAR(32) DEFAULT 'Owner',
                 ip_address VARCHAR(128) DEFAULT '',
@@ -208,7 +209,7 @@ def _seed_initial_users(db) -> None:
     count = db.execute(text("SELECT COUNT(*) FROM admin_team_users")).scalar() or 0
     if count == 0:
         s = get_settings()
-        owner_email = f"{(s.ADMIN_USERNAME or 'admin').strip()}@worldtourism.in"
+        owner_email = s.ADMIN_EMAIL.strip() or f"{(s.ADMIN_USERNAME or 'admin').strip()}@worldtourism.in"
         secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
         db.execute(
             text("""
@@ -216,13 +217,6 @@ def _seed_initial_users(db) -> None:
                 VALUES (:name, :email, 'Owner', FALSE, TRUE, :secret, 'active', CURRENT_TIMESTAMP)
             """),
             {"name": s.ADMIN_USERNAME or "Admin", "email": owner_email, "secret": secret},
-        )
-        db.execute(
-            text("""
-                INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
-                VALUES (:email, 'Owner', '127.0.0.1', 'Admin Portal', 'password', TRUE)
-            """),
-            {"email": owner_email},
         )
         db.commit()
 
@@ -378,22 +372,16 @@ def create_source_request(payload: SourceRequestCreate, _admin: str = Depends(re
 
 
 def _send_smtp_mail(to_email: str, subject: str, body: str) -> Dict[str, Any]:
-    host = (os.getenv("SMTP_HOST", "") or "").strip()
-    if not host:
-        return {"emailed": False, "note": "SMTP not configured; response recorded in audit log."}
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = os.getenv("SMTP_FROM_EMAIL", "") or os.getenv("SMTP_USERNAME", "") or "noreply@worldtourism.in"
-    msg["To"] = to_email
-    msg.set_content(body)
-    port = int(os.getenv("SMTP_PORT", "587") or 587)
-    with smtplib.SMTP(host, port, timeout=15) as server:
-        if os.getenv("SMTP_USE_TLS", "true").lower() in ("1", "true", "yes"):
-            server.starttls()
-        if os.getenv("SMTP_USERNAME", "") and os.getenv("SMTP_PASSWORD", ""):
-            server.login(os.getenv("SMTP_USERNAME", ""), os.getenv("SMTP_PASSWORD", ""))
+    from app.services.newsletter_service import _open_smtp
+    server, sender = _open_smtp()
+    if not server:
+        return {"emailed":False, "note":"SMTP is not configured."}
+    with server:
+        msg = EmailMessage()
+        msg["Subject"], msg["From"], msg["To"] = subject, sender, to_email
+        msg.set_content(body)
         server.send_message(msg)
-    return {"emailed": True, "note": f"Sources emailed to {to_email}."}
+    return {"emailed":True, "note":"Email sent."}
 
 
 @router.post("/source-requests/{req_id}/send-email")
@@ -411,17 +399,17 @@ def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: 
             try:
                 mail_status = _send_smtp_mail(to_email, subject, payload.body)
             except Exception as exc:
-                mail_status = {"emailed": False, "note": f"Saved in log (SMTP error: {exc})"}
+                mail_status = {"emailed": False, "note":"Delivery failed. Check SMTP configuration."}
         db.execute(
             text("""
                 UPDATE admin_source_requests
-                SET status = 'sent', sent_email_body = :body, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
+                SET status = :delivery, sent_email_body = :body, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id
             """),
-            {"id": req_id, "body": payload.body, "admin": admin_user},
+            {"id": req_id, "body": payload.body, "admin": admin_user, "delivery":"sent" if mail_status["emailed"] else "pending"},
         )
         db.commit()
-        return {"status": "sent", **mail_status}
+        return {"status": "sent" if mail_status["emailed"] else "pending", **mail_status}
     finally:
         db.close()
 
@@ -438,14 +426,21 @@ def reject_source_request(req_id: int, payload: RejectRequestPayload, admin_user
                 UPDATE admin_source_requests
                 SET status = 'rejected', rejection_reason = :reason, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id
-                RETURNING id
+                RETURNING id, requester_email
             """),
             {"id": req_id, "reason": payload.reason.strip(), "admin": admin_user},
         ).first()
         if not res:
             raise HTTPException(status_code=404, detail="Source request not found")
         db.commit()
-        return {"status": "rejected"}
+        emailed = False
+        if res.requester_email:
+            try:
+                emailed = _send_smtp_mail(res.requester_email, "World Tourism source request",
+                    "We could not fulfill your source request.\n\n" + payload.reason.strip())["emailed"]
+            except Exception:
+                emailed = False
+        return {"status": "rejected", "emailed": emailed}
     finally:
         db.close()
 
@@ -607,6 +602,7 @@ def test_smtp_connection(payload: Dict[str, Any], _admin: str = Depends(require_
 
 
 class InviteUserPayload(BaseModel):
+    username: str = ""
     email: str
     name: str = ""
     role: str = "Editor"
@@ -634,7 +630,9 @@ def list_admin_users(_admin: str = Depends(require_admin)):
             SELECT id, user_email, role, ip_address, user_agent, method, success, created_at
             FROM admin_login_history ORDER BY id DESC LIMIT 50
         """)).mappings().all()
-        return {"users": [dict(u) for u in users], "login_history": [dict(h) for h in history]}
+        from app.database.models import DeskLogin
+        handles = {item.user_id:item.username for item in db.query(DeskLogin)}
+        return {"users": [dict(u, username=handles.get(u.id)) for u in users], "login_history": [dict(h) for h in history]}
     finally:
         db.close()
 
@@ -661,6 +659,9 @@ def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: 
             """),
             {"name": name, "email": email, "role": role, "treq": totp_required, "secret": secret},
         ).mappings().first()
+        if payload.username.strip():
+            from app.services.desk_login import bind
+            bind(db, row["id"], payload.username)
         db.execute(
             text("""
                 INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
@@ -672,6 +673,25 @@ def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: 
         return {"user": dict(row)}
     finally:
         db.close()
+
+
+class LoginBinding(BaseModel):
+    username: str
+
+
+@router.put("/users/{user_id}/login")
+def assign_username(user_id: int, payload: LoginBinding, _admin: str = Depends(require_admin)):
+    from app.database.models import DeskLogin
+    from app.services.desk_login import bind
+    _ensure_tables()
+    with SessionLocal() as db:
+        if not db.execute(text("SELECT id FROM admin_team_users WHERE id=:id"), {"id":user_id}).first():
+            raise HTTPException(404, "Member unavailable.")
+        db.query(DeskLogin).filter_by(user_id=user_id).delete()
+        if payload.username.strip():
+            bind(db, user_id, payload.username)
+        db.commit()
+    return {"saved": True}
 
 
 @router.patch("/users/{user_id}/role")
@@ -746,6 +766,8 @@ def delete_admin_user(user_id: int, _admin: str = Depends(require_admin)):
     _ensure_tables()
     db = SessionLocal()
     try:
+        from app.database.models import DeskLogin
+        db.query(DeskLogin).filter_by(user_id=user_id).delete()
         db.execute(text("DELETE FROM admin_team_users WHERE id = :id"), {"id": user_id})
         db.commit()
         return {"deleted": True}

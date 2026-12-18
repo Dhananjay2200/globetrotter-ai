@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 export default function GeneratePage({ categories = [], onRefresh }) {
   const [brief, setBrief] = useState('');
   const [category, setCategory] = useState(categories[0] || 'Hidden Gems & Unexplored Places');
-  const [mode, setMode] = useState('publish'); // 'publish' | 'buffer' | 'draft'
+  const [mode, setMode] = useState('buffer'); // 'publish' | 'buffer' | 'draft'
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState(null);
@@ -22,12 +22,13 @@ export default function GeneratePage({ categories = [], onRefresh }) {
     setResult(null);
     setProgress(25);
 
+    let timer;
     try {
-      const timer = setInterval(() => setProgress((p) => Math.min(90, p + 15)), 700);
-      const res = await api.runWorkflow({
+      timer = setInterval(() => setProgress((p) => Math.min(90, p + 15)), 700);
+      const res = await api.queueGuide({
         destination: brief.trim(),
         category,
-        auto_publish: mode === 'publish',
+        mode,
       });
       clearInterval(timer);
       setProgress(100);
@@ -43,6 +44,7 @@ export default function GeneratePage({ categories = [], onRefresh }) {
         setError(raw || 'Generation failed. Check LLM/API logs.');
       }
     } finally {
+      clearInterval(timer);
       setRunning(false);
     }
   };
@@ -61,10 +63,10 @@ export default function GeneratePage({ categories = [], onRefresh }) {
     let done = 0;
     try {
       for (const line of lines) {
-        await api.runWorkflow({
+        await api.queueGuide({
           destination: line,
           category,
-          auto_publish: mode === 'publish',
+          mode,
         });
         done += 1;
         setBulkStatus(`Generated ${done} / ${lines.length} briefs…`);
@@ -124,7 +126,7 @@ export default function GeneratePage({ categories = [], onRefresh }) {
               onChange={(e) => setMode(e.target.value)}
               className="h-11 w-full rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 text-sm outline-none"
             >
-              <option value="publish">Publish now</option>
+              <option value="publish">Publish if quality passes</option>
               <option value="buffer">Add to buffer (Ready)</option>
               <option value="draft">Save as draft</option>
             </select>
@@ -156,7 +158,7 @@ export default function GeneratePage({ categories = [], onRefresh }) {
         {result && (
           <div className="rounded-[14px] border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-900 space-y-1">
             <p className="font-bold flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> Generated: {result.title || result.article_title || 'Article ready'}
+              <CheckCircle2 className="w-4 h-4" /> {result.status} &middot; {result.title || result.article_title || 'Article ready'}
             </p>
             {result.quality_score != null && <p>Quality Gate Score: {result.quality_score}/10</p>}
           </div>

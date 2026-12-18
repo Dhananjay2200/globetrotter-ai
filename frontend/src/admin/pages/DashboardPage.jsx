@@ -15,7 +15,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Activity, AlertTriangle, CheckCircle2, Clock, Cpu, Eye, Key, Layers } from 'lucide-react';
-import { adminMockService } from '../api/adminMockService';
+import { desk, useDesk } from '../api/useDesk';
 
 const DONUT_COLORS = ['#0E7C7B', '#3CC4BF', '#F26B3A', '#38BDF8', '#8BA5A4'];
 
@@ -59,29 +59,21 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
 });
 
 export default React.memo(function DashboardPage({ articles = [], trafficData = null, automationStatus = null }) {
-  const extra = useMemo(() => adminMockService.getDashboardExtra(articles), [articles]);
+  const { data: metrics, error } = useDesk('metrics', 30000);
+  const extra = metrics ?? { hourlyPublish:[], passFailReasons:[], alerts:[], serverHealth:{} };
   const [envProviders, setEnvProviders] = useState([]);
+  const [check, setCheck] = useState('');
+  async function checkProviders() {
+    setCheck('Checking...');
+    try {
+      const result = await desk('providers', {method:'POST'});
+      setEnvProviders(result.providers);
+      setCheck('Checked ' + new Date(result.checked_at).toLocaleTimeString());
+    } catch (e) { setCheck(e.message); }
+  }
+  const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
 
-  useEffect(() => {
-    let active = true;
-    let tok = '';
-    try { tok = localStorage.getItem('globetrotter_admin_token') || ''; } catch {}
-    fetch('/api/v1/admin-ops/settings', {
-      headers: tok ? { Authorization: `Bearer ${tok}` } : {},
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && Array.isArray(d?.integrations_status)) {
-          setEnvProviders(d.integrations_status);
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  const healthyCount = envProviders.filter((p) => p.configured).length;
-
-  const publishedToday = useMemo(() => {
+  const loadedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     return articles.filter((a) => {
       if (a.status !== 'published' || !a.published_at) return false;
@@ -90,26 +82,27 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
     }).length;
   }, [articles]);
 
+  const publishedToday = automationStatus?.articles_generated_today ?? loadedToday;
   const readyBuffer = articles.filter((a) => a.status === 'quality_passed').length;
   const totalPublished = articles.filter((a) => a.status === 'published').length;
   const passRate = articles.length
     ? Math.round(((totalPublished + readyBuffer) / articles.length) * 100)
-    : 86;
+    : 0;
 
   const visitorsToday = trafficData?.today_visits ?? trafficData?.summary?.total_visits ?? trafficData?.total_visits ?? 0;
   const totalVisitors = trafficData?.total_visits_all_time ?? trafficData?.total_visits ?? visitorsToday;
-  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 161;
+  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 0;
   const avgReadFmt = `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`;
 
   const kpis = [
     { label: 'Total articles written', value: articles.length.toLocaleString(), icon: CheckCircle2, tone: 'text-[var(--wt-teal)]' },
-    { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-emerald-600' },
+    { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? "?"}`, icon: CheckCircle2, tone: 'text-emerald-600' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
-    { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Pass rate (loaded)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
     { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[var(--wt-sunset)]' },
     { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--wt-teal)]' },
     { label: 'Total visitors', value: totalVisitors.toLocaleString(), icon: Eye, tone: 'text-emerald-600' },
-    { label: 'Live now', value: trafficData?.live_visitors ?? Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Active visits (5 min)', value: trafficData?.active_events ?? 'Unavailable', icon: Activity, tone: 'text-emerald-600' },
     { label: 'Avg read time', value: avgReadFmt, icon: Clock, tone: 'text-[var(--wt-teal)]' },
     { label: 'API keys healthy', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-emerald-600' },
   ];
@@ -122,24 +115,15 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
         visits: d.visits || d.count || 0,
       }));
     }
-    return Array.from({ length: 14 }, (_, i) => ({
-      date: `Day ${i + 1}`,
-      visits: 320 + Math.round(Math.sin(i / 2) * 90 + i * 24),
-    }));
+    return [];
   }, [trafficData]);
 
   const sourcesDonut = useMemo(() => {
     const sources = Array.isArray(trafficData?.sources) ? trafficData.sources : [];
     if (sources.length > 0) {
-      return sources.slice(0, 5).map((s) => ({ name: s.source_name || s.source || s.name || 'Direct', value: s.count || s.visits || 1 }));
+      return sources.slice(0, 5).map((s) => ({ name: s.source_name || s.source || s.name || 'Direct', value: s.count || s.visits || 0 }));
     }
-    return [
-      { name: 'Google Organic', value: 48 },
-      { name: 'Direct', value: 24 },
-      { name: 'AI Referrals', value: 14 },
-      { name: 'Social', value: 9 },
-      { name: 'Other', value: 5 },
-    ];
+    return [];
   }, [trafficData]);
 
   const topArticles = useMemo(
@@ -242,7 +226,7 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
         </div>
 
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-3">Quality Gate Breakdown (24h)</h2>
+          <h2 className="font-heading text-base font-bold mb-3">Article statuses (24h)</h2>
           <div className="space-y-3 text-xs">
             {extra.passFailReasons.map((r) => (
               <div key={r.reason} className="flex items-center justify-between rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 py-2.5">
@@ -260,6 +244,7 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
             <h2 className="font-heading text-base font-bold">Server Health</h2>
             <Cpu className="w-4 h-4 text-[var(--wt-teal)]" />
           </div>
+          {!metrics ? <p role="status">{error || "Loading server usage..."}</p> : (
           <div className="space-y-3 text-xs">
             <div>
               <div className="flex justify-between mb-1"><span>CPU Usage</span><span className="font-bold">{extra.serverHealth.cpuPct}%</span></div>
@@ -270,10 +255,11 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
               <div className="h-2 rounded-full bg-[var(--wt-mist)]"><div className="h-2 rounded-full bg-[var(--wt-teal)]" style={{ width: `${Math.round((extra.serverHealth.ramUsedGb / extra.serverHealth.ramTotalGb) * 100)}%` }} /></div>
             </div>
             <div>
-              <div className="flex justify-between mb-1"><span>NVMe Disk</span><span className="font-bold">{extra.serverHealth.diskPct}%</span></div>
+              <div className="flex justify-between mb-1"><span>Disk</span><span className="font-bold">{extra.serverHealth.diskPct}%</span></div>
               <div className="h-2 rounded-full bg-[var(--wt-mist)]"><div className="h-2 rounded-full bg-[var(--wt-sunset)]" style={{ width: `${extra.serverHealth.diskPct}%` }} /></div>
             </div>
           </div>
+          )}
 
           <div className="pt-2 border-t border-[var(--wt-line)]">
             <p className="text-xs font-bold mb-2">Latest Alerts</p>
@@ -317,6 +303,8 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
 
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
           <h2 className="font-heading text-base font-bold mb-3">API Key Health</h2>
+          <button className="text-sm underline" disabled={check==='Checking...'} onClick={checkProviders}>Check providers</button>
+          <p className="text-xs my-2">Checks can consume provider quota. {check}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -326,12 +314,12 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--wt-line)]">
-                {(envProviders.length ? envProviders : [{ name: 'Loading .env integrations...', configured: false }]).map((k) => (
+                {(envProviders.length ? envProviders : [{ name: 'Run a check to see provider status', configured: false }]).map((k) => (
                   <tr key={k.name}>
                     <td className="py-2.5 pr-3 font-semibold">{k.name}</td>
                     <td className="py-2.5 pl-2 text-right">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.configured ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
-                        {k.configured ? 'healthy' : 'not set'}
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
+                        {k.status || 'Unchecked'}
                       </span>
                     </td>
                   </tr>

@@ -9,9 +9,10 @@ Covers:
   6. PublishingJob
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import (
     Column,
+    LargeBinary,
     Integer,
     String,
     Text,
@@ -292,3 +293,51 @@ class ReaderUser(Base):
     name = Column(String(160), nullable=True)
     google_sub = Column(String(120), unique=True, nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ArticleTranslation(Base):
+    __tablename__ = "travel_article_translations"
+
+    article_id = Column(Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True)
+    language = Column(String(2), primary_key=True)
+    section = Column(String(8), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    payload = Column(Text, nullable=False)
+
+
+class TravelIllustration(Base):
+    __tablename__ = "travel_illustrations"
+    digest = Column(String(64), primary_key=True)
+    content = Column(LargeBinary, nullable=False)
+
+
+class DeskLogin(Base):
+    __tablename__ = "travel_desk_logins"
+    username = Column(String(64), primary_key=True)
+    user_id = Column(Integer, unique=True, nullable=False)
+    identity = Column(String(64), nullable=False)
+
+
+class DeskChallenge(Base):
+    __tablename__ = "travel_desk_challenges"
+    identity = Column(String(64), primary_key=True)
+    digest = Column(String(64), nullable=False)
+    expires = Column(Integer, nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+
+
+class GenerationJob(Base):
+    __tablename__ = "admin_generation_jobs"
+
+    id = Column(String(32), primary_key=True)
+    owner = Column(String(255), nullable=False)
+    active_key = Column(String(64), unique=True, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), index=True)
+    result = Column(Text, nullable=True)
+
+
+class TravelDecision(Base):
+    __tablename__ = "travel_duplicate_decisions"
+    id = Column(Integer, primary_key=True)
+    layer = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)

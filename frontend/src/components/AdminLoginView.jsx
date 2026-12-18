@@ -13,6 +13,8 @@ function formatCountdown(totalSec) {
 
 export default function AdminLoginView({ onLoginSuccess, onCancel }) {
   const [username, setUsername] = useState('');
+  const [masked, setMasked] = useState('');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -97,7 +99,11 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.login(username.trim(), password);
+      const data = await api.login(username.trim(), password, code);
+      if (data.status === 'email_required') {
+        setMasked(data.masked_email);
+        return;
+      }
       try {
         localStorage.removeItem(LOCKOUT_STORAGE_KEY);
       } catch {
@@ -206,6 +212,14 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
             </div>
           </div>
 
+          {masked && <div className="space-y-2 text-sm">
+            <label>Code sent to {masked}
+              <input value={code} required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+                className="w-full rounded-xl border p-3 mt-2" autoComplete="one-time-code"
+                onChange={e=>setCode(e.target.value)}/>
+            </label>
+            <button type="button" className="underline" onClick={()=>{setCode('');setMasked('');}}>Start again</button>
+          </div>}
           <button
             type="submit"
             disabled={loading || isLocked}
@@ -224,7 +238,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
             ) : (
               <span className="flex items-center space-x-2">
                 <Lock className="w-4 h-4" />
-                <span>Sign In to Admin Portal</span>
+                <span>{masked?'Verify email code':'Sign In to Admin Portal'}</span>
               </span>
             )}
           </button>

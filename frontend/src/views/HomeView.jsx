@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useGuideLanguage } from '../components/GuideLanguage';
+import { API_BASE } from '../services/api';
+import { useEffect, useMemo, useState } from "react";
 import { Calendar, Compass, Globe2, MapPin, Sparkles, Sun } from "lucide-react";
 import HeroSection from "../components/HeroSection";
 import EditorialGrid from "../components/EditorialGrid";
@@ -33,7 +35,21 @@ export default function HomeView({
 }) {
   const [activeContinent, setActiveContinent] = useState("Asia");
   const list = useMemo(() => articles.map(normalizeArticle), [articles]);
-  const [lead, ...rest] = list;
+  const { language, selector } = useGuideLanguage();
+  const [cache, setCache] = useState(null);
+  const ids = list.slice(0, Math.min(90, 5 + visibleCount)).map(a => a.articleId).filter(Boolean).join(',');
+  useEffect(() => {
+    if (language === 'en' || !ids) return;
+    const ctrl = new AbortController();
+    fetch(API_BASE + '/travel/translations/' + language + '?ids=' + encodeURIComponent(ids), { signal: ctrl.signal })
+      .then(r => r.ok ? r.json() : {})
+      .then(cards => { if (!ctrl.signal.aborted) setCache({language, ids, cards}); })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [language, ids]);
+  // Keep original travel metadata and English text for region and seasonal matching.
+  const [lead, ...rest] = cache?.language === language && cache.ids === ids
+    ? list.map(a => ({ ...a, ...cache.cards[a.articleId] })) : list;
   const top = rest.slice(0, 4);
   const grid = rest.slice(4, 4 + visibleCount);
   const hasMore = rest.length - 4 > visibleCount;
@@ -87,6 +103,10 @@ export default function HomeView({
 
   return (
     <>
+      {selector && <div className="wt-container flex flex-wrap items-center justify-end gap-3 py-3">
+        {language !== 'en' && <span className="text-xs">Open a guide to translate it. Saved translations appear here.</span>}
+        {selector}
+      </div>}
       <HeroSection lead={lead} top={top} isBookmarked={isBookmarked} {...handlers} />
       <EditorialGrid
         articles={grid}

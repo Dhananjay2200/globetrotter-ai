@@ -16,6 +16,9 @@ def test_dual_frontend_architecture():
     print(" GlobeTrotter AI - Dual Frontend & Admin/User Separation Test")
     print("=" * 65)
 
+    from app.config import get_settings
+    if get_settings().APP_ENV != "testing":
+        raise RuntimeError("Use a disposable test database with APP_ENV=testing.")
     with TestClient(app) as client:
         # 1. Test User and Admin SPA routes
         print("[*] Test 1: Testing SPA Routes for User and Admin Frontends...")
@@ -37,7 +40,13 @@ def test_dual_frontend_architecture():
         cache_stats = res_cache.json()
         print(f"    [+] In-Memory Cache Stats: {cache_stats['hit_ratio_percent']}% hit ratio, {cache_stats.get('total_cache_entries', 0)} keys")
 
-        res_flush = client.post("/api/v1/publish/cache/flush")
+        from app.api.routes.auth import generate_admin_token
+        from app.config import get_settings
+        cfg = get_settings()
+        assert cfg.APP_ENV == "testing", "Run this diagnostic against a disposable test database."
+        headers = {"Authorization":"Bearer "+generate_admin_token(cfg.ADMIN_USERNAME,cfg.JWT_SECRET_KEY)}
+        assert client.post("/api/v1/publish/cache/flush").status_code == 401
+        res_flush = client.post("/api/v1/publish/cache/flush", headers=headers)
         assert res_flush.status_code == 200
         print("    [+] Cache Flush Completed -> 0 keys in memory")
 
@@ -59,7 +68,7 @@ def test_dual_frontend_architecture():
             print("-" * 65)
             print("[*] Test 4: Testing Admin Unpublish & Republish Controls...")
             # Unpublish
-            res_unpub = client.post(f"/api/v1/publish/unpublish/{art_id}")
+            res_unpub = client.post(f"/api/v1/publish/unpublish/{art_id}", headers=headers)
             print(f"    [DEBUG] unpublish response: {res_unpub.status_code} -> {res_unpub.text}")
             assert res_unpub.status_code == 200, f"Unpublish failed: {res_unpub.text}"
             print(f"    [+] Admin Unpublish Action: Article ID {art_id} reverted to draft")
@@ -71,7 +80,7 @@ def test_dual_frontend_architecture():
             print(f"    [+] Cache Invalidation Verified: Public feed total is now {feed_after['total']}")
 
             # Re-publish
-            res_pub = client.post(f"/api/v1/publish/{art_id}")
+            res_pub = client.post(f"/api/v1/publish/{art_id}", headers=headers)
             assert res_pub.status_code == 200
             print(f"    [+] Admin Republish Action: Article ID {art_id} restored to published")
 

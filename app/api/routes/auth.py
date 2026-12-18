@@ -29,11 +29,13 @@ _mem_lockouts: Dict[str, Dict[str, float]] = {}
 
 
 class LoginRequest(BaseModel):
+    code: str = Field("", max_length=6)
     username: str = Field(..., description="Admin username")
     password: str = Field(..., description="Admin password")
 
 
 class LoginResponse(BaseModel):
+    masked_email: str = ""
     status: str
     token: str
     username: str
@@ -234,6 +236,22 @@ def require_admin(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired administrative session.",
         )
+    if username.startswith("member:"):
+        from app.services.desk_login import member
+        _, handle, identity = username.split(":", 2)
+        record = member(handle)
+        if not settings.TEAM_PASSWORD or not record or record["identity"] != identity:
+            raise HTTPException(401, "Sign in again.")
+        if record["role"] != "Owner":
+            path = request.url.path.split("/")
+            if any(part in path for part in ("users", "settings", "automation", "newsletter", "providers")):
+                if not (request.method == "GET" and "automation" in path):
+                    raise HTTPException(403, "Owner access required.")
+            if request.method not in ("GET","HEAD") and (record["role"] == "Viewer" or "categories" in path):
+                raise HTTPException(403, "Insufficient permissions.")
+        return handle
+    if username != settings.ADMIN_USERNAME:
+        raise HTTPException(401, "Sign in again.")
     return username
 
 
@@ -267,11 +285,12 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
             headers={"Retry-After": str(locked_remaining)},
         )
 
-    username_match = secrets.compare_digest(payload.username.strip(), settings.ADMIN_USERNAME)
-    password_match = secrets.compare_digest(payload.password, settings.ADMIN_PASSWORD)
-
-    if not (username_match and password_match):
-        logger.warning(f"[Auth] Failed admin login attempt for username: '{payload.username}' (IP: {client_ip})")
+    from app.services.desk_login import member, challenge
+    username = payload.username.strip()
+    owner = secrets.compare_digest(username.encode(), settings.ADMIN_USERNAME.encode())
+    record = member(username) if not owner and settings.TEAM_PASSWORD else None
+    expected = settings.ADMIN_PASSWORD if owner else settings.TEAM_PASSWORD
+    if not (expected and (owner or record) and secrets.compare_digest(payload.password.encode(), expected.encode())):
         attempts_left, lockout_sec = _record_failed_attempt(client_ip)
         if lockout_sec > 0:
             raise HTTPException(
@@ -285,10 +304,20 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
             detail=f"Invalid administrator credentials. Please verify your username and password. ({attempts_left} {attempt_word} remaining)",
         )
 
+    subject = settings.ADMIN_USERNAME
+    if record or settings.ADMIN_EMAIL_OTP:
+        identity = record["identity"] if record else "owner"
+        email = record["email"] if record else settings.ADMIN_EMAIL.strip()
+        masked = challenge(identity, email, payload.code)
+        if masked:
+            return LoginResponse(status="email_required", token="", expires_in=300,
+                                 username=username, masked_email=masked)
+        if record:
+            subject = f"member:{username.lower()}:{identity}"
     _clear_failed_attempts(client_ip)
 
     ttl_seconds = 86400 * 15
-    token = generate_admin_token(settings.ADMIN_USERNAME, settings.JWT_SECRET_KEY, ttl_seconds=ttl_seconds)
+    token = generate_admin_token(subject, settings.JWT_SECRET_KEY, ttl_seconds=ttl_seconds)
 
     cookie_domain = (
         settings.COOKIE_DOMAIN
@@ -306,11 +335,11 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
         path="/",
     )
 
-    logger.info(f"[Auth] Admin user '{settings.ADMIN_USERNAME}' successfully authenticated.")
+    logger.info("[Auth] Travel desk session established.")
     return LoginResponse(
         status="success",
         token=token,
-        username=settings.ADMIN_USERNAME,
+        username=username,
         expires_in=ttl_seconds,
     )
 
@@ -333,24 +362,10 @@ def logout_admin(response: Response):
 
 
 @router.get("/verify", response_model=VerifyResponse)
-def verify_session(authorization: Optional[str] = Header(None)):
-    """Verifies active Admin Bearer token."""
-    settings = get_settings()
+def verify_session(request: Request, authorization: Optional[str] = Header(None)):
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authorization token missing.",
-        )
-
-    token = authorization.split(" ", 1)[1].strip()
-    username = verify_admin_token(token, settings.JWT_SECRET_KEY)
-
-    if not username:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired session token. Please log in again.",
-        )
-
+        raise HTTPException(401, "Authorization token missing.")
+    username = require_admin(request, authorization)
     return VerifyResponse(valid=True, username=username)
 
 

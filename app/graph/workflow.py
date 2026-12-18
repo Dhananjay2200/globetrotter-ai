@@ -14,7 +14,6 @@ import uuid
 import re
 from typing import Dict, Any, Optional, List
 from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import MemorySaver
 
 from app.database.session import SessionLocal
 from app.database.models import Topic, Article, ResearchSource, ImageAsset
@@ -110,78 +109,41 @@ def discover_node(state: GlobeTrotterState) -> Dict[str, Any]:
                 region = state["region"]
                 category = state["category"]
 
+            from app.services.travel_desk import tracker
+            from app.database.models import TravelDecision
+            selection = tracker(db)["next"]
+            if not state.get("category"):
+                category = selection["name"]
+            theme = selection["nextSubtopic"] if category == selection["name"] else None
             logs.append(f"[discover_node] Autonomous Global Rotation: Region='{region}', Category='{category}'...")
 
             proposals = discover_topics(
                 db=db,
                 count=5,
                 target_region=region,
-                target_category=category,
+                target_category=category, subtopic=theme,
             )
 
             proposal = None
             for cand in proposals:
+                cand.category = category
                 is_l1_dup, _ = check_level1_canonical_duplicate(
                     db, cand.destination, cand.category, cand.unique_angle
                 )
                 if is_l1_dup:
+                    db.add(TravelDecision(layer=1))
                     continue
                 is_l2_dup, _, _ = check_level2_semantic_duplicate(db, cand)
                 if not is_l2_dup:
                     proposal = cand
                     break
-
-            if proposal is None and proposals:
-                proposal = proposals[0]
+                db.add(TravelDecision(layer=2))
+            db.commit()
 
             if proposal is None:
-                fallback_pool = [
-                    TopicProposal(
-                        destination="Luang Prabang",
-                        country="Laos",
-                        region="East & Southeast Asia",
-                        category="Ancient Civilizations & Historic Cities",
-                        proposed_title="Luang Prabang at Dawn: Monastic Heritage and Mekong Crafts",
-                        unique_angle="Exploring UNESCO-listed riverside monasteries and traditional weaving guilds",
-                        discovery_source="autonomous_workflow",
-                    ),
-                    TopicProposal(
-                        destination="Oaxaca Valley",
-                        country="Mexico",
-                        region="North America",
-                        category="Local Cuisines & Culinary Journeys",
-                        proposed_title="Oaxaca Valley Flavors: Heirloom Corn, Mole, and Village Markets",
-                        unique_angle="Tracing Zapotec culinary traditions across family-run valley kitchens",
-                        discovery_source="autonomous_workflow",
-                    ),
-                    TopicProposal(
-                        destination="Svaneti",
-                        country="Georgia",
-                        region="Southern & Eastern Europe",
-                        category="Waterfalls, Mountains & Natural Wonders",
-                        proposed_title="Svaneti Stone Towers: Alpine Trails of the High Caucasus",
-                        unique_angle="Walking medieval watchtower villages beneath Ushba's twin peaks",
-                        discovery_source="autonomous_workflow",
-                    ),
-                    TopicProposal(
-                        destination="Lalibela",
-                        country="Ethiopia",
-                        region="Sub-Saharan Africa",
-                        category="Historical Monuments & Heritage Sites",
-                        proposed_title="Lalibela's Rock-Hewn Churches: Living Stone Architecture",
-                        unique_angle="Discovering 12th-century monolithic sanctuaries carved below ground level",
-                        discovery_source="autonomous_workflow",
-                    ),
-                ]
-                for fb in fallback_pool:
-                    is_l1_dup, _ = check_level1_canonical_duplicate(
-                        db, fb.destination, fb.category, fb.unique_angle
-                    )
-                    if not is_l1_dup:
-                        proposal = fb
-                        break
-                if proposal is None:
-                    proposal = fallback_pool[0]
+                raise RuntimeError("No unique travel proposal for this category. Retry discovery.")
+            if theme:
+                proposal.unique_angle = f"{theme}: {proposal.unique_angle}"[:500]
 
             reserve_destination(proposal.destination)
             logs.append(f"[discover_node] Discovered: '{proposal.proposed_title}' ({proposal.destination}, {proposal.country})")
@@ -238,6 +200,9 @@ def deduplicate_node(state: GlobeTrotterState) -> Dict[str, Any]:
         topic_record, is_approved, eval_msg = evaluate_and_persist_topic(db=db, candidate=proposal)
 
         if not is_approved:
+            from app.database.models import TravelDecision
+            db.add(TravelDecision(layer=2 if "Level 2" in eval_msg else 1))
+            db.commit()
             logs.append(f"[deduplicate_node] DUPLICATE REJECTED: {eval_msg}")
             return {
                 "is_duplicate": True,
@@ -440,6 +405,18 @@ def quality_node(state: GlobeTrotterState) -> Dict[str, Any]:
             "slug": article.slug,
         }
 
+        from app.services.travel_desk import duplicate_layer
+        from app.database.models import TravelDecision
+        layer = duplicate_layer(db, article)
+        if layer:
+            if article.status != "published":
+                article.status = "needs_review"
+            db.add(TravelDecision(layer=layer))
+            db.commit()
+            return {"status":"duplicate_rejected", "is_duplicate":True, "passes_quality":False,
+                    "deduplication_reason":f"Overlap with published guide at L{layer}",
+                    "current_node":"quality_node", "logs":logs}
+
         eval_result: QualityEvaluationResult = evaluate_article_quality(
             article_title=article.title,
             destination=topic.destination,
@@ -578,6 +555,8 @@ def route_after_quality_check(state: GlobeTrotterState) -> str:
     Routes to END if article passes quality threshold.
     Routes to revision_node if retries remain; otherwise halts as needs_review.
     """
+    if state.get("is_duplicate"):
+        return "exhausted"
     if state.get("passes_quality", False):
         logger.info("[Workflow Router] Article passed quality threshold! Completing workflow.")
         return "passed"
@@ -647,9 +626,8 @@ def build_globetrotter_workflow() -> Any:
     # 6. Revision routes back to Quality Gate
     workflow.add_edge("revision_node", "quality_node")
 
-    # Compile with memory checkpointer
-    checkpointer = MemorySaver()
-    app = workflow.compile(checkpointer=checkpointer)
+    # Runs are independent. Retain outcomes in SQL without accumulating graph snapshots.
+    app = workflow.compile()
     return app
 
 
@@ -674,7 +652,8 @@ def run_globetrotter_pipeline(
 
     # Initialize default configuration fields
     if "quality_threshold" not in state_payload:
-        state_payload["quality_threshold"] = 8.0
+        from app.config import get_settings
+        state_payload["quality_threshold"] = get_settings().DEFAULT_QUALITY_THRESHOLD
     if "max_revisions" not in state_payload:
         state_payload["max_revisions"] = 1
     if "revision_attempts" not in state_payload:

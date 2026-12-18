@@ -95,6 +95,21 @@ class Settings(BaseSettings):
 
     # Admin Portal Authentication (Compulsory from .env)
     ADMIN_USERNAME: str = ""
+    GROQ_API_KEY: str = ''
+    GROQ_MODEL: str = 'openai/gpt-oss-120b'
+    NVIDIA_FALLBACK_MODEL: str = ''
+    GA4_PROPERTY_ID: str = ''
+    GOOGLE_APPLICATION_CREDENTIALS: str = ''
+    LECTO_API_KEY: str = ''
+    LECTO_CHARACTER_LIMIT: int = 0
+    GOOGLE_TRANSLATE_API_KEY: str = ''
+    GOOGLE_TRANSLATE_MONTHLY_CHARS: int = 0
+    ADMIN_EMAIL: str = ''
+    ADMIN_EMAIL_OTP: bool = False
+    TEAM_PASSWORD: str = ''
+    CLOUDFLARE_API_TOKEN: str = ''
+    CLOUDFLARE_ACCOUNT_ID: str = ''
+    CLOUDFLARE_IMAGE_MODEL: str = '@cf/black-forest-labs/flux-1-schnell'
     ADMIN_PASSWORD: str = ""
     JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
 

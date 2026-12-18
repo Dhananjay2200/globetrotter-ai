@@ -87,6 +87,8 @@ def create_app() -> FastAPI:
     application.add_middleware(GZipMiddleware, minimum_size=500)
 
     # Register API Routers
+    from app.api.routes import travel_desk
+    application.include_router(travel_desk.router, prefix="/api/v1")
     application.include_router(health.router, prefix="/api/v1")
     application.include_router(topics.router, prefix="/api/v1")
     application.include_router(research.router, prefix="/api/v1")
