@@ -57,6 +57,8 @@
 .tourism-admin[data-theme="dark"] :is(.text-red-600,.text-red-700) { color:#ff8593; }
 .tourism-admin main { min-width:0; }
 .tourism-admin nav button { min-height:clamp(32px,calc(10dvh - 20px),44px); }
+.tourism-admin aside nav { scrollbar-width:none; -ms-overflow-style:none; }
+.tourism-admin aside nav::-webkit-scrollbar { display:none; }
 .tourism-admin th { white-space:nowrap; font-size:11px; letter-spacing:.05em; text-transform:uppercase; }
 .tourism-admin tbody tr:hover { background:var(--wg-input-bg); }
 .tourism-admin :is(td,dd) { font-variant-numeric:tabular-nums; }
