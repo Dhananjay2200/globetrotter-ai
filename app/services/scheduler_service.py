@@ -274,8 +274,9 @@ class AutomationManager:
         self.add_log(f"Starting Autonomous Generation Iteration #{self.total_runs}...")
 
         try:
+            from app.api.routes.admin_ops import get_quality_threshold
             final_state = run_globetrotter_pipeline(initial_state={
-                "quality_threshold": 8.0,
+                "quality_threshold": get_quality_threshold(),
                 "max_revisions": 1,
             })
 

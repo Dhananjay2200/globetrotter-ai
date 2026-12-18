@@ -255,6 +255,7 @@ export default function SettingsPage({ onAuthExpired }) {
           <>
             <Field label="Daily Target (min 200)" type="number" min={200} value={settings.publishing.dailyTarget} onChange={(v) => update('publishing', 'dailyTarget', Math.max(200, Number(v) || 200))} />
             <Field label="Cadence Interval (minutes)" type="number" min={1} value={settings.publishing.cadenceMinutes} onChange={(v) => update('publishing', 'cadenceMinutes', Number(v) || 5)} />
+            <Field label="Quality Threshold Score (1-10)" type="number" min={1} max={10} step="0.5" value={settings.publishing.qualityThreshold ?? 8} onChange={(v) => update('publishing', 'qualityThreshold', Math.min(10, Math.max(1, Number(v) || 8)))} />
             <Field label="Cadence Mode" value={settings.publishing.cadenceMode} onChange={(v) => update('publishing', 'cadenceMode', v)} />
             <Field label="Category Mix" value={settings.publishing.categoryMix} onChange={(v) => update('publishing', 'categoryMix', v)} />
           </>

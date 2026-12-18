@@ -20,7 +20,8 @@ import uuid
 from email.message import EmailMessage
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import date
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -131,6 +132,7 @@ def _default_settings() -> Dict[str, Any]:
             "cadenceMode": "interval",
             "categoryMix": "50% Destination Guides / 50% Travel Dispatches",
             "autoHoldSensitive": False,
+            "qualityThreshold": float(getattr(s, "DEFAULT_QUALITY_THRESHOLD", 8.0) or 8.0),
         },
         "hero": {
             "halfLifeHours": 12,
@@ -535,6 +537,22 @@ def delete_ad_image(url: str = "", _admin: str = Depends(require_admin)):
     return {"deleted": True}
 
 
+def get_quality_threshold(db=None) -> float:
+    default_val = float(getattr(get_settings(), "DEFAULT_QUALITY_THRESHOLD", 8.0) or 8.0)
+    try:
+        _ensure_tables()
+        with SessionLocal() as s:
+            row = s.execute(text("SELECT settings_json FROM admin_platform_settings WHERE id = 1")).first()
+            if row and row[0]:
+                saved = json.loads(row[0])
+                val = (saved.get("publishing") or {}).get("qualityThreshold")
+                if val is not None:
+                    return max(1.0, min(10.0, float(val)))
+    except Exception:
+        pass
+    return default_val
+
+
 @router.get("/settings")
 def get_admin_settings(_admin: str = Depends(require_admin)):
     _ensure_tables()
@@ -773,3 +791,158 @@ def delete_admin_user(user_id: int, _admin: str = Depends(require_admin)):
         return {"deleted": True}
     finally:
         db.close()
+
+
+class UpdateEmailBody(BaseModel):
+    email: str
+
+
+class UpdateUsernameBody(BaseModel):
+    username: str
+
+
+@router.patch("/users/{user_id:int}/email")
+def update_user_email(user_id: int, body: UpdateEmailBody, _admin: str = Depends(require_admin)):
+    _ensure_tables()
+    email = (body.email or "").strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Enter a valid email address.")
+    db = SessionLocal()
+    try:
+        res = db.execute(
+            text("UPDATE admin_team_users SET email = :email WHERE id = :id"),
+            {"email": email, "id": user_id},
+        )
+        if not res.rowcount:
+            raise HTTPException(404, "User not found")
+        db.commit()
+        return {"updated": True, "email": email}
+    finally:
+        db.close()
+
+
+@router.patch("/users/owner/email")
+def update_owner_email(body: UpdateEmailBody, _admin: str = Depends(require_admin)):
+    email = (body.email or "").strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(400, "Enter a valid email address.")
+    return {"updated": True, "email": email, "note": "Update ADMIN_EMAIL in .env and restart to persist owner email."}
+
+
+@router.patch("/users/{user_id}/username")
+def update_user_username(user_id: int, body: UpdateUsernameBody, _admin: str = Depends(require_admin)):
+    _ensure_tables()
+    username = (body.username or "").strip().lower()
+    if not username or len(username) < 2:
+        raise HTTPException(400, "Username must be at least 2 characters.")
+    db = SessionLocal()
+    try:
+        from app.database.models import DeskLogin
+        row = db.query(DeskLogin).filter_by(user_id=user_id).first()
+        if row:
+            row.username = username
+        else:
+            db.add(DeskLogin(username=username, user_id=user_id, identity=f"team:{user_id}"))
+        db.commit()
+        return {"updated": True, "username": username}
+    finally:
+        db.close()
+
+
+@router.get("/dedup-report")
+def get_dedup_report(response: Response, day: Optional[date] = None, _admin: str = Depends(require_admin)):
+    from app.services.dedup_report import daily_report
+    response.headers["Cache-Control"] = "private, no-store"
+    with SessionLocal() as db:
+        return daily_report(db, day=day)
+
+
+@router.get("/image-usage")
+def image_usage(response: Response, _admin: str = Depends(require_admin)):
+    from app.database.models import ImageAsset
+    response.headers["Cache-Control"] = "private, no-store"
+    with SessionLocal() as db:
+        published = (
+            db.query(Article.id, Article.title)
+            .filter(Article.status == "published")
+            .order_by(Article.id.desc())
+            .all()
+        )
+        assets = (
+            db.query(
+                ImageAsset.article_id,
+                ImageAsset.image_url,
+                ImageAsset.license_name,
+                ImageAsset.attribution,
+                ImageAsset.alt_text,
+                ImageAsset.is_featured,
+            )
+            .join(Article, Article.id == ImageAsset.article_id)
+            .filter(Article.status == "published")
+            .order_by(ImageAsset.is_featured.desc(), ImageAsset.id.desc())
+            .all()
+        )
+        by_article = {}
+        for asset in assets:
+            by_article.setdefault(asset.article_id, asset)
+
+        grouped: Dict[str, Dict[str, Any]] = {}
+        missing_articles: List[Dict[str, Any]] = []
+        for art_id, title in published:
+            asset = by_article.get(art_id)
+            if not asset or not asset.image_url:
+                missing_articles.append({"id": art_id, "title": title, "url": None, "caption": None})
+                continue
+            entry = grouped.setdefault(
+                asset.image_url,
+                {
+                    "url": asset.image_url,
+                    "title": title,
+                    "license": asset.license_name,
+                    "credit": asset.attribution,
+                    "ids": [],
+                },
+            )
+            entry["ids"].append(art_id)
+
+        items = list(grouped.values())
+        reused = sum(1 for item in items if len(item["ids"]) > 1)
+        duplicates = sum(len(item["ids"]) - 1 for item in items if len(item["ids"]) > 1)
+        return {
+            "total": len(published),
+            "items": items,
+            "reused": reused,
+            "duplicates": duplicates,
+            "missing": [m["id"] for m in missing_articles],
+            "missing_articles": missing_articles,
+            "mismatches": [],
+            "hashed": 0,
+        }
+
+
+@router.post("/backfill-missing-images")
+def backfill_missing_images(limit: int = 25, _admin: str = Depends(require_admin)):
+    from app.database.models import ImageAsset
+    from app.graph.nodes.image_search import discover_and_attach_images
+
+    safe_limit = max(1, min(limit, 100))
+    updated = skipped = 0
+    with SessionLocal() as db:
+        has_img = db.query(ImageAsset.article_id).distinct()
+        rows = (
+            db.query(Article.id)
+            .filter(Article.status == "published", ~Article.id.in_(has_img))
+            .order_by(Article.id.desc())
+            .limit(safe_limit)
+            .all()
+        )
+        for (art_id,) in rows:
+            try:
+                attached = discover_and_attach_images(db=db, article_id=art_id, target_count=1)
+                if attached:
+                    updated += 1
+                else:
+                    skipped += 1
+            except Exception:
+                skipped += 1
+        return {"checked": len(rows), "updated": updated, "skipped": skipped}

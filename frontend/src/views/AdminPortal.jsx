@@ -1,3 +1,5 @@
+import { useDesk } from '../admin/api/useDesk';
+import '../admin/desk.css';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLoginView from '../components/AdminLoginView';
 import BrandLoader from '../components/BrandLoader';
@@ -20,12 +22,14 @@ const ADMIN_THEME_KEY = 'wt_admin_theme';
 export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [account, setAccount] = useState(null);
+  const { data: metrics, error: metricsError, refresh: refreshMetrics } = useDesk(isAuthenticated ? 'metrics' : null, 30000);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [adminTheme, setAdminTheme] = useState(() => {
     try {
-      return localStorage.getItem(ADMIN_THEME_KEY) === 'dark' ? 'dark' : 'light';
+      return localStorage.getItem(ADMIN_THEME_KEY) === 'light' ? 'light' : 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 
@@ -109,7 +113,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
         return;
       }
       try {
-        await api.verifyAuth();
+        setAccount(await api.verifyAuth());
         setIsAuthenticated(true);
         loadAllData();
       } catch {
@@ -190,7 +194,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#FFF6E9] flex items-center justify-center">
+      <div className="min-h-screen bg-[#0B0E17] flex items-center justify-center">
         <BrandLoader label="Verifying admin session…" />
       </div>
     );
@@ -199,7 +203,9 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
   if (!isAuthenticated) {
     return (
       <AdminLoginView
-        onLoginSuccess={() => {
+        onLoginSuccess={async () => {
+          setAccount(await api.verifyAuth());
+          setActiveTab('dashboard');
           setIsAuthenticated(true);
           loadAllData();
         }}
@@ -210,6 +216,8 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
 
   return (
     <AdminShell
+      accessRole={account?.role}
+      username={account?.username}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       adminTheme={adminTheme}
@@ -219,8 +227,8 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
         api.logout();
         setIsAuthenticated(false);
       }}
-      publishedToday={automationStatus?.articles_generated_today ?? publishedToday}
-      dailyTarget={automationStatus?.daily_target ?? 200}
+      publishedToday={metrics?.publishedToday ?? automationStatus?.articles_generated_today ?? publishedToday}
+      dailyTarget={metrics?.dailyTarget ?? automationStatus?.daily_target ?? 200}
       alerts={extra.alerts}
       activities={activities}
       articles={articles}
@@ -232,9 +240,9 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
       ) : (
         <Suspense fallback={<BrandLoader label="Loading section…" className="py-16" />}>
           {activeTab === 'dashboard' ? (
-            <DashboardPage articles={articles} trafficData={trafficData} automationStatus={automationStatus} />
+            <DashboardPage accessRole={account?.role} metrics={metrics} error={metricsError} articles={articles} trafficData={trafficData} automationStatus={automationStatus} />
           ) : activeTab === 'articles' ? (
-            <ArticlesPage
+            <ArticlesPage readOnly={account?.role === "Viewer"}
               articles={articles}
               categories={categories}
               comments={comments}
@@ -260,11 +268,11 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
           ) : activeTab === 'generate' ? (
             <GeneratePage categories={categories} onRefresh={() => loadAllData({ silent: true })} />
           ) : activeTab === 'categories' ? (
-            <CategoriesPage initialCategories={categories} />
+            <CategoriesPage readOnly={account?.role !== "Owner"} initialCategories={categories} />
           ) : activeTab === 'media' ? (
-            <MediaPage articles={articles} />
+            <MediaPage readOnly={account?.role === "Viewer"} />
           ) : activeTab === 'pipeline' ? (
-            <PipelinePage
+            <PipelinePage data={metrics} error={metricsError} refresh={refreshMetrics}
               automationStatus={automationStatus}
               jobs={jobs}
               onToggleAutopilot={handleToggleAutopilot}

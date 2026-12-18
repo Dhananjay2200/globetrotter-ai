@@ -109,7 +109,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
       } catch {
         // Ignore
       }
-      onLoginSuccess(data);
+      await onLoginSuccess(data);
     } catch (err) {
       if (err?.status === 429 || err?.retryAfter > 0) {
         applyLockout(err.retryAfter || 120);
@@ -123,18 +123,18 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF6E9] flex flex-col justify-center items-center p-4 sm:p-6 text-[#13232F]">
-      <div className="relative w-full max-w-md bg-white border border-[#0E7C7B]/15 rounded-[14px] p-6 sm:p-8 shadow-[0_14px_38px_-14px_rgba(19,35,47,0.2)] space-y-6">
-        {/* Header with logo-light.svg */}
+    <div className="min-h-screen bg-[#0B0E17] flex flex-col justify-center items-center p-4 sm:p-6 text-[#E6E8F0]">
+      <div className="relative w-full max-w-md bg-[#151A28] border border-[#7C3AED]/15 rounded-[14px] p-6 sm:p-8 shadow-[0_14px_38px_-14px_rgba(19,35,47,0.2)] space-y-6">
+        {/* Header with logo-dark-transparent.svg */}
         <div className="text-center space-y-3">
           <div className="flex justify-center py-2">
-            <img src="/brand/logo-light.svg" alt="World Tourism" className="h-9 w-auto" />
+            <img src="/brand/logo-dark-transparent.svg" alt="World Tourism" className="h-9 w-auto" />
           </div>
           <div>
-            <h1 className="font-heading text-xl font-bold text-[#13232F] tracking-tight">
+            <h1 className="font-heading text-xl font-bold text-[#E6E8F0] tracking-tight">
               World Tourism Admin
             </h1>
-            <p className="text-xs text-[#13232F]/65 mt-1">
+            <p className="text-xs text-[#E6E8F0]/65 mt-1">
               Editorial, Pipeline & Analytics Control Center
             </p>
           </div>
@@ -166,11 +166,11 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
         {/* Login Form */}
         <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#13232F] mb-1.5">
+            <label className="block text-xs font-semibold text-[#E6E8F0] mb-1.5">
               Admin Username
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-[#13232F]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-[#E6E8F0]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={username}
@@ -178,18 +178,18 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter admin username"
                 autoComplete="off"
-                className="w-full bg-[#FFF6E9]/60 border border-[#0E7C7B]/20 rounded-[14px] pl-10 pr-4 py-2.5 text-sm text-[#13232F] placeholder-[#13232F]/45 focus:outline-none focus:border-[#0E7C7B] focus:bg-white transition-all disabled:opacity-50"
+                className="w-full bg-[#0B0E17]/60 border border-[#7C3AED]/20 rounded-[14px] pl-10 pr-4 py-2.5 text-sm text-[#E6E8F0] placeholder-[#E6E8F0]/45 focus:outline-none focus:border-[#7C3AED] focus:bg-[#0B0E17] transition-all disabled:opacity-50"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#13232F] mb-1.5">
+            <label className="block text-xs font-semibold text-[#E6E8F0] mb-1.5">
               Admin Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#13232F]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#E6E8F0]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -197,7 +197,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
                 autoComplete="new-password"
-                className="w-full bg-[#FFF6E9]/60 border border-[#0E7C7B]/20 rounded-[14px] pl-10 pr-10 py-2.5 text-sm text-[#13232F] placeholder-[#13232F]/45 focus:outline-none focus:border-[#0E7C7B] focus:bg-white transition-all disabled:opacity-50"
+                className="w-full bg-[#0B0E17]/60 border border-[#7C3AED]/20 rounded-[14px] pl-10 pr-10 py-2.5 text-sm text-[#E6E8F0] placeholder-[#E6E8F0]/45 focus:outline-none focus:border-[#7C3AED] focus:bg-[#0B0E17] transition-all disabled:opacity-50"
                 required
               />
               <button
@@ -205,7 +205,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
                 disabled={isLocked}
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#13232F]/50 hover:text-[#13232F] disabled:opacity-50 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#E6E8F0]/50 hover:text-[#E6E8F0] disabled:opacity-50 cursor-pointer"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -223,7 +223,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
           <button
             type="submit"
             disabled={loading || isLocked}
-            className="w-full min-h-[44px] py-2.5 rounded-[14px] bg-[#0E7C7B] hover:brightness-95 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 rounded-[14px] bg-[#7C3AED] hover:brightness-95 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isLocked ? (
               <span className="flex items-center space-x-2 font-mono">
@@ -238,7 +238,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
             ) : (
               <span className="flex items-center space-x-2">
                 <Lock className="w-4 h-4" />
-                <span>{masked?'Verify email code':'Sign In to Admin Portal'}</span>
+                <span>{masked?'Verify email code':'Sign In'}</span>
               </span>
             )}
           </button>
@@ -248,7 +248,7 @@ export default function AdminLoginView({ onLoginSuccess, onCancel }) {
           <button
             type="button"
             onClick={onCancel}
-            className="text-xs font-semibold text-[#0E7C7B] hover:underline transition-colors inline-flex items-center space-x-1.5 cursor-pointer"
+            className="text-xs font-semibold text-[#BCABFF] hover:underline transition-colors inline-flex items-center space-x-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Public Travel Blog</span>

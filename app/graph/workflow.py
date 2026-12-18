@@ -652,8 +652,8 @@ def run_globetrotter_pipeline(
 
     # Initialize default configuration fields
     if "quality_threshold" not in state_payload:
-        from app.config import get_settings
-        state_payload["quality_threshold"] = get_settings().DEFAULT_QUALITY_THRESHOLD
+        from app.api.routes.admin_ops import get_quality_threshold
+        state_payload["quality_threshold"] = get_quality_threshold()
     if "max_revisions" not in state_payload:
         state_payload["max_revisions"] = 1
     if "revision_attempts" not in state_payload:

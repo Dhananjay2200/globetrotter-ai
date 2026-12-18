@@ -48,6 +48,19 @@ def save_categories(items: list[Category], db: Session = Depends(get_db)):
     return desk.tracker(db)
 
 
+@admin.post("/hero/{article_id}")
+def pin_hero(article_id: int, db: Session = Depends(get_db)):
+    from app.database.models import Article
+    if not db.query(Article.id).filter_by(id=article_id, status="published").first():
+        raise HTTPException(404, "Only published guides can be featured.")
+    return desk.pin_hero(db, article_id)
+
+
+@admin.get("/server-usage")
+def server_usage():
+    return desk.server_usage()
+
+
 @admin.get("/metrics")
 def metrics(db: Session = Depends(get_db)):
     return desk.metrics(db)
@@ -60,9 +73,9 @@ async def providers():
 
 
 @admin.get("/ga4")
-def analytics(days: int = Query(30, ge=1, le=365)):
+def analytics(days: int = Query(30, ge=1, le=365), start: str = "", end: str = "", detailed: bool = True):
     from app.services.ga4 import report
-    return report(days, detailed=True)
+    return report(days, start, end, detailed=detailed)
 
 
 @admin.get("/media")

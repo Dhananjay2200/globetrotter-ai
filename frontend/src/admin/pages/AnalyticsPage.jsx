@@ -1,4 +1,4 @@
-import {desk} from '../api/useDesk';
+import GoogleAnalyticsReport from './GoogleAnalyticsReport';
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Bot, Download } from 'lucide-react';
@@ -22,30 +22,6 @@ function formatDurationHuman(sec) {
   if (m < 60) return `${m}m ${s % 60}s`;
   const h = Math.floor(m / 60);
   return `${h}h ${m % 60}m`;
-}
-
-function GoogleReport() {
-  const [data,setData] = useState(null);
-  const [status,setStatus] = useState('');
-  const [days,setDays] = useState(30);
-  async function load() {
-    setStatus('Loading...');
-    try {setData(await desk('ga4?days=' + days));setStatus('');}
-    catch(e){setData(null);setStatus(e.message);}
-  }
-  return <section className="space-y-4 rounded-xl border border-[var(--wt-line)] p-5">
-    <div className="flex flex-wrap items-center gap-3"><h2 className="font-bold mr-auto">Google Analytics 4</h2>
-    <select className="bg-transparent" aria-label="GA4 date range" value={days} onChange={e=>{setDays(e.target.value);setData(null);}} disabled={status==='Loading...'}>
-      {[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select>
-    <button onClick={load} className="rounded-lg bg-[var(--wt-teal)] text-white px-3 py-2" disabled={status==='Loading...'}>Load GA4</button></div>
-    {status && <p role="status">{status}</p>}
-    {data && <><div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {Object.entries({Live:data.liveUsers,Users:data.activeUsers,Sessions:data.sessions,Views:data.screenPageViews}).map(([label,n])=><div key={label}>{label}<strong className="block text-xl">{n}</strong></div>)}
-    </div><p>{data.activityError || data.timeZone}</p>
-    <div className="overflow-auto max-h-72"><table className="w-full text-sm text-left"><thead><tr><th>Date and time</th><th>Location</th><th>Device</th><th>Views</th></tr></thead>
-    <tbody>{data.activity?.map((r,i)=><tr key={i}><td>{r.dateHourMinute?.replace(/(....)(..)(..)(..)(..)/,'$1-$2-$3 $4:$5')}</td>
-    <td>{[r.city,r.region,r.country].filter(Boolean).join(', ')}</td><td>{[r.deviceCategory,r.mobileDeviceModel,r.operatingSystem,r.browser].filter(Boolean).join(' ? ')}</td><td>{r.views}</td></tr>)}</tbody></table></div></>}
-  </section>;
 }
 
 export default function AnalyticsPage({ trafficData = null, articles = [], onDaysChange, onDateRangeChange }) {
@@ -155,7 +131,7 @@ export default function AnalyticsPage({ trafficData = null, articles = [], onDay
 
   return (
     <div className="space-y-5">
-      <GoogleReport/>
+      <GoogleAnalyticsReport days={days} fromDate={fromDate && toDate ? fromDate : ""} toDate={fromDate && toDate ? toDate : ""}/>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold">Analytics &amp; AI Tracking</h1>

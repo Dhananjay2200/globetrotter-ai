@@ -43,6 +43,7 @@ class LoginResponse(BaseModel):
 
 
 class VerifyResponse(BaseModel):
+    role: str
     valid: bool
     username: str
 
@@ -366,7 +367,15 @@ def verify_session(request: Request, authorization: Optional[str] = Header(None)
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Authorization token missing.")
     username = require_admin(request, authorization)
-    return VerifyResponse(valid=True, username=username)
+    if username == get_settings().ADMIN_USERNAME:
+        role = "Owner"
+    else:
+        from app.services.desk_login import member
+        current = member(username)
+        if not current:
+            raise HTTPException(401, "Sign in again.")
+        role = current["role"]
+    return VerifyResponse(valid=True, username=username, role=role)
 
 
 # ==============================================================================

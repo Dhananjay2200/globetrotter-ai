@@ -1,30 +1,74 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pause, Play, RefreshCw } from 'lucide-react';
-import { useDesk } from '../api/useDesk';
+import { desk } from '../api/useDesk';
+import DedupReport from './DedupReport';
 
-export default function PipelinePage({automationStatus, jobs = [], onToggleAutopilot, onTriggerSingle, toggling}) {
-  const {data, error, refresh} = useDesk('metrics', 30000);
+const TABS = [
+  { id: 'live', label: 'Live' },
+  { id: 'runs', label: 'Runs' },
+  { id: 'sources', label: 'Sources' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'dedup', label: 'De-dup report' },
+];
+
+export default function PipelinePage({
+  data,
+  error,
+  refresh,
+  automationStatus,
+  jobs = [],
+  onToggleAutopilot,
+  onTriggerSingle,
+  toggling,
+}) {
+  const [tab, setTab] = useState('live');
+  const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState([]);
+  const [notice, setNotice] = useState('');
   const isRunning = Boolean(automationStatus?.is_running);
+
+  const run = async (task) => {
+    setBusy(true);
+    setNotice('');
+    try {
+      const msg = await task?.();
+      if (typeof msg === 'string') setNotice(msg);
+    } catch (err) {
+      setNotice('Failed: ' + (err?.message || 'Request failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkProviders = async () => {
+    setProviders([]);
+    const res = await desk('providers', { method: 'POST' });
+    setProviders(res?.providers || (Array.isArray(res) ? res : []));
+    return 'Checked ' + new Date().toLocaleTimeString();
+  };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold">Pipeline</h1>
-          <p className="text-xs text-[var(--wt-muted)]">Automation, publishing and duplicate records</p>
+          <p className="text-xs text-[var(--wt-muted)]">
+            Automation scheduler, saved guides, live provider checks, and duplicate audit
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onTriggerSingle}
-            className="h-10 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--wt-teal)]"
+            disabled={busy || toggling}
+            onClick={() => run(onTriggerSingle)}
+            className="h-10 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--wt-teal)] disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[var(--wt-teal)]" /> Trigger 1 Run
           </button>
           <button
             type="button"
-            disabled={toggling}
-            onClick={onToggleAutopilot}
+            disabled={toggling || busy}
+            onClick={() => run(onToggleAutopilot)}
             className={`h-10 rounded-[14px] px-4 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
               isRunning ? 'bg-amber-600' : 'bg-[var(--wt-teal)]'
             }`}
@@ -35,27 +79,144 @@ export default function PipelinePage({automationStatus, jobs = [], onToggleAutop
         </div>
       </div>
 
-      <button onClick={()=>refresh()} className="underline text-sm">Refresh activity</button>
-      {error && <p role="alert">{error}</p>}
-      <div className="rounded-xl border border-[var(--wt-line)] p-4">
-        <h2>Schedule ? {isRunning ? 'Active' : 'Paused'}</h2>
-        <p>Daily goal {automationStatus?.daily_target ?? '?'} ? Interval {automationStatus?.interval_seconds ?? '?'} seconds</p>
-        {(automationStatus?.recent_logs || []).slice(-5).map((line,i)=><p key={i} className="text-xs break-words">{line}</p>)}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--wt-line)] pb-3">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`h-9 rounded-[12px] px-4 text-xs font-semibold cursor-pointer ${
+              tab === t.id
+                ? 'bg-[var(--wt-teal)] text-white'
+                : 'bg-[var(--wt-surface)] border border-[var(--wt-line)]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => refresh?.()}
+          className="ml-auto text-xs underline text-[var(--wt-muted)] cursor-pointer"
+        >
+          Refresh activity
+        </button>
       </div>
-      <h2>Duplicate decisions ? last 24 hours</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {Object.entries(data?.blocked || {}).map(([name,count])=><div key={name} className="rounded-xl border border-[var(--wt-line)] p-4 text-sm">{name}<strong className="block text-xl">{count}</strong></div>)}
-      </div>
-      <h2>Repeated values across saved records</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {Object.entries(data?.repeated || {}).map(([name,count])=><div key={name} className="rounded-xl border border-[var(--wt-line)] p-4 text-sm">{name}<strong className="block text-xl">{count}</strong></div>)}
-      </div>
-      <h2>Recent guides</h2>
-      <div className="divide-y divide-[var(--wt-line)]">{data?.recent.map(item=><div key={item.id} className="flex justify-between gap-3 text-sm py-3">
-        <span>{item.title}</span><span>{item.status} ? {item.score ?? 'Unscored'}</span>
-      </div>)}</div>
-      <h2>Publishing jobs</h2>
-      {jobs.slice(0,10).map(job=><p key={job.id}>#{job.article_id} ? {job.status}</p>)}
+
+      {error && <p role="alert" className="text-xs text-rose-500">{error}</p>}
+      {(busy || notice) && (
+        <p role="status" className="text-xs text-[var(--wt-muted)]">
+          {busy ? 'Waiting for server...' : notice}
+        </p>
+      )}
+
+      {(tab === 'live' || tab === 'schedule') && (
+        <div className="space-y-4 text-sm">
+          <div className="wg-surface p-5 space-y-2">
+            <h2 className="font-bold">
+              Scheduler: {automationStatus ? (isRunning ? 'Running' : 'Paused') : 'Unavailable'}
+            </h2>
+            <p>
+              Today: {automationStatus?.articles_generated_today ?? '-'} /{' '}
+              {automationStatus?.daily_target ?? '-'}
+            </p>
+            <p>
+              Interval:{' '}
+              {automationStatus?.interval_seconds
+                ? `${Math.round(automationStatus.interval_seconds / 60)} min`
+                : 'Unavailable'}
+            </p>
+            <p>
+              Next run:{' '}
+              {automationStatus?.next_run_at
+                ? new Date(automationStatus.next_run_at).toLocaleString()
+                : 'No scheduled time'}
+            </p>
+            {(automationStatus?.recent_logs || []).slice(-5).map((line, i) => (
+              <p key={i} className="text-xs text-[var(--wt-muted)] break-words">
+                {line}
+              </p>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-semibold text-sm">Duplicate decisions / last 24 hours</h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {Object.entries(data?.blocked || {}).map(([name, count]) => (
+                <div key={name} className="wg-surface p-4 text-xs">
+                  <span className="text-[var(--wt-muted)]">{name}</span>
+                  <strong className="block text-xl mt-1">{count}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-semibold text-sm">Repeated values across saved records</h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {Object.entries(data?.repeated || {}).map(([name, count]) => (
+                <div key={name} className="wg-surface p-4 text-xs">
+                  <span className="text-[var(--wt-muted)]">{name}</span>
+                  <strong className="block text-xl mt-1">{count}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'runs' && (
+        <div className="space-y-4 text-sm">
+          <div className="wg-surface p-4 space-y-2">
+            <h2 className="font-bold">Recent guides</h2>
+            {!data?.recent?.length && <p className="text-xs text-[var(--wt-muted)]">No recent guides.</p>}
+            <div className="divide-y divide-[var(--wt-line)]">
+              {(data?.recent || []).map((item) => (
+                <div key={item.id} className="flex justify-between gap-3 py-2.5 text-xs">
+                  <span className="truncate">{item.title}</span>
+                  <span className="shrink-0 font-semibold">
+                    {item.status} / {item.score ?? 'Unscored'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="wg-surface p-4 space-y-2">
+            <h2 className="font-bold">Publishing jobs</h2>
+            {!jobs.length && <p className="text-xs text-[var(--wt-muted)]">No publishing jobs.</p>}
+            <div className="divide-y divide-[var(--wt-line)]">
+              {jobs.slice(0, 15).map((job) => (
+                <div key={job.id} className="flex justify-between gap-3 py-2 text-xs">
+                  <span>Article #{job.article_id}</span>
+                  <strong className="uppercase">{job.status}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'sources' && (
+        <div className="space-y-3 text-sm">
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-lg bg-[var(--wt-teal)] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            onClick={() => run(checkProviders)}
+          >
+            {busy ? 'Checking...' : 'Check live providers'}
+          </button>
+          {providers.map((p) => (
+            <div key={p.name || p.provider} className="wg-surface p-3 flex justify-between gap-3 text-xs">
+              <span>{p.name || p.provider}</span>
+              <strong>{p.status || (p.ok ? 'OK' : 'Down')}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'dedup' && <DedupReport />}
     </div>
   );
 }

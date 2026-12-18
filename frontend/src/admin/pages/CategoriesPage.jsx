@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from 'lucide-react';
 import { desk, useDesk } from '../api/useDesk';
 
-export default function CategoriesPage() {
-  const {data, error, refresh} = useDesk('categories');
+export default function CategoriesPage({readOnly}) {
+  const {data, error, refresh} = useDesk('categories', 30000);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const cats = draft ?? data?.rows ?? [];
@@ -12,6 +12,8 @@ export default function CategoriesPage() {
   const [mergeTarget, setMergeTarget] = useState('');
   const [notice, setNotice] = useState('');
 
+  const cycles = data?.rows?.length ? Math.ceil(data.target / data.rows.length) : 0;
+  const completed = cycles ? Math.min(...data.rows.map(c => c.today >= c.target ? cycles : c.today)) : 0;
   const persist = setDraft;
   async function save() {
     setBusy(true);
@@ -88,12 +90,45 @@ export default function CategoriesPage() {
         <p className="text-xs text-[var(--wt-muted)]">Add, rename, reorder, set default, set travel subcategories, or combine future coverage. Targets are split evenly.</p>
       </div>
 
+      {data?.rows?.length > 0 && <>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          {[
+            ['Published today', data.publishedToday + ' / ' + data.target],
+            ['Active categories', data.rows.length],
+            ['Next in cycle', `${data.next?.name || '-'}${data.next?.nextSubtopic ? ` (${data.next.nextSubtopic})` : ''}`],
+            ['Cycles (completed / total)', `${completed} / ${cycles}`]
+          ].map(([label,value]) => <div key={label} className="wg-surface p-4">
+            <p className="text-xs text-[var(--wt-muted)]">{label}</p>
+            <strong className="block text-lg mt-2 truncate">{value}</strong>
+          </div>)}
+        </div>
+        <div className="wg-surface p-4 grid md:grid-cols-2 gap-x-8 gap-y-4">
+          {data.rows.map((row, idx) => {
+            const isNext = data.next?.name === row.name && row.today < row.target;
+            return <div key={row.id}>
+              <div className="flex justify-between items-center gap-3 mb-2 text-xs">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-[var(--wt-muted)]">{String(idx + 1).padStart(2, '0')}</span>
+                  <strong className="truncate">{row.name}</strong>
+                  {isNext && <span className="px-1.5 py-0.5 rounded bg-[var(--wt-teal)]/15 text-[var(--wt-teal)] font-semibold">Next</span>}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {row.today} / {row.target} today · <span className="text-[var(--wt-muted)]">{row.total ?? 0} total</span>
+                </span>
+              </div>
+              <div className="rounded-full h-1.5 bg-[var(--wt-page)] overflow-hidden">
+                <div className="bg-[var(--wt-teal)] h-full transition-all" style={{width: Math.min(100,100*row.today/Math.max(1,row.target))+'%'}} />
+              </div>
+            </div>;
+          })}
+        </div>
+      </>}
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-4 items-center text-sm">
-        <button className="rounded-xl bg-[var(--wt-teal)] text-white px-4 py-2 disabled:opacity-50" onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
+        <button className="rounded-xl bg-[var(--wt-teal)] text-white px-4 py-2 disabled:opacity-50" hidden={readOnly} onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
         {data && <span>Today {data.publishedToday} / {data.target} &middot; Next {data.next.name} {data.next.nextSubtopic}</span>}
       </div>
-      <fieldset disabled={busy || !data} className="min-w-0 space-y-5">
+      <fieldset disabled={readOnly || busy || !data} className="min-w-0 space-y-5">
       {notice && (
         <div className="rounded-[14px] border border-[var(--wt-teal)]/30 bg-[var(--wt-mist)]/50 px-4 py-2.5 text-xs font-semibold">
           {notice}

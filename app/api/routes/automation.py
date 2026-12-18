@@ -61,6 +61,16 @@ def get_automation_status():
     return automation_manager.get_status()
 
 
+@router.get("/topic-cycles")
+def get_topic_cycles(_admin=Depends(require_admin)):
+    """Returns round-robin topic cycle progress and per-category today/total counts."""
+    from app.database.session import SessionLocal
+    from app.services.topic_cycles import get_topic_cycle_stats
+
+    with SessionLocal() as db:
+        return get_topic_cycle_stats(db)
+
+
 @router.post("/start")
 def start_automation_daemon(
     request: Optional[AutomationStartRequest] = None,

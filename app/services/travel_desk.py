@@ -14,6 +14,28 @@ IST = timezone(timedelta(hours=5, minutes=30))
 KEY = "tourism_categories_v1"
 
 
+HERO_KEY = "tourism_hero_v1"
+
+
+def pinned_id(db):
+    setting = db.get(SystemSetting, HERO_KEY)
+    if setting:
+        pin = json.loads(setting.value)
+        if pin["until"] > datetime.now(timezone.utc).timestamp():
+            return pin["id"]
+    return None
+
+
+def pin_hero(db, article_id):
+    from app.services.cache_service import blog_cache
+    until = datetime.now(timezone.utc) + timedelta(hours=6)
+    db.merge(SystemSetting(key=HERO_KEY, value=json.dumps({"id":article_id, "until":until.timestamp()})))
+    db.commit()
+    blog_cache.invalidate()
+    blog_cache.bump_shared_epoch()
+    return {"id":article_id, "until":until.isoformat()}
+
+
 def categories(db):
     from app.services.discovery_service import TOURISM_CATEGORIES
     row = db.get(SystemSetting, KEY)
@@ -46,6 +68,17 @@ def tracker(db):
     return dict(rows=rows, next=next_row, publishedToday=sum(today.values()), target=target)
 
 
+def server_usage():
+    memory = psutil.virtual_memory()
+    disk = shutil.disk_usage(Path.cwd())
+    return {
+        "cpu": {"percent": psutil.cpu_percent(interval=0.1), "cores": psutil.cpu_count()},
+        "ram": {"percent": memory.percent, "used": memory.total - memory.available, "total": memory.total},
+        "disk": {"percent": round(100 * disk.used / disk.total, 1), "used": disk.used, "total": disk.total},
+        "sampledAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def metrics(db):
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=24)
@@ -63,7 +96,11 @@ def metrics(db):
     disk = shutil.disk_usage(Path.cwd())
     def repeats(field):
         return db.query(field).filter(field.isnot(None), field != "").group_by(field).having(func.count() > 1).count()
-    return dict(blocked={label:blocked.get(i, 0) for i,label in enumerate(
+    totals = dict(db.query(Article.status, func.count(Article.id)).group_by(Article.status))
+    rotation = tracker(db)
+    return dict(publishedToday=rotation["publishedToday"], dailyTarget=rotation["target"],
+        totalArticles=sum(totals.values()), readyBuffer=totals.get("quality_passed", 0),
+        blocked={label:blocked.get(i, 0) for i,label in enumerate(
         ["L1 Destination key","L2 Topic overlap","L3 Guide overlap","L4 Title or slug"],1)},
         hourlyPublish=[dict(hour=k+":00", published=v) for k,v in buckets.items()],
         passFailReasons=[dict(reason=k, count=v, type="pass" if k in ("published","quality_passed") else "review") for k,v in states],

@@ -385,8 +385,13 @@ def get_public_feed(
             query = query.filter(Topic.country.ilike(f"%{country}%"))
 
         total = query.count()
+        if not category and not country:
+            from app.services.travel_desk import pinned_id
+            pin = pinned_id(db)
+            if pin:
+                query = query.order_by((Article.id == pin).desc())
         raw_articles = (
-            query.order_by(Article.published_at.desc())
+            query.order_by(Article.published_at.desc(), Article.id.desc())
             .offset(offset)
             .limit(limit)
             .all()

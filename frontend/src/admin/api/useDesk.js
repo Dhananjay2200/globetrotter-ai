@@ -22,6 +22,7 @@ export function useDesk(path, interval = 0) {
     } catch (err) { if (!signal?.aborted) setError(err.message); }
   }, [path]);
   useEffect(() => {
+    if (!path) return undefined;
     const controller = new AbortController();
     const load = () => refresh(controller.signal);
     load();
@@ -29,4 +30,13 @@ export function useDesk(path, interval = 0) {
     return () => { controller.abort(); clearInterval(timer); };
   }, [interval, refresh]);
   return { data, error, refresh };
+}
+
+export async function replaceCover(id) {
+  const response = await fetch(API_BASE + '/images/discover/' + id + '?count=1', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + api.getStoredToken() },
+  });
+  if (!response.ok) throw new Error('Cover search failed (' + response.status + ').');
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length > 0;
 }

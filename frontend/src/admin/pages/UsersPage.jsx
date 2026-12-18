@@ -147,7 +147,30 @@ export default function UsersPage() {
                         if(res.ok){setToast('Login updated');await loadUsers();}
                         else setToast((await res.json()).detail || 'Unable to update login');
                       }}>{u.username || 'Assign username'}</button>
-                      <p className="text-[11px] text-[var(--wt-muted)]">{u.email}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <p className="text-[11px] text-[var(--wt-muted)]">{u.email}</p>
+                        <button
+                          type="button"
+                          className="text-[11px] underline text-[var(--wt-teal)] cursor-pointer"
+                          onClick={async () => {
+                            const nextEmail = window.prompt('Update member email:', u.email || '');
+                            if (!nextEmail || nextEmail.trim() === u.email) return;
+                            const res = await fetch('/api/v1/admin-ops/users/' + u.id + '/email', {
+                              method: 'PATCH',
+                              headers: getHeaders(),
+                              body: JSON.stringify({ email: nextEmail.trim() }),
+                            });
+                            if (res.ok) {
+                              setToast('Email updated.');
+                              await loadUsers();
+                            } else {
+                              setToast((await res.json().catch(() => ({}))).detail || 'Unable to update email');
+                            }
+                          }}
+                        >
+                          Edit email
+                        </button>
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">
                       <select value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)} className="px-2 py-1 rounded border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs">

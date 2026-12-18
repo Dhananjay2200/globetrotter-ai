@@ -15,9 +15,10 @@ import {
   YAxis,
 } from 'recharts';
 import { Activity, AlertTriangle, CheckCircle2, Clock, Cpu, Eye, Key, Layers } from 'lucide-react';
-import { desk, useDesk } from '../api/useDesk';
+import ServerUsage from './ServerUsage';
+import { desk } from '../api/useDesk';
 
-const DONUT_COLORS = ['#0E7C7B', '#3CC4BF', '#F26B3A', '#38BDF8', '#8BA5A4'];
+const DONUT_COLORS = ['#8b5cf6', '#38bdf8', '#a3e635', '#38BDF8', '#8BA5A4'];
 
 const NextPublishCountdown = React.memo(function NextPublishCountdown({ automationStatus, publishedToday = 0 }) {
   const [countdown, setCountdown] = useState(null);
@@ -58,8 +59,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ articles = [], trafficData = null, automationStatus = null }) {
-  const { data: metrics, error } = useDesk('metrics', 30000);
+export default React.memo(function DashboardPage({ accessRole, metrics, error, articles = [], trafficData = null, automationStatus = null }) {
   const extra = metrics ?? { hourlyPublish:[], passFailReasons:[], alerts:[], serverHealth:{} };
   const [envProviders, setEnvProviders] = useState([]);
   const [check, setCheck] = useState('');
@@ -82,7 +82,7 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
     }).length;
   }, [articles]);
 
-  const publishedToday = automationStatus?.articles_generated_today ?? loadedToday;
+  const publishedToday = metrics?.publishedToday ?? automationStatus?.articles_generated_today ?? loadedToday;
   const readyBuffer = articles.filter((a) => a.status === 'quality_passed').length;
   const totalPublished = articles.filter((a) => a.status === 'published').length;
   const passRate = articles.length
@@ -95,9 +95,9 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
   const avgReadFmt = `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`;
 
   const kpis = [
-    { label: 'Total articles written', value: articles.length.toLocaleString(), icon: CheckCircle2, tone: 'text-[var(--wt-teal)]' },
+    { label: 'Total articles written', value: (metrics?.totalArticles ?? articles.length).toLocaleString(), icon: CheckCircle2, tone: 'text-[var(--wt-teal)]' },
     { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? "?"}`, icon: CheckCircle2, tone: 'text-emerald-600' },
-    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
+    { label: 'Ready buffer', value: metrics?.readyBuffer ?? readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
     { label: 'Pass rate (loaded)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
     { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[var(--wt-sunset)]' },
     { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--wt-teal)]' },
@@ -172,8 +172,8 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
                 <XAxis dataKey="hour" tick={{ fontSize: 10 }} interval={3} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <ReferenceLine y={9} stroke="#F26B3A" strokeDasharray="4 4" label={{ value: 'Target', fill: '#F26B3A', fontSize: 10 }} />
-                <Bar isAnimationActive={false} dataKey="published" fill="#0E7C7B" radius={[4, 4, 0, 0]} />
+                <ReferenceLine y={9} stroke="#a3e635" strokeDasharray="4 4" label={{ value: 'Target', fill: '#a3e635', fontSize: 10 }} />
+                <Bar isAnimationActive={false} dataKey="published" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -189,13 +189,15 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
                 <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Line isAnimationActive={false} type="monotone" dataKey="visits" stroke="#0E7C7B" strokeWidth={2.5} dot={{ r: 3, fill: '#0E7C7B' }} />
+                <Line isAnimationActive={false} type="monotone" dataKey="visits" stroke="#8b5cf6" strokeWidth={2.5} dot={{ r: 3, fill: '#8b5cf6' }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
+      <ServerUsage/>
+      {error && <p role="alert">{error}</p>}
       {/* Traffic Sources Donut + Pass/Fail Reasons + Server Health */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
@@ -241,26 +243,12 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
 
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-bold">Server Health</h2>
+            <h2 className="font-heading text-base font-bold">Publishing status</h2>
             <Cpu className="w-4 h-4 text-[var(--wt-teal)]" />
           </div>
-          {!metrics ? <p role="status">{error || "Loading server usage..."}</p> : (
-          <div className="space-y-3 text-xs">
-            <div>
-              <div className="flex justify-between mb-1"><span>CPU Usage</span><span className="font-bold">{extra.serverHealth.cpuPct}%</span></div>
-              <div className="h-2 rounded-full bg-[var(--wt-mist)]"><div className="h-2 rounded-full bg-[var(--wt-teal)]" style={{ width: `${extra.serverHealth.cpuPct}%` }} /></div>
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>RAM</span><span className="font-bold">{extra.serverHealth.ramUsedGb} / {extra.serverHealth.ramTotalGb} GiB</span></div>
-              <div className="h-2 rounded-full bg-[var(--wt-mist)]"><div className="h-2 rounded-full bg-[var(--wt-teal)]" style={{ width: `${Math.round((extra.serverHealth.ramUsedGb / extra.serverHealth.ramTotalGb) * 100)}%` }} /></div>
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Disk</span><span className="font-bold">{extra.serverHealth.diskPct}%</span></div>
-              <div className="h-2 rounded-full bg-[var(--wt-mist)]"><div className="h-2 rounded-full bg-[var(--wt-sunset)]" style={{ width: `${extra.serverHealth.diskPct}%` }} /></div>
-            </div>
-          </div>
-          )}
-
+          <p className="text-xs text-[var(--wt-muted)]">Automation {automationStatus?.is_running ? "running" : "paused"}</p>
+          <p className="text-2xl font-bold">{publishedToday} / {metrics?.dailyTarget ?? automationStatus?.daily_target ?? "-"}</p>
+          <p className="text-xs">Published today (IST)</p>
           <div className="pt-2 border-t border-[var(--wt-line)]">
             <p className="text-xs font-bold mb-2">Latest Alerts</p>
             <div className="space-y-2">
@@ -303,7 +291,7 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
 
         <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
           <h2 className="font-heading text-base font-bold mb-3">API Key Health</h2>
-          <button className="text-sm underline" disabled={check==='Checking...'} onClick={checkProviders}>Check providers</button>
+          <button className="text-sm underline" hidden={accessRole !== "Owner"} disabled={check==='Checking...'} onClick={checkProviders}>Check providers</button>
           <p className="text-xs my-2">Checks can consume provider quota. {check}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">

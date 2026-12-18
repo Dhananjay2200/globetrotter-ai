@@ -1,3 +1,4 @@
+import { desk, replaceCover } from '../api/useDesk';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -9,7 +10,7 @@ import {
   Pin,
   RefreshCw,
   Search,
-  ShieldAlert,
+  LoaderCircle,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const TABS = [
 const PAGE_SIZE = 100;
 
 export default function ArticlesPage({
+  readOnly,
   articles = [],
   categories = [],
   comments = [],
@@ -45,6 +47,29 @@ export default function ArticlesPage({
   const [dateFilter, setDateFilter] = useState('');
   const [minQuality, setMinQuality] = useState(0);
   const [page, setPage] = useState(1);
+  const [running, setRunning] = useState(null);
+  async function searchCovers(ids) {
+    if (running || !ids.length) return;
+    if (ids.length > 1 && !window.confirm('Search for ' + ids.length + ' covers? Configured providers may charge for generation.')) return;
+    let saved = 0, failed = 0;
+    try {
+      for (const [index,id] of ids.entries()) {
+        setRunning({id, progress: (index+1) + ' / ' + ids.length});
+        try { if (await replaceCover(id)) saved++; }
+        catch { failed++; }
+      }
+      notify('Covers saved ' + saved + ' / Unchanged ' + (ids.length-saved-failed) + ' / Failed ' + failed);
+      if (saved) onRefresh?.();
+    } finally { setRunning(null); }
+  }
+
+  async function pin(id) {
+    try {
+      const result = await desk('hero/' + id, {method:'POST'});
+      notify('Featured until ' + new Date(result.until).toLocaleString());
+    } catch (err) { notify(err.message); }
+  }
+
   const [selected, setSelected] = useState(new Set());
   const [notice, setNotice] = useState('');
 
@@ -170,7 +195,7 @@ export default function ArticlesPage({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onToggleCommentVisibility?.(cm.id, cm.is_hidden)}
+                    hidden={readOnly} onClick={() => onToggleCommentVisibility?.(cm.id, cm.is_hidden)}
                     className="h-9 rounded-xl border border-[var(--wt-line)] px-3 font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--wt-teal)]"
                   >
                     {cm.is_hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -178,7 +203,7 @@ export default function ArticlesPage({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDeleteComment?.(cm.id)}
+                    hidden={readOnly} onClick={() => onDeleteComment?.(cm.id)}
                     className="h-9 rounded-xl bg-red-600/15 text-red-600 px-3 font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Delete
@@ -257,7 +282,7 @@ export default function ArticlesPage({
         </div>
       </div>
 
-      {(tab === 'needs_review' || tab === 'draft') && filtered.length > 0 && (
+      {!readOnly && (tab === 'needs_review' || tab === 'draft') && filtered.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--wt-teal)]/60 bg-[var(--wt-mist)]/30 px-4 py-2.5 text-xs">
           <span className="font-semibold">
             {filtered.length} {tab === 'draft' ? 'archived' : 'held'} article(s) {tab === 'draft' ? 'ready to publish' : 'awaiting review'}
@@ -318,10 +343,10 @@ export default function ArticlesPage({
           </button>
           <button
             type="button"
-            onClick={() => notify('Re-run image queued for selected articles.')}
+            disabled={!!running} onClick={() => searchCovers([...selected])}
             className="rounded-lg bg-[var(--wt-surface)] border border-[var(--wt-line)] px-3 py-1.5 font-semibold cursor-pointer"
           >
-            Re-run image
+            {running ? running.progress : 'Replace covers'}
           </button>
         </div>
       )}
@@ -339,7 +364,7 @@ export default function ArticlesPage({
             <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)] bg-[var(--wt-page)]/60">
               <th className="p-3 w-8">
                 <input
-                  type="checkbox"
+                  type="checkbox" hidden={readOnly}
                   aria-label="Select all"
                   checked={visible.length > 0 && visible.every((a) => selected.has(a.id))}
                   onChange={(e) => {
@@ -369,7 +394,7 @@ export default function ArticlesPage({
                 <tr key={a.id} className="hover:bg-[var(--wt-page)]/50">
                   <td className="p-3">
                     <input
-                      type="checkbox"
+                      type="checkbox" hidden={readOnly}
                       aria-label={`Select ${a.title}`}
                       checked={selected.has(a.id)}
                       onChange={() => toggleSelect(a.id)}
@@ -400,6 +425,7 @@ export default function ArticlesPage({
                       >
                         <Eye className="w-4 h-4 text-[var(--wt-teal)]" />
                       </button>
+                      {!readOnly && <>
                       {tab === 'needs_review' || tab === 'quality_passed' || tab === 'draft' ? (
                         <button
                           type="button"
@@ -426,7 +452,7 @@ export default function ArticlesPage({
                       <button
                         type="button"
                         title="Pin to hero"
-                        onClick={() => notify(`Pinned "${a.title}" to hero for 6h.`)}
+                        hidden={a.status !== "published"} onClick={() => pin(a.id)}
                         className="p-1.5 rounded-lg hover:bg-[var(--wt-mist)]/60 cursor-pointer"
                       >
                         <Pin className="w-4 h-4 text-[var(--wt-sunset)]" />
@@ -434,18 +460,10 @@ export default function ArticlesPage({
                       <button
                         type="button"
                         title="Replace image"
-                        onClick={() => notify(`Image replacement modal queued for #${a.id}.`)}
+                        disabled={!!running} onClick={() => searchCovers([a.id])}
                         className="p-1.5 rounded-lg hover:bg-[var(--wt-mist)]/60 cursor-pointer"
                       >
-                        <ImageIcon className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Quality report"
-                        onClick={() => notify(`Quality score: ${a.quality_score ?? 'N/A'} | Originality: Passed.`)}
-                        className="p-1.5 rounded-lg hover:bg-[var(--wt-mist)]/60 cursor-pointer"
-                      >
-                        <ShieldAlert className="w-4 h-4" />
+                        {running?.id === a.id ? <LoaderCircle className="w-4 h-4 animate-spin" aria-label="Finding cover" /> : <ImageIcon className="w-4 h-4" />}
                       </button>
                       <button
                         type="button"
@@ -455,6 +473,7 @@ export default function ArticlesPage({
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      </>}
                     </div>
                   </td>
                 </tr>

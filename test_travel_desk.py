@@ -63,6 +63,37 @@ class Desk(unittest.TestCase):
                            status="published",published_at=datetime.now(timezone.utc)))
             db.commit()
 
+    def test_pin_published_only(self):
+        from app.services.publisher_service import get_public_feed
+        from app.services.cache_service import blog_cache
+        self.addCleanup(blog_cache.invalidate)
+        url = "/travel/admin/hero/"
+        self.assertEqual(self.client.post(url+"999", headers=self.headers).status_code,404)
+        with SessionLocal() as db:
+            db.add(Topic(id=2, canonical_key="goa", destination="Goa", country="India", category="Culture",
+                         proposed_title="Goa", unique_angle="Markets"))
+            db.flush()
+            db.add(Article(topic_id=2, title="Second", slug="second", body_markdown="Guide",
+                           status="published", published_at=datetime.now(timezone.utc)))
+            db.commit()
+            self.assertEqual(self.client.post(url+"1", headers=self.headers).status_code,200)
+            self.assertEqual(get_public_feed(db,limit=1)[0]["posts"][0]["article_id"],1)
+            self.assertEqual(get_public_feed(db,limit=1,offset=1)[0]["posts"][0]["title"],"Second")
+
+    def test_admin_dashboard(self):
+        self.assertEqual(self.client.get("/auth/verify", headers=self.headers).json()["role"], "Owner")
+        endpoint = "/travel/admin/server-usage"
+        self.assertIn(self.client.get(endpoint).status_code, (401, 403))
+        sample = self.client.get(endpoint, headers=self.headers).json()
+        for resource in ("cpu", "ram", "disk"):
+            self.assertTrue(0 <= sample[resource]["percent"] <= 100)
+        metrics = self.client.get("/travel/admin/metrics", headers=self.headers).json()
+        self.assertEqual(metrics["totalArticles"], 1)
+        self.assertEqual(metrics["publishedToday"], 1)
+        with patch("app.services.ga4.report", return_value={}) as report:
+            self.client.get("/travel/admin/ga4?days=7&start=2026-01-01&end=2026-01-07", headers=self.headers)
+            report.assert_called_once_with(7,"2026-01-01","2026-01-07",detailed=True)
+
     def test_rotation(self):
         url="/travel/admin/categories"
         self.assertEqual(self.client.get(url).status_code,401)
@@ -112,7 +143,7 @@ class Desk(unittest.TestCase):
             login["code"]=send.call_args.args[1]
             token=self.client.post("/auth/login",json=login).json()["token"]
         headers={"Authorization":"Bearer "+token}
-        self.assertEqual(self.client.get("/auth/verify",headers=headers).status_code,200)
+        self.assertEqual(self.client.get("/auth/verify",headers=headers).json()["role"],"Viewer")
         self.assertEqual(self.client.put("/travel/admin/categories",headers=headers,json=[]).status_code,403)
         self.assertEqual(self.client.put(f"/admin-ops/users/{member}/login",json={"username":""},headers=self.headers).status_code,200)
         self.assertEqual(self.client.get("/auth/verify",headers=headers).status_code,401)
