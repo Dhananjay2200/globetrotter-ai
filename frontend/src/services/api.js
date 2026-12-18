@@ -347,15 +347,12 @@ export const api = {
   },
 
   async logoutReader() {
-    try {
-      await fetch(`${API_BASE}/auth/reader/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-      });
-    } catch {
-      // ignore
-    }
+    const response = await fetch(`${API_BASE}/auth/reader/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!response.ok && response.status !== 401) throw new Error('Logout failed');
   },
 
   async sendFooterContactMail(email, message = '') {

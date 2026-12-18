@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  const page=await browser.newPage({viewport:{width:1366,height:760}});
  page.setDefaultTimeout(4000);
  const errors=[];
- let articleRequests=0;
+ let articleRequests=0, logoutCalls=0;
  page.on('pageerror',err=>{errors.push(err.message);console.log('Page error',err.message)});
  await page.addInitScript(()=>{localStorage.setItem('globetrotter_admin_token','fixture');localStorage.setItem('globetrotter_admin_login_at',Date.now().toString())});
  await page.route('**/*',async route=>{
@@ -13,6 +13,8 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  if(p.includes('/api/'))console.log(p); if(u.hostname!=='tourism.test'&&!p.includes('/api/'))return route.abort();
  if(p.startsWith('/api/')){
  let json={};
+ if(p.endsWith('/reader/me')) json={name:'Travel Reader',email:'reader@example.com'};
+ if(p.endsWith('/reader/logout') && route.request().method()==='POST') logoutCalls++;
  const guide={article_id:1,title:'Kutch',destination:'Kutch',country:'India',region:'South Asia',slug:'kutch',category:'Culture',summary:'Crafts'};
  if(p.endsWith('/feed')) json={posts:[guide,{...guide,article_id:2,slug:'kyoto',title:'Kyoto',country:'Japan',destination:'Kyoto',region:'East Asia',category:'Nature'}]};
  if(p.endsWith('/publish/post/kutch')) {articleRequests++; if(articleRequests>1) await new Promise(resolve=>setTimeout(resolve,550));}
@@ -128,6 +130,20 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  await page.getByRole('option',{name:'English'}).click();
  await page.locator('.read-guide').filter({hasText:'Read guide'}).waitFor();
  console.log('Quota error and English fallback passed');
+ for(const width of [1366,320]){
+   await page.setViewportSize({width,height:750});
+   await page.reload();
+   const profile=page.getByRole('button',{name:'Profile',exact:true});
+   await profile.click();
+   await page.getByText('Travel Reader',{exact:true}).first().waitFor();
+   await page.keyboard.press('Escape');
+   await profile.click();
+   const before=logoutCalls;
+   await page.getByRole('button',{name:'Logout',exact:true}).click();
+   await page.locator('.account[aria-label="Sign in"]').waitFor();
+   if(logoutCalls!==before+1) throw Error('Missing logout POST');
+   console.log('Profile logout passed',width);
+ }
  if(errors.length){console.log(errors);process.exitCode=1;}
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
