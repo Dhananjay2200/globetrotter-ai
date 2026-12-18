@@ -809,6 +809,9 @@ def update_user_email(user_id: int, body: UpdateEmailBody, _admin: str = Depends
         raise HTTPException(400, "Enter a valid email address.")
     db = SessionLocal()
     try:
+        if db.execute(text("SELECT id FROM admin_team_users WHERE lower(email)=:email AND id<>:id"),
+                      {"email": email, "id": user_id}).first():
+            raise HTTPException(409, "This email already belongs to another member.")
         res = db.execute(
             text("UPDATE admin_team_users SET email = :email WHERE id = :id"),
             {"email": email, "id": user_id},
@@ -823,10 +826,25 @@ def update_user_email(user_id: int, body: UpdateEmailBody, _admin: str = Depends
 
 @router.patch("/users/owner/email")
 def update_owner_email(body: UpdateEmailBody, _admin: str = Depends(require_admin)):
+    _ensure_tables()
     email = (body.email or "").strip().lower()
     if not email or "@" not in email:
         raise HTTPException(400, "Enter a valid email address.")
-    return {"updated": True, "email": email, "note": "Update ADMIN_EMAIL in .env and restart to persist owner email."}
+    db = SessionLocal()
+    try:
+        _seed_initial_users(db)
+        owner_id = db.execute(text("SELECT id FROM admin_team_users WHERE role='Owner' ORDER BY id LIMIT 1")).scalar()
+        if owner_id is None:
+            raise HTTPException(404, "Owner record missing.")
+        if db.execute(text("SELECT id FROM admin_team_users WHERE lower(email)=:email AND id<>:id"),
+                      {"email": email, "id": owner_id}).first():
+            raise HTTPException(409, "This email already belongs to another member.")
+        db.execute(text("UPDATE admin_team_users SET email=:email WHERE id=:id AND role='Owner'"),
+                   {"email": email, "id": owner_id})
+        db.commit()
+        return {"updated": True, "email": email}
+    finally:
+        db.close()
 
 
 @router.patch("/users/{user_id}/username")

@@ -312,17 +312,55 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
             detail=f"Invalid administrator credentials. Please verify your username and password. ({attempts_left} {attempt_word} remaining)",
         )
 
+    from app.api.routes.admin_ops import _ensure_tables
+    from app.database.session import SessionLocal as _SessionLocal
+    from sqlalchemy import text as _text
+
+    owner_email = settings.ADMIN_EMAIL.strip()
+    try:
+        _ensure_tables()
+        with _SessionLocal() as _db:
+            db_owner_email = _db.execute(_text("SELECT email FROM admin_team_users WHERE role='Owner' ORDER BY id LIMIT 1")).scalar()
+            if db_owner_email:
+                owner_email = db_owner_email.strip()
+    except Exception:
+        pass
+
     subject = settings.ADMIN_USERNAME
+    login_email = record["email"] if record else owner_email
+    login_role = record["role"] if record else "Owner"
+    login_method = "email_otp" if (record or settings.ADMIN_EMAIL_OTP) else "password"
+
     if record or settings.ADMIN_EMAIL_OTP:
         identity = record["identity"] if record else "owner"
-        email = record["email"] if record else settings.ADMIN_EMAIL.strip()
-        masked = challenge(identity, email, payload.code)
+        masked = challenge(identity, login_email, payload.code)
         if masked:
             return LoginResponse(status="email_required", token="", expires_in=300,
                                  username=username, masked_email=masked)
         if record:
             subject = f"member:{username.lower()}:{identity}"
     _clear_failed_attempts(client_ip)
+
+    try:
+        _ensure_tables()
+        with _SessionLocal() as _db:
+            if record:
+                _db.execute(_text("UPDATE admin_team_users SET status='active', last_active_at=CURRENT_TIMESTAMP WHERE id=:id"),
+                            {"id": record["id"]})
+            _db.execute(
+                _text("""INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
+                         VALUES (:email, :role, :ip, :ua, :method, TRUE)"""),
+                {
+                    "email": login_email or username,
+                    "role": login_role,
+                    "ip": client_ip,
+                    "ua": (request.headers.get("user-agent") or "")[:240],
+                    "method": login_method,
+                },
+            )
+            _db.commit()
+    except Exception:
+        pass
 
     ttl_seconds = 86400 * 15
     token = generate_admin_token(subject, settings.JWT_SECRET_KEY, ttl_seconds=ttl_seconds)

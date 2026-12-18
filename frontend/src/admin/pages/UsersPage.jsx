@@ -205,11 +205,10 @@ export default function UsersPage() {
                         </>
                       )}
                       <p className="text-[11px] text-[var(--wg-muted)]">{u.email}</p>
-                      {u.role !== 'Owner' &&
-                        (editingEmail?.id !== u.id ? (
+                      {(editingEmail?.id !== u.id ? (
                           <button
                             type="button"
-                            onClick={() => setEditingEmail({ id: u.id, target: u.id, value: u.email || '' })}
+                            onClick={() => setEditingEmail({ id: u.id, target: u.role === 'Owner' ? 'owner' : u.id, value: u.email || '' })}
                             className="mt-1 underline cursor-pointer"
                           >
                             Edit email
