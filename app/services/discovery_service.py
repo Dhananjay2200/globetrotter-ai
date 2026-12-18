@@ -34,6 +34,9 @@ TOURISM_CATEGORIES = [
     "Seasonal & Winter/Summer Escapes",
     "Budget Travel & Backpacker Guides",
     "Coastal Escapes & Island Wonders",
+    "Gujarat Spotlight",
+    "India Destinations",
+    "Travel Updates & News",
 ]
 
 # Geographic Regions

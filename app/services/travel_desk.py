@@ -40,7 +40,21 @@ def categories(db):
     from app.services.discovery_service import TOURISM_CATEGORIES
     row = db.get(SystemSetting, KEY)
     if row:
-        return json.loads(row.value)
+        items = json.loads(row.value)
+        if not db.get(SystemSetting, "tourism_categories_pdf_v1"):
+            existing = {c["name"].casefold() for c in items}
+            added = False
+            for name in TOURISM_CATEGORIES:
+                if name.casefold() not in existing:
+                    items.append(dict(id=f"travel-{len(items)}", name=name, subtopics=[], showInMenu=True,
+                                      isDefault=False, seoIntro="", order=len(items)))
+                    existing.add(name.casefold())
+                    added = True
+            if added:
+                db.merge(SystemSetting(key=KEY, value=json.dumps(items)))
+            db.merge(SystemSetting(key="tourism_categories_pdf_v1", value="1"))
+            db.commit()
+        return items
     return [dict(id=f"travel-{i}", name=name, subtopics=[], showInMenu=True,
                  isDefault=i == 0, seoIntro="", order=i) for i, name in enumerate(TOURISM_CATEGORIES)]
 

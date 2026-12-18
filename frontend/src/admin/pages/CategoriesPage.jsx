@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, Clock, Layers, Plus, RefreshCw, Repeat, Star, Trash2 } from 'lucide-react';
 import { desk, useDesk } from '../api/useDesk';
 
 export default function CategoriesPage({readOnly}) {
   const {data, error, refresh} = useDesk('categories', 30000);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const cats = draft ?? data?.rows ?? [];
@@ -83,24 +84,78 @@ export default function CategoriesPage({readOnly}) {
     notify('Rotation updated in draft. Published guides stay unchanged.');
   };
 
+  const totalAllTime = (data?.rows || []).reduce((sum, r) => sum + Number(r.total || 0), 0);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold">Categories & Tags</h1>
-        <p className="text-xs text-[var(--wt-muted)]">Add, rename, reorder, set default, set travel subcategories, or combine future coverage. Targets are split evenly.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Category and Tag</h1>
+          <p className="text-xs text-[var(--wg-muted)]">
+            Each full round covers all {data?.rows?.length ?? '...'} categories once. Daily targets split evenly at midnight IST.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 ml-auto">
+          {!readOnly && (
+            <button
+              type="button"
+              aria-expanded={editing}
+              aria-controls="category-editor"
+              onClick={() => setEditing((v) => !v)}
+              className="rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              {editing ? 'Hide editor' : 'Add or edit categories'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => refresh()}
+            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#7C3AED]"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" /> Refresh
+          </button>
+        </div>
       </div>
 
+      <h2 className="font-display text-base font-bold">Publishing tracker</h2>
+
       {data?.rows?.length > 0 && <>
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-          {[
-            ['Published today', data.publishedToday + ' / ' + data.target],
-            ['Active categories', data.rows.length],
-            ['Next in cycle', `${data.next?.name || '-'}${data.next?.nextSubtopic ? ` (${data.next.nextSubtopic})` : ''}`],
-            ['Cycles (completed / total)', `${completed} / ${cycles}`]
-          ].map(([label,value]) => <div key={label} className="wg-surface p-4">
-            <p className="text-xs text-[var(--wt-muted)]">{label}</p>
-            <strong className="block text-lg mt-2 truncate">{value}</strong>
-          </div>)}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="wg-surface p-4 space-y-1">
+            <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
+              <span>Current Cycle</span>
+              <Repeat className="w-4 h-4 text-[#7C3AED]" />
+            </div>
+            <p className="font-display text-2xl font-bold">{completed} / {cycles}</p>
+            <p className="text-[11px] text-[var(--wg-muted)]">Completed today: {completed}</p>
+          </div>
+
+          <div className="wg-surface p-4 space-y-1">
+            <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
+              <span>Published / Target</span>
+              <CheckCircle2 className="w-4 h-4 text-[#A3E635]" />
+            </div>
+            <p className="font-display text-2xl font-bold">{data.publishedToday} / {data.target}</p>
+            <p className="text-[11px] text-[var(--wg-muted)]">Today (IST) across {data.rows.length} categories</p>
+          </div>
+
+          <div className="wg-surface p-4 space-y-1">
+            <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
+              <span>Next category</span>
+              <Clock className="w-4 h-4 text-[#7C3AED]" />
+            </div>
+            <p className="font-display text-xl font-bold truncate">{data.next?.name || 'Quota Reached'}</p>
+            <p className="text-[11px] text-[var(--wg-muted)] truncate">{data.next?.nextSubtopic || 'Next scheduled category'}</p>
+          </div>
+
+          <div className="wg-surface p-4 space-y-1">
+            <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
+              <span>All-Time Published</span>
+              <Layers className="w-4 h-4 text-[#A3E635]" />
+            </div>
+            <p className="font-display text-2xl font-bold">{totalAllTime.toLocaleString()}</p>
+            <p className="text-[11px] text-[var(--wg-muted)]">Total published guides</p>
+          </div>
         </div>
         <div className="wg-surface p-4 grid md:grid-cols-2 gap-x-8 gap-y-4">
           {data.rows.map((row, idx) => {
@@ -110,22 +165,23 @@ export default function CategoriesPage({readOnly}) {
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="font-mono text-[var(--wt-muted)]">{String(idx + 1).padStart(2, '0')}</span>
                   <strong className="truncate">{row.name}</strong>
-                  {isNext && <span className="px-1.5 py-0.5 rounded bg-[var(--wt-teal)]/15 text-[var(--wt-teal)] font-semibold">Next</span>}
+                  {isNext && <span className="px-1.5 py-0.5 rounded bg-[#7C3AED]/20 text-[#ba9aff] font-semibold">Next</span>}
                 </span>
                 <span className="shrink-0 tabular-nums">
                   {row.today} / {row.target} today · <span className="text-[var(--wt-muted)]">{row.total ?? 0} total</span>
                 </span>
               </div>
               <div className="rounded-full h-1.5 bg-[var(--wt-page)] overflow-hidden">
-                <div className="bg-[var(--wt-teal)] h-full transition-all" style={{width: Math.min(100,100*row.today/Math.max(1,row.target))+'%'}} />
+                <div className="bg-[#7C3AED] h-full transition-all" style={{width: Math.min(100,100*row.today/Math.max(1,row.target))+'%'}} />
               </div>
             </div>;
           })}
         </div>
       </>}
       {error && <p role="alert">{error}</p>}
+      <div id="category-editor" hidden={!editing} className="space-y-4">
       <div className="flex flex-wrap gap-4 items-center text-sm">
-        <button className="rounded-xl bg-[var(--wt-teal)] text-white px-4 py-2 disabled:opacity-50" hidden={readOnly} onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
+        <button className="rounded-xl bg-[#7C3AED] text-white px-4 py-2 disabled:opacity-50" hidden={readOnly} onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
         {data && <span>Today {data.publishedToday} / {data.target} &middot; Next {data.next.name} {data.next.nextSubtopic}</span>}
       </div>
       <fieldset disabled={readOnly || busy || !data} className="min-w-0 space-y-5">
@@ -240,6 +296,7 @@ export default function CategoriesPage({readOnly}) {
         </table>
       </div>
       </fieldset>
+      </div>
     </div>
   );
 }
