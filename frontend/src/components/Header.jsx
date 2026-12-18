@@ -59,7 +59,7 @@ export default function Header({
   searchQuery, onSearchChange, regions, categories, selectedRegion, onRegionChange,
   selectedCategory, onCategoryChange, selectedDate, onDateChange, bookmarkCount,
   onOpenBookmarks, theme, onToggleTheme, onHome, headlines, reader, onOpenLogin,
-  onLogoutReader, onArchive, archive, languageSelector, onExplore, home
+  onLogoutReader, onArchive, archive, languageSelector, home
 }) {
   const t = useLabels();
   const [search, setSearch] = useState(false);
@@ -70,7 +70,6 @@ export default function Header({
       </button>
       <nav className="travel-tabs" aria-label="Sections">
         <button aria-pressed={home} onClick={onHome}>{t.all}</button>
-        <button onClick={onExplore}>{t.destinations}</button>
         <button aria-pressed={archive} onClick={()=>{setSearch(false);onArchive()}}>{t.archive}</button>
       </nav>
       <div className="travel-filters">

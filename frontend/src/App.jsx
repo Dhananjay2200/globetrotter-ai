@@ -684,10 +684,6 @@ export default function App() {
         archive={archiveView}
         home={!archiveView && !selectedPost && !staticPage && !privacyView}
         onArchive={() => { setActiveRegion(''); setSearchQuery(''); setSelectedDate(''); goToStories(); }}
-        onExplore={() => {
-          goHome();
-          requestAnimationFrame(() => document.getElementById('states-heading')?.scrollIntoView());
-        }}
         searchQuery={searchQuery}
         onSearchChange={(val) => {
           setSearchQuery(val);
