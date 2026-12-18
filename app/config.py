@@ -21,9 +21,9 @@ class Settings(BaseSettings):
     # Production Domain & CORS / Cookie Security (worldtourism.in)
     SITE_URL: str = "https://worldtourism.in"
     FRONTEND_URL: str = "https://worldtourism.in"
-    ALLOWED_HOSTS: str = "worldtourism.in,www.worldtourism.in,localhost,127.0.0.1"
+    ALLOWED_HOSTS: str = "worldtourism.in,www.worldtourism.in,admin.worldtourism.in,localhost,127.0.0.1"
     CORS_ORIGINS: str = (
-        "https://worldtourism.in,https://www.worldtourism.in,"
+        "https://worldtourism.in,https://www.worldtourism.in,https://admin.worldtourism.in,"
         "http://localhost:5173,http://127.0.0.1:5173,"
         "http://localhost:8000,http://127.0.0.1:8000"
     )

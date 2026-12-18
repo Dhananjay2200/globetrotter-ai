@@ -33,10 +33,12 @@ function loadInitialTheme() {
 }
 
 function isAdminLocation() {
+  const host = window.location.hostname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
   const path = window.location.pathname.toLowerCase();
   const search = window.location.search.toLowerCase();
   return (
+    host.startsWith('admin.') ||
     path === '/admin' ||
     path.endsWith('/admin') ||
     path.includes('/admin/') ||
@@ -352,6 +354,10 @@ export default function App() {
   }, []);
 
   const exitToUserPortal = () => {
+    if (window.location.hostname.toLowerCase().startsWith('admin.')) {
+      window.location.href = `${window.location.protocol}//${window.location.host.replace(/^admin\./i, '')}/`;
+      return;
+    }
     setPortal('user');
     setSelectedPost(null);
     const targetPath = window.location.pathname.toLowerCase().includes('/admin')
