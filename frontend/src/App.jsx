@@ -681,9 +681,6 @@ export default function App() {
     <div className="min-h-screen flex flex-col" lang={language} dir={['ar','ur'].includes(language) ? 'rtl' : 'ltr'}>
       <Header
         languageSelector={selector}
-        archive={archiveView}
-        home={!archiveView && !selectedPost && !staticPage && !privacyView}
-        onArchive={() => { setActiveRegion(''); setSearchQuery(''); setSelectedDate(''); goToStories(); }}
         searchQuery={searchQuery}
         onSearchChange={(val) => {
           setSearchQuery(val);

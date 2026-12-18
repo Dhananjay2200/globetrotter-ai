@@ -124,13 +124,11 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
 .travel-header { background:var(--wt-page); border-bottom:1px solid var(--wt-line); }
 .travel-header :is(button,select),.travel-hero button { cursor:pointer; }
 .travel-header :is(button,select,input):focus-visible { outline:2px solid var(--wt-teal); outline-offset:2px; }
-.travel-tabs,.travel-icon,.travel-trigger,.travel-header input {
+.travel-icon,.travel-trigger,.travel-header input {
  background:var(--wt-surface); border:1px solid var(--wt-line); border-radius:12px;
  display:flex; align-items:center; justify-content:center; height:44px;
 }
-.travel-tabs { padding:4px; margin-inline:auto; height:50px; }
-.travel-tabs button { padding:0 14px; height:100%; color:var(--wt-muted); font-size:13px; font-weight:700; }
-.travel-tabs [aria-pressed=true], .travel-header .account { background:#0E7C7B; color:white; border-radius:9px; }
+.travel-header .account { background:#0E7C7B; color:white; border-radius:9px; }
 .travel-filters { display:flex; gap:8px; min-width:0; }
 .travel-trigger,.travel-header input { padding-inline:10px; gap:6px; font-size:13px; font-weight:600; }
 
@@ -161,8 +159,6 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
  .travel-header .wt-container { gap:5px; padding:8px 10px; }
  .travel-header img { width:110px; }
  .travel-icon {width:35px;height:36px;}
- .travel-tabs {order:3;width:100%;height:38px}
- .travel-tabs button {flex:auto;font-size:12px;padding:0 5px}
  .travel-trigger {font-size:12px;}
  .travel-trigger svg:first-child {display:none;}
  .travel-hero { padding:36px 0; min-height:auto; }
@@ -207,15 +203,8 @@ html:not(.travel-pointer) .travel-header :focus-visible {
   .travel-options {width:100%; max-width:100%; max-height:min(320px,calc(100dvh - 170px));}
 }
 
-.travel-tabs {height:auto; min-height:50px;}
-.travel-tabs button {min-height:38px; line-height:1.3; overflow-wrap:anywhere; min-width:0;}
-.travel-header:lang(gu) .travel-tabs button {font-size:14px;}
 [dir=rtl] .travel-select:first-child .travel-options {right:0;left:auto;}
 [dir=rtl] .travel-select:last-child .travel-options {left:0;right:auto;}
-@media(max-width:760px) {
-  .travel-tabs {min-height:38px;}
-  .travel-tabs button {min-height:32px;}
-}
 
 /* Maintain contrast on solid fills in either theme. */
 [class~="bg-[var(--wt-sunset)]"] { color:#13232F; }

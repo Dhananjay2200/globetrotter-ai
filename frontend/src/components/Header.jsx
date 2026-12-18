@@ -59,7 +59,7 @@ export default function Header({
   searchQuery, onSearchChange, regions, categories, selectedRegion, onRegionChange,
   selectedCategory, onCategoryChange, selectedDate, onDateChange, bookmarkCount,
   onOpenBookmarks, theme, onToggleTheme, onHome, headlines, reader, onOpenLogin,
-  onLogoutReader, onArchive, archive, languageSelector, home
+  onLogoutReader, languageSelector
 }) {
   const t = useLabels();
   const [search, setSearch] = useState(false);
@@ -68,10 +68,6 @@ export default function Header({
       <button onClick={onHome} aria-label="World Tourism home" className="mr-auto">
         <img className="w-32 sm:w-40" src={theme === 'dark' ? '/brand/logo-dark-transparent.svg' : '/brand/logo-light.svg'} alt="World Tourism"/>
       </button>
-      <nav className="travel-tabs" aria-label="Sections">
-        <button aria-pressed={home} onClick={onHome}>{t.all}</button>
-        <button aria-pressed={archive} onClick={()=>{setSearch(false);onArchive()}}>{t.archive}</button>
-      </nav>
       <div className="travel-filters">
         {languageSelector}
         <TravelSelect label="Category" icon={Layers} value={selectedCategory} onChange={onCategoryChange}
