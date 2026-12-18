@@ -191,6 +191,22 @@ class AutomationManager:
             self.logs.pop(0)
         logger.info(f"[Automation Daemon] {message}")
 
+    def _published_today_count(self) -> int:
+        db: Session = SessionLocal()
+        try:
+            now_ist = datetime.now(self._ist)
+            today_start = datetime(now_ist.year, now_ist.month, now_ist.day, tzinfo=self._ist).astimezone(timezone.utc)
+            count = db.query(Article).filter(
+                Article.status == "published",
+                Article.published_at >= today_start,
+            ).count()
+            self.articles_generated_today = max(self.articles_generated_today, count)
+            return self.articles_generated_today
+        except Exception:
+            return self.articles_generated_today
+        finally:
+            db.close()
+
     def get_status(self) -> Dict[str, Any]:
         """Returns the current state and telemetry of the automation daemon."""
         state = self._read_state(prefer_mem_if_no_row=True)
@@ -373,7 +389,7 @@ class AutomationManager:
                 if st.get("owner_pid") not in (None, my_pid):
                     break
 
-                today_date = datetime.now(timezone.utc).date()
+                today_date = datetime.now(self._ist).date()
                 if today_date != self.current_day:
                     self.articles_generated_today = 0
                     self.current_day = today_date
@@ -383,16 +399,17 @@ class AutomationManager:
 
                 target = int(st.get("daily_target") or self.daily_target)
                 interval = int(st.get("interval_seconds") or self.interval_seconds)
+                published_today = self._published_today_count()
 
-                if self.articles_generated_today >= target:
-                    self.add_log(f"Daily target of {target} articles reached! Pausing until midnight UTC.")
-                    now = datetime.now(timezone.utc)
-                    tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-                    wait_seconds = max(1, int((tomorrow - now).total_seconds()))
+                if published_today >= target:
+                    self.add_log(f"Daily target of {target} articles reached ({published_today}/{target})! Pausing until midnight IST.")
+                    now_ist = datetime.now(self._ist)
+                    tomorrow_ist = (now_ist + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                    wait_seconds = max(1, int((tomorrow_ist - now_ist).total_seconds()))
                     if not _sleep_checking_state(wait_seconds):
                         break
                     self.articles_generated_today = 0
-                    self.current_day = datetime.now(timezone.utc).date()
+                    self.current_day = datetime.now(self._ist).date()
                     self.add_log(
                         f"24-hour cycle rolled over to {self.current_day.isoformat()}. Daily counter reset to 0/{target}."
                     )
