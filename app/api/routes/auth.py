@@ -329,9 +329,9 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
     subject = settings.ADMIN_USERNAME
     login_email = record["email"] if record else owner_email
     login_role = record["role"] if record else "Owner"
-    login_method = "email_otp" if (record or settings.ADMIN_EMAIL_OTP) else "password"
+    login_method = "email_otp" if (record or owner_email) else "password"
 
-    if record or settings.ADMIN_EMAIL_OTP:
+    if record or owner_email:
         identity = record["identity"] if record else "owner"
         masked = challenge(identity, login_email, payload.code)
         if masked:
