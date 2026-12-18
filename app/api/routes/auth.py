@@ -290,8 +290,15 @@ def login_admin(payload: LoginRequest, request: Request, response: Response):
     username = payload.username.strip()
     owner = secrets.compare_digest(username.encode(), settings.ADMIN_USERNAME.encode())
     record = member(username) if not owner and settings.TEAM_PASSWORD else None
-    expected = settings.ADMIN_PASSWORD if owner else settings.TEAM_PASSWORD
-    if not (expected and (owner or record) and secrets.compare_digest(payload.password.encode(), expected.encode())):
+    pw_bytes = payload.password.encode()
+    if owner:
+        valid_pw = (
+            (bool(settings.ADMIN_PASSWORD) and secrets.compare_digest(pw_bytes, settings.ADMIN_PASSWORD.encode()))
+            or (bool(settings.TEAM_PASSWORD) and secrets.compare_digest(pw_bytes, settings.TEAM_PASSWORD.encode()))
+        )
+    else:
+        valid_pw = bool(record and settings.TEAM_PASSWORD and secrets.compare_digest(pw_bytes, settings.TEAM_PASSWORD.encode()))
+    if not valid_pw:
         attempts_left, lockout_sec = _record_failed_attempt(client_ip)
         if lockout_sec > 0:
             raise HTTPException(
