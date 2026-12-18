@@ -54,10 +54,10 @@ export default function SourceRequestsPage({ articles = [] }) {
   const openRequest = (req) => {
     setSelected(req);
     setEmailTo(req.requester_email || '');
-    setEmailSubject(`Verified Sources: ${req.article_title || 'World Tourism Article'}`);
+    setEmailSubject(`Research sources: ${req.article_title || 'World Tourism Article'}`);
     const srcLines = (req.stored_sources || []).map((s) => `- ${s.label}: ${s.value}`).join('\n');
     setEmailBody(
-      `Hello ${req.requester_name || 'Reader'},\n\nThank you for contacting World Tourism. Below are the stored research sources for "${req.article_title || req.url || 'the requested article'}":\n\n${srcLines || '- Primary destination research record on file in World Tourism Archive'}\n\nRegards,\nWorld Tourism Editorial Team`
+      `Hello ${req.requester_name || 'Reader'},\n\nThank you for contacting World Tourism. Below are the research sources for "${req.article_title || req.url || 'the requested article'}":\n\n${srcLines}\n\nRegards,\nWorld Tourism Editorial Team`
     );
     setRejectReason(req.rejection_reason || '');
   };
@@ -101,12 +101,12 @@ export default function SourceRequestsPage({ articles = [] }) {
         body: JSON.stringify({ recipient_email: emailTo, subject: emailSubject, body: emailBody }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setToast(data.note || 'Sources sent by email.');
+      if (res.ok && data.emailed) {
+        setToast(data.note || 'Source email accepted by the mail server.');
         setSelected(null);
         await loadRequests();
       } else {
-        setToast(data.detail || 'Could not send email.');
+        setToast(data.detail || data.note || 'Could not send email.');
       }
     } finally {
       setBusy(false);
@@ -179,12 +179,12 @@ export default function SourceRequestsPage({ articles = [] }) {
                 {requests.map((r) => (
                   <button key={r.id} type="button" onClick={() => openRequest(r)} className="w-full text-left p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-black/5 transition-colors cursor-pointer">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold truncate">{r.article_title || r.url || `Request #${r.id}`}</p>
+                      <p className="text-sm font-semibold truncate">{r.article_id && `WT-${r.article_id} - `}{r.article_title || r.url || `Request #${r.id}`}</p>
                       <p className="text-xs text-[var(--wt-muted)] mt-0.5 truncate">{r.requester_name || 'Reader'} {r.requester_email ? `(${r.requester_email})` : ''} · {r.notes || 'Source inquiry'}</p>
                     </div>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${STATUS_STYLE[r.status] || STATUS_STYLE.pending}`}>
-                      {r.status === 'sent' ? <CheckCircle2 className="w-3 h-3" /> : r.status === 'rejected' ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                      {r.status}
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${STATUS_STYLE[r.missing_sent_sources ? 'pending' : r.status] || STATUS_STYLE.pending}`}>
+                      {!r.missing_sent_sources && r.status === 'sent' ? <CheckCircle2 className="w-3 h-3" /> : r.status === 'rejected' ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                      {r.missing_sent_sources ? 'Needs sources' : r.status}
                     </span>
                   </button>
                 ))}
@@ -215,7 +215,7 @@ export default function SourceRequestsPage({ articles = [] }) {
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-[var(--wt-muted)]">No external URLs stored on this record; template pre-filled below.</p>
+                  <p className="text-xs text-[var(--wt-muted)]">No external sources found. Add a checked research URL to the email before sending.</p>
                 )}
               </div>
 
@@ -225,8 +225,9 @@ export default function SourceRequestsPage({ articles = [] }) {
                   <input type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="Recipient email" className="h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
                   <input type="text" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} placeholder="Subject" className="h-10 px-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
                 </div>
-                <textarea rows={4} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} className="w-full p-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
-                <button type="button" disabled={busy} onClick={handleSendEmail} className="inline-flex items-center gap-2 px-4 h-10 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">
+                {selected.missing_sent_sources && <p className="text-xs text-amber-600">The previous email contained no external sources. Review the links and resend.</p>}
+                <textarea rows={8} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} className="w-full p-3 rounded-[10px] border border-[var(--wt-line)] bg-[var(--wt-page)] text-xs outline-none" />
+                <button type="button" disabled={busy || !/https?:\/\/[^\s]+/i.test(emailBody)} onClick={handleSendEmail} className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 px-4 h-10 rounded-[10px] bg-[var(--wt-teal)] text-white text-xs font-bold cursor-pointer">
                   <Mail className="w-3.5 h-3.5" /> Send Sources by Email
                 </button>
               </div>

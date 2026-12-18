@@ -13,6 +13,8 @@ import hmac
 import json
 import os
 import secrets
+import re
+from urllib.parse import unquote, urlsplit
 import smtplib
 import struct
 import time
@@ -243,6 +245,40 @@ class RejectRequestPayload(BaseModel):
     reason: str
 
 
+def _source_article(db, reference, article_id=None):
+    if article_id:
+        return db.get(Article, article_id)
+    value = (reference or "").strip()
+    code = re.fullmatch(r"WT-([0-9]{1,10})", value, re.I)
+    if code:
+        number = int(code[1])
+        return db.get(Article, number) if 0 < number <= 2147483647 else None
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return None
+    if url.netloc and url.hostname not in {"worldtourism.in", "www.worldtourism.in"}:
+        return None
+    path = url.fragment if url.fragment.startswith("post/") else url.path
+    slug = unquote(path.rstrip("/").split("/")[-1])
+    return db.query(Article).filter(Article.slug == slug).first() if slug else None
+
+
+def _external_source(value):
+    try:
+        link = urlsplit(value)
+        host = (link.hostname or "").rstrip(".")
+        return (link.scheme in {"http", "https"} and "." in host
+                and not re.search(r"\s", value) and not link.username
+                and host != "worldtourism.in" and not host.endswith(".worldtourism.in"))
+    except ValueError:
+        return False
+
+
+def _has_source(body):
+    return any(_external_source(url) for url in re.findall(r"https?://[^\s<>]+", body, re.I))
+
+
 @router.get("/source-requests")
 def list_source_requests(_admin: str = Depends(require_admin)):
     _ensure_tables()
@@ -260,23 +296,21 @@ def list_source_requests(_admin: str = Depends(require_admin)):
         for r in rows:
             item = dict(r)
             article_sources: List[Dict[str, str]] = []
-            art = None
-            if item.get("article_id"):
-                art = db.query(Article).filter(Article.id == item["article_id"]).first()
-            elif item.get("url"):
-                slug_part = item["url"].rstrip("/").split("/")[-1]
-                if slug_part:
-                    art = db.query(Article).filter(Article.slug == slug_part).first()
+            art = _source_article(db, item.get("url") or item.get("article_title"), item.get("article_id"))
             if art:
-                item["article_id"] = art.id
-                item["article_title"] = item["article_title"] or art.title
-                item["article_slug"] = art.slug
-                rs_list = db.query(ResearchSource).filter(ResearchSource.article_id == art.id).all()
-                for rs in rs_list:
-                    article_sources.append({"label": rs.publisher or "Research Source", "value": rs.url})
-                if getattr(art, "website_url", None):
-                    article_sources.append({"label": "Published URL", "value": art.website_url})
+                item.update(article_id=art.id, article_title=art.title, article_slug=art.slug)
+                sources = db.query(ResearchSource).filter(
+                    (ResearchSource.article_id == art.id) |
+                    ((ResearchSource.article_id.is_(None)) & (ResearchSource.topic_id == art.topic_id))
+                ).order_by(ResearchSource.id).all()
+                seen = set()
+                for source in sources:
+                    url = (source.url or "").strip()
+                    if url not in seen and _external_source(url):
+                        seen.add(url)
+                        article_sources.append({"label": source.publisher or source.title or "Research source", "value": url})
             item["stored_sources"] = article_sources
+            item["missing_sent_sources"] = item["status"] == "sent" and not _has_source(item.get("sent_email_body") or "")
             results.append(item)
         return {"requests": results}
     finally:
@@ -310,13 +344,7 @@ def create_public_source_request(payload: PublicSourceRequestCreate, request: Re
     _ensure_tables()
     db = SessionLocal()
     try:
-        art = None
-        for marker in ("/blog/", "/article/"):
-            if marker in code_or_url:
-                slug_part = code_or_url.split(marker)[-1].split("?")[0].strip("/")
-                if slug_part:
-                    art = db.query(Article).filter(Article.slug == slug_part).first()
-                    break
+        art = _source_article(db, code_or_url)
         db.execute(
             text("""
                 INSERT INTO admin_source_requests
@@ -383,7 +411,7 @@ def _send_smtp_mail(to_email: str, subject: str, body: str) -> Dict[str, Any]:
         msg["Subject"], msg["From"], msg["To"] = subject, sender, to_email
         msg.set_content(body)
         server.send_message(msg)
-    return {"emailed":True, "note":"Email sent."}
+    return {"emailed":True, "note":"Source email accepted by the mail server."}
 
 
 @router.post("/source-requests/{req_id}/send-email")
@@ -394,6 +422,8 @@ def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: 
         row = db.execute(text("SELECT * FROM admin_source_requests WHERE id = :id"), {"id": req_id}).mappings().first()
         if not row:
             raise HTTPException(status_code=404, detail="Source request not found")
+        if not _has_source(payload.body):
+            raise HTTPException(status_code=422, detail="Include at least one external research URL before sending.")
         to_email = (payload.recipient_email or row.get("requester_email") or "").strip()
         subject = (payload.subject or f"Sources for: {row.get('article_title') or 'Article'}").strip()
         mail_status = {"emailed": False, "note": "Response recorded."}

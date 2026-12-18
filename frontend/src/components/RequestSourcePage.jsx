@@ -71,7 +71,7 @@ export default function RequestSourcePage({ onBack }) {
             <input
               type="text"
               required
-              placeholder="e.g. WT-261210-0042 or https://worldtourism.in/blog/..."
+              placeholder="e.g. WT-1000 or https://worldtourism.in/blog/..."
               value={articleCodeOrUrl}
               onChange={(e) => setArticleCodeOrUrl(e.target.value)}
               className="w-full h-11 px-3.5 rounded-[10px] bg-[var(--wt-mist)]/40 border border-[var(--wt-line)] text-[var(--wt-ink)]"

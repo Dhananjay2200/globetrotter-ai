@@ -15,6 +15,10 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  let json={};
  if(p.endsWith('/reader/me')) json={name:'Travel Reader',email:'reader@example.com'};
  if(p.endsWith('/reader/logout') && route.request().method()==='POST') logoutCalls++;
+ if(p.endsWith('/source-requests')) json={requests:[
+   {id:1,article_id:1000,article_title:'Guide with sources',stored_sources:[{label:'Tourism',value:'https://example.org/guide'}]},
+   {id:2,article_title:'No citations',stored_sources:[]}
+ ]};
  const guide={article_id:1,title:'Kutch',destination:'Kutch',country:'India',region:'South Asia',slug:'kutch',category:'Culture',summary:'Crafts'};
  if(p.endsWith('/feed')) json={posts:[guide,{...guide,article_id:2,slug:'kyoto',title:'Kyoto',country:'Japan',destination:'Kyoto',region:'East Asia',category:'Nature'}]};
  if(p.endsWith('/publish/post/kutch')) {articleRequests++; if(articleRequests>1) await new Promise(resolve=>setTimeout(resolve,550));}
@@ -62,6 +66,13 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  await page.getByTitle('Pinned to hero (click to unpin)').waitFor();
  await page.getByLabel('Finding cover').waitFor({state:'hidden'});
  console.log('Article actions OK');
+ await page.getByRole('navigation').getByText('Source Requests',{exact:true}).click();
+ await page.getByText('No citations',{exact:true}).click();
+ const send=page.getByRole('button',{name:'Send Sources by Email',exact:true});
+ if(!await send.isDisabled()) throw Error('Empty source email allowed');
+ await page.getByText('WT-1000 - Guide with sources',{exact:true}).click();
+ if(!await send.isEnabled() || !(await page.locator('textarea[rows="8"]').inputValue()).includes('https://example.org/guide')) throw Error('Missing research link');
+ console.log('Source email draft passed');
  for(const text of ['Categories','Pipeline','Media','Analytics','Generate','Users']){
  await page.getByText(text,{exact:false}).first().click();
  await page.waitForTimeout(300);
