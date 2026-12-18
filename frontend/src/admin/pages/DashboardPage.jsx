@@ -3,22 +3,16 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, AlertTriangle, CheckCircle2, Clock, Cpu, Eye, Key, Layers } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Clock, FileText, Key, Layers } from 'lucide-react';
 import ServerUsage from './ServerUsage';
+import GoogleAnalyticsReport from './GoogleAnalyticsReport';
 import { desk } from '../api/useDesk';
-
-const DONUT_COLORS = ['#8b5cf6', '#38bdf8', '#a3e635', '#38BDF8', '#8BA5A4'];
 
 const NextPublishCountdown = React.memo(function NextPublishCountdown({ automationStatus, publishedToday = 0 }) {
   const [countdown, setCountdown] = useState(null);
@@ -51,6 +45,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
     return () => clearInterval(id);
   }, [automationStatus?.is_running, automationStatus?.next_run_at, automationStatus?.seconds_until_next_run, quotaReached]);
 
+  if (!automationStatus) return <>Unavailable</>;
   if (quotaReached) return <span className="text-base sm:text-lg leading-tight font-bold">Daily quota reached</span>;
   if (!automationStatus?.is_running) return <>Paused</>;
   if (countdown == null) return <>5m 00s</>;
@@ -59,19 +54,45 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ accessRole, metrics, error, articles = [], trafficData = null, automationStatus = null }) {
-  const extra = metrics ?? { hourlyPublish:[], passFailReasons:[], alerts:[], serverHealth:{} };
+export default React.memo(function DashboardPage({ accessRole, metrics, error, articles = [], automationStatus = null }) {
+  const extra = metrics ?? { hourlyPublish: [], passFailReasons: [], alerts: [], serverHealth: {} };
+  const dailyTarget = Number(metrics?.dailyTarget ?? automationStatus?.daily_target ?? 200) || 200;
+  const isOwner = accessRole === 'Owner';
+
   const [envProviders, setEnvProviders] = useState([]);
-  const [check, setCheck] = useState('');
-  async function checkProviders() {
-    setCheck('Checking...');
-    try {
-      const result = await desk('providers', {method:'POST'});
-      setEnvProviders(result.providers);
-      setCheck('Checked ' + new Date(result.checked_at).toLocaleTimeString());
-    } catch (e) { setCheck(e.message); }
-  }
-  const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
+  const [refresh, setRefresh] = useState(0);
+  const [checking, setChecking] = useState(isOwner);
+  const [checkedAt, setCheckedAt] = useState('');
+  const [healthError, setHealthError] = useState('');
+
+  useEffect(() => {
+    if (!isOwner) {
+      setChecking(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setChecking(true);
+    setHealthError('');
+    desk('providers', { method: 'POST' })
+      .then((data) => {
+        if (cancelled) return;
+        setEnvProviders(Array.isArray(data?.providers) ? data.providers : []);
+        setCheckedAt(data?.checked_at ? new Date(data.checked_at).toLocaleTimeString() : new Date().toLocaleTimeString());
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEnvProviders([]);
+          setCheckedAt('');
+          setHealthError('Could not check providers. Refresh to retry.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => { cancelled = true; };
+  }, [refresh, isOwner]);
+
+  const healthyCount = envProviders.filter((p) => p.status === 'Healthy').length;
 
   const loadedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -82,49 +103,26 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
     }).length;
   }, [articles]);
 
-  const publishedToday = metrics?.publishedToday ?? automationStatus?.articles_generated_today ?? loadedToday;
-  const readyBuffer = articles.filter((a) => a.status === 'quality_passed').length;
+  const publishedToday = Math.max(
+    Number(metrics?.publishedToday ?? 0),
+    Number(automationStatus?.articles_generated_today ?? 0),
+    loadedToday
+  );
+  const readyBuffer = metrics?.readyBuffer ?? articles.filter((a) => a.status === 'quality_passed').length;
   const totalPublished = articles.filter((a) => a.status === 'published').length;
   const passRate = articles.length
-    ? Math.round(((totalPublished + readyBuffer) / articles.length) * 100)
-    : 0;
-
-  const visitorsToday = trafficData?.today_visits ?? trafficData?.summary?.total_visits ?? trafficData?.total_visits ?? 0;
-  const totalVisitors = trafficData?.total_visits_all_time ?? trafficData?.total_visits ?? visitorsToday;
-  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 0;
-  const avgReadFmt = `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`;
+    ? `${Math.round(((totalPublished + articles.filter((a) => a.status === 'quality_passed').length) / articles.length) * 100)}%`
+    : '—';
+  const totalWritten = Number(metrics?.totalArticles ?? articles.length);
 
   const kpis = [
-    { label: 'Total articles written', value: (metrics?.totalArticles ?? articles.length).toLocaleString(), icon: CheckCircle2, tone: 'text-[var(--wt-teal)]' },
-    { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? "?"}`, icon: CheckCircle2, tone: 'text-emerald-600' },
-    { label: 'Ready buffer', value: metrics?.readyBuffer ?? readyBuffer, icon: Layers, tone: 'text-[var(--wt-teal)]' },
-    { label: 'Pass rate (loaded)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[var(--wt-sunset)]' },
-    { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--wt-teal)]' },
-    { label: 'Total visitors', value: totalVisitors.toLocaleString(), icon: Eye, tone: 'text-emerald-600' },
-    { label: 'Active visits (5 min)', value: trafficData?.active_events ?? 'Unavailable', icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Avg read time', value: avgReadFmt, icon: Clock, tone: 'text-[var(--wt-teal)]' },
-    { label: 'API keys healthy', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-emerald-600' },
+    { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#A3E635]' },
+    { label: 'Published today', value: `${publishedToday} / ${dailyTarget}`, icon: CheckCircle2, tone: 'text-[#A3E635]' },
+    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[#7C3AED]' },
+    { label: 'Pass rate (24h)', value: passRate, icon: Activity, tone: 'text-[#A3E635]' },
+    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#7C3AED]' },
+    { label: 'API checks passed', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#A3E635]' },
   ];
-
-  const trafficSeries = useMemo(() => {
-    const daily = Array.isArray(trafficData?.daily_series) ? trafficData.daily_series : [];
-    if (daily.length > 0) {
-      return daily.slice(-14).map((d) => ({
-        date: d.date || d.day,
-        visits: d.visits || d.count || 0,
-      }));
-    }
-    return [];
-  }, [trafficData]);
-
-  const sourcesDonut = useMemo(() => {
-    const sources = Array.isArray(trafficData?.sources) ? trafficData.sources : [];
-    if (sources.length > 0) {
-      return sources.slice(0, 5).map((s) => ({ name: s.source_name || s.source || s.name || 'Direct', value: s.count || s.visits || 0 }));
-    }
-    return [];
-  }, [trafficData]);
 
   const topArticles = useMemo(
     () =>
@@ -137,150 +135,95 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold">Dashboard</h1>
-          <p className="text-xs text-[var(--wt-muted)]">Real-time publishing cadence, quality gate, traffic, and system health</p>
-        </div>
+      <div>
+        <h1 className="font-display text-2xl font-bold">Dashboard</h1>
+        <p className="text-xs text-[var(--wg-muted)]">Publishing velocity, quality gate, traffic, and API health</p>
       </div>
 
-      {/* 8 KPI Cards */}
+      {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-4 shadow-[var(--wt-shadow)]">
-              <div className="flex items-center justify-between text-xs font-semibold text-[var(--wt-muted)]">
+            <div key={kpi.label} className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--wg-muted)]">
                 <span>{kpi.label}</span>
                 <Icon className={`w-4 h-4 ${kpi.tone}`} />
               </div>
-              <p className="mt-2 font-heading text-2xl font-bold">{kpi.value}</p>
+              <p className="mt-2 font-display text-2xl font-bold">{kpi.value}</p>
             </div>
           );
         })}
       </div>
 
-      {/* 24h Publish Bar Chart + 14-day Traffic Line Chart */}
+      {isOwner && <ServerUsage />}
+      <GoogleAnalyticsReport days={30} compact />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-1">24h Publish Timeline</h2>
-          <p className="text-xs text-[var(--wt-muted)] mb-4">Hourly articles vs target (9/hr)</p>
+        <div className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5">
+          <h2 className="font-display text-sm font-bold mb-1">24h Publish Timeline</h2>
+          <p className="text-xs text-[var(--wg-muted)] mb-4">Published guides per hour (IST)</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <BarChart data={extra.hourlyPublish}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(14,124,123,0.12)" />
-                <XAxis dataKey="hour" tick={{ fontSize: 10 }} interval={3} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(138,145,168,0.16)" />
+                <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#8A91A8' }} interval={3} />
+                <YAxis tick={{ fontSize: 11, fill: '#8A91A8' }} />
                 <Tooltip />
-                <ReferenceLine y={9} stroke="#a3e635" strokeDasharray="4 4" label={{ value: 'Target', fill: '#a3e635', fontSize: 10 }} />
-                <Bar isAnimationActive={false} dataKey="published" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                <ReferenceLine y={dailyTarget / 24} stroke="#A3E635" strokeDasharray="4 4" label={{ value: 'Target', fill: '#A3E635', fontSize: 10 }} />
+                <Bar isAnimationActive={false} dataKey="published" fill="#7C3AED" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-1">Traffic Trend (14 Days)</h2>
-          <p className="text-xs text-[var(--wt-muted)] mb-4">Reader sessions & organic arrivals</p>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%" debounce={150}>
-              <LineChart data={trafficSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(14,124,123,0.12)" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Line isAnimationActive={false} type="monotone" dataKey="visits" stroke="#8b5cf6" strokeWidth={2.5} dot={{ r: 3, fill: '#8b5cf6' }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <ServerUsage/>
-      {error && <p role="alert">{error}</p>}
-      {/* Traffic Sources Donut + Pass/Fail Reasons + Server Health */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-3">Traffic Sources</h2>
-          <div className="h-52">
-            <ResponsiveContainer width="100%" height="100%" debounce={150}>
-              <PieChart>
-                <Pie isAnimationActive={false} data={sourcesDonut} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>
-                  {sourcesDonut.map((_, idx) => (
-                    <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 space-y-1 text-xs">
-            {sourcesDonut.map((s, i) => (
-              <div key={s.name} className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: DONUT_COLORS[i % DONUT_COLORS.length] }} />
-                  {s.name}
-                </span>
-                <span className="font-semibold">{s.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-3">Article statuses (24h)</h2>
-          <div className="space-y-3 text-xs">
-            {extra.passFailReasons.map((r) => (
-              <div key={r.reason} className="flex items-center justify-between rounded-xl border border-[var(--wt-line)] bg-[var(--wt-page)] px-3 py-2.5">
-                <span className="font-medium">{r.reason}</span>
-                <span className={`font-bold px-2 py-0.5 rounded-full ${r.type === 'pass' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-red-500/15 text-red-700'}`}>
-                  {r.count}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)] space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-bold">Publishing status</h2>
-            <Cpu className="w-4 h-4 text-[var(--wt-teal)]" />
-          </div>
-          <p className="text-xs text-[var(--wt-muted)]">Automation {automationStatus?.is_running ? "running" : "paused"}</p>
-          <p className="text-2xl font-bold">{publishedToday} / {metrics?.dailyTarget ?? automationStatus?.daily_target ?? "-"}</p>
-          <p className="text-xs">Published today (IST)</p>
-          <div className="pt-2 border-t border-[var(--wt-line)]">
-            <p className="text-xs font-bold mb-2">Latest Alerts</p>
-            <div className="space-y-2">
-              {extra.alerts.slice(0, 2).map((al) => (
-                <div key={al.id} className="flex items-start gap-2 text-xs">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  <span className="text-[var(--wt-muted)]">{al.title}</span>
+        <div className="space-y-6">
+          <div className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5">
+            <h2 className="font-display text-sm font-bold mb-3">Quality Gate Breakdown (24h)</h2>
+            <div className="space-y-3 text-xs">
+              {!extra.passFailReasons.length && <p className="text-[var(--wg-muted)]">No activity recorded in the last 24 hours.</p>}
+              {extra.passFailReasons.map((r) => (
+                <div key={r.reason} className="flex items-center justify-between rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-input-bg)] px-3 py-2.5">
+                  <span className="font-medium">{r.reason}</span>
+                  <span className={`font-bold px-2 py-0.5 rounded-full ${r.type === 'pass' ? 'bg-[#A3E635]/20 text-[#A3E635]' : 'bg-red-500/20 text-red-400'}`}>
+                    {r.count}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
+
+          <div className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5 space-y-2 text-xs">
+            <h2 className="font-display text-sm font-bold">Latest Alerts</h2>
+            {!extra.alerts.length && <p className="text-[var(--wg-muted)]">No active alerts</p>}
+            {extra.alerts.slice(0, 3).map((al) => (
+              <div key={al.id} className="flex items-start gap-2 text-[var(--wg-muted)]">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <span>{al.title}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Top 10 Articles + API Key Health Table */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-3">Top 10 Articles (24h)</h2>
+        <div className="min-w-0 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5">
+          <h2 className="font-display text-sm font-bold mb-3">Top 10 Guides</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)]">
+                <tr className="border-b border-[var(--wg-border)] text-left text-[var(--wg-muted)]">
                   <th className="py-2 pr-3">Title</th>
-                  <th className="py-2 px-2 text-right">Quality</th>
+                  <th className="py-2 px-2 text-right">Score</th>
                   <th className="py-2 pl-2 text-right">Likes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--wt-line)]">
+              <tbody className="divide-y divide-[var(--wg-border)]">
                 {topArticles.map((a) => (
                   <tr key={a.id}>
                     <td className="py-2 pr-3 font-medium truncate max-w-[260px]">{a.title}</td>
-                    <td className="py-2 px-2 text-right font-semibold text-[var(--wt-teal)]">{a.quality_score ?? '—'}</td>
+                    <td className="py-2 px-2 text-right font-semibold text-[#7C3AED]">{a.quality_score ?? '—'}</td>
                     <td className="py-2 pl-2 text-right">{a.likes_count ?? 0}</td>
                   </tr>
                 ))}
@@ -289,25 +232,38 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] p-5 shadow-[var(--wt-shadow)]">
-          <h2 className="font-heading text-base font-bold mb-3">API Key Health</h2>
-          <button className="text-sm underline" hidden={accessRole !== "Owner"} disabled={check==='Checking...'} onClick={checkProviders}>Check providers</button>
-          <p className="text-xs my-2">Checks can consume provider quota. {check}</p>
+        <div className="min-w-0 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold">API Key Health</h2>
+            {isOwner && (
+              <button
+                type="button"
+                disabled={checking}
+                onClick={() => setRefresh((n) => n + 1)}
+                className="rounded-lg border border-[var(--wg-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--wg-input-bg)] disabled:opacity-50"
+              >
+                Refresh
+              </button>
+            )}
+          </div>
+          <p role="status" className="my-2 text-xs text-[var(--wg-muted)]">
+            {!isOwner ? 'Owner access required to inspect provider keys.' : checking ? 'Checking providers...' : healthError || `Last checked at ${checkedAt}`}
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[var(--wt-line)] text-left text-[var(--wt-muted)]">
+                <tr className="border-b border-[var(--wg-border)] text-left text-[var(--wg-muted)]">
                   <th className="py-2 pr-3">Provider</th>
                   <th className="py-2 pl-2 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--wt-line)]">
-                {(envProviders.length ? envProviders : [{ name: 'Run a check to see provider status', configured: false }]).map((k) => (
+              <tbody className="divide-y divide-[var(--wg-border)]">
+                {envProviders.map((k) => (
                   <tr key={k.name}>
-                    <td className="py-2.5 pr-3 font-semibold">{k.name}</td>
+                    <td className="py-2.5 pr-3 font-semibold break-all">{k.name}</td>
                     <td className="py-2.5 pl-2 text-right">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
-                        {k.status || 'Unchecked'}
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.status === 'Healthy' ? 'bg-[#A3E635]/20 text-[#A3E635]' : 'bg-amber-500/15 text-amber-400'}`}>
+                        {k.status}
                       </span>
                     </td>
                   </tr>
