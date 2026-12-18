@@ -72,6 +72,12 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  if(await page.locator('.travel-hero .read-guide').first().evaluate(el=>getComputedStyle(el).backgroundColor)!=='rgb(242, 107, 58)') throw Error('Sunset CTA missing');
  for(const width of [1366,390,320]){
    await page.setViewportSize({width,height:800});
+   const footer=page.locator('.wt-footer');
+   await footer.locator('form input').waitFor();
+   if(await footer.evaluate(el=>Array.from(el.querySelectorAll('nav,form,form input,button,a')).some(node=>{
+     const box=node.getBoundingClientRect();
+     return box.left<0 || box.right>window.innerWidth;
+   }))) throw Error('Footer overflow at '+width);
    if(await page.locator('.travel-header nav').count()) throw Error('Header tabs still present');
    await page.waitForTimeout(250);
    const dimensions=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);

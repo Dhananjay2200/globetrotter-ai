@@ -786,6 +786,7 @@ export default function App() {
       <AdBanner slot="footer" />
 
       <Footer
+        theme={theme}
         categories={metadata.categories}
         onCategoryClick={(c) => {
           setActiveCategory(c);

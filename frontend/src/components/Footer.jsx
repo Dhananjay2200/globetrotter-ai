@@ -10,15 +10,25 @@ const css = `
  --f-ink:var(--wt-ink); --f-muted:var(--wt-muted); --f-card:var(--wt-surface); --f-input:var(--wt-page); --f-line:var(--wt-line);
  --f-teal:var(--wt-teal); --f-sunset:var(--wt-sunset); --f-panel:var(--wt-surface); --f-shadow:var(--wt-shadow);
 }
-.wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-teal);font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
-.wt-flink:hover{color:var(--f-ink);transform:translateX(4px)}
-.wt-farrow{opacity:0;transform:translateX(-4px);transition:opacity .15s ease-out,transform .15s ease-out}
-.wt-flink:hover .wt-farrow{opacity:1;transform:translateX(0)}
-.wt-flink:focus-visible,.wt-fbtn:focus-visible{outline:2px solid var(--f-teal);outline-offset:3px;border-radius:8px}
-.wt-fsocial{width:44px;height:44px;display:grid;place-items:center;border-radius:9999px;background:var(--f-card);color:var(--f-teal);box-shadow:var(--f-shadow);transition:transform .18s cubic-bezier(.23,1,.32,1)}
-.wt-fsocial:hover{transform:translateY(-3px)}
-.wt-fsocial:active{transform:scale(.95)}
-@media (prefers-reduced-motion:reduce){.wt-flink,.wt-fsocial{transition:none}.wt-flink:hover,.wt-fsocial:hover{transform:none}}
+.wt-flink {
+  display:inline-flex; align-items:center; justify-content:center; position:relative;
+  min-height:28px; max-width:100%; padding:4px 0; text-align:center;
+  font-size:14px; line-height:20px; font-weight:500; color:var(--f-muted);
+  cursor:pointer; transition:color .2s;
+}
+.wt-flink span { overflow-wrap:anywhere; }
+.wt-flink:hover,.wt-flink:focus-visible,.wt-flink.wt-stories { color:var(--f-teal); }
+.wt-flink.wt-stories { font-weight:700; gap:4px; }
+.wt-stories:hover { text-decoration:underline; }
+.wt-farrow { position:absolute; inset-inline-start:100%; opacity:0; transition:opacity .2s; }
+.wt-flink:hover .wt-farrow { opacity:1; }
+.wt-footer :is(a,button,input):focus-visible { outline:2px solid var(--f-teal); outline-offset:2px; }
+.wt-fsocial {
+  width:44px; height:44px; display:grid; place-items:center; border-radius:50%;
+  background:var(--f-input); color:var(--f-muted); border:1px solid var(--f-line);
+  transition:color .2s,border-color .2s;
+}
+.wt-fsocial:hover { color:var(--f-teal); border-color:currentColor; }
 `;
 
 function XIcon({ size = 18 }) {
@@ -55,7 +65,7 @@ function FacebookIcon({ size = 20 }) {
 
 function InfoCard({ icon: Icon, title, children, href }) {
   const body = (
-    <div className="flex items-start gap-3.5 rounded-[14px] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]">
+    <div className="flex items-start gap-3.5 rounded-[14px] bg-[var(--f-input)] p-4 border border-[var(--f-line)]">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--f-ink)] text-white">
         <Icon size={20} aria-hidden="true" />
       </span>
@@ -75,6 +85,7 @@ function InfoCard({ icon: Icon, title, children, href }) {
 }
 
 export default function Footer({
+  theme,
   categories = [],
   onCategoryClick = () => {},
   onAllStories = () => {},
@@ -132,10 +143,10 @@ export default function Footer({
     { label: "X", href: resolvedSocial.x, icon: <XIcon size={18} /> },
   ].filter((s) => Boolean(s.href && s.href.trim()));
 
-  const headingCls = "mb-3 font-heading text-[22px] font-bold leading-none tracking-tight text-[var(--f-ink)]";
+  const headingCls = "mb-4 font-heading text-lg font-bold tracking-tight text-[var(--f-ink)]";
 
   return (
-    <footer className="wt-footer mt-16 px-3 pb-4 text-[var(--f-ink)] sm:px-5 sm:pb-6">
+    <footer className="wt-footer mt-14 px-3 pb-24 text-[var(--f-ink)] sm:px-6 lg:px-8 md:pb-10">
       <style>{css}</style>
 
       <motion.div
@@ -143,29 +154,29 @@ export default function Footer({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="mx-auto max-w-7xl overflow-hidden rounded-[28px] border border-[var(--f-line)] bg-[image:var(--f-panel)] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"
+        className="mx-auto max-w-7xl overflow-hidden rounded-[28px] border border-[var(--f-line)] bg-[var(--f-panel)] p-6 sm:p-8 lg:p-10 shadow-[var(--f-shadow)]"
       >
-        <div className="grid grid-cols-1 min-w-0 gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] lg:gap-8">
-          {/* Brand Column (dark Ink card with logo-dark-transparent.svg) */}
-          <div className="min-w-0 text-center lg:text-left">
+        <div className="grid grid-cols-1 min-w-0 gap-8 items-start md:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr]">
+          {/* Brand */}
+          <div className="min-w-0 text-center space-y-4">
             <button
               type="button"
               onClick={onHome}
               aria-label="World Tourism home"
-              className="wt-fbtn mx-auto lg:mx-0 flex w-full max-w-[320px] cursor-pointer flex-col items-center gap-3 rounded-[28px] bg-[#13232F] px-6 py-8 text-center shadow-[var(--f-shadow)] transition-transform duration-150 hover:scale-[1.01]"
+              className="wt-fbtn flex w-full cursor-pointer rounded-xl border border-[var(--f-line)] bg-[var(--f-input)] p-5 transition-colors hover:border-[var(--f-teal)]"
             >
               <img
-                src="/brand/logo-dark-transparent.svg"
+                src={theme === "light" ? "/brand/logo-light.svg" : "/brand/logo-dark-transparent.svg"}
                 alt="World Tourism"
-                className="h-9 w-auto"
+                className="h-8 w-auto max-w-full object-contain"
               />
             </button>
 
-            <p className="mx-auto lg:mx-0 mt-6 max-w-[320px] text-[15px] leading-relaxed text-[var(--f-muted)]">
+            <p className="text-sm leading-relaxed text-[var(--f-muted)]">
               Practical travel guides, Indian states, Gujarat dispatches, food, festivals, and destinations worldwide.
             </p>
 
-            <div className="mt-6 flex flex-wrap justify-center lg:justify-start gap-3">
+            <div className="mt-4 flex flex-wrap justify-between gap-2">
               {socials.map((s) => (
                 <a
                   key={s.label}
@@ -195,17 +206,17 @@ export default function Footer({
           {/* Explore Topics (2-column grid with centered heading) */}
           <nav aria-label="Explore topics">
             <h2 className={`${headingCls} text-center`}>Explore Topics</h2>
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+            <ul className="grid grid-cols-2 gap-x-5 gap-y-2.5 max-w-xs mx-auto text-center">
               {categories.map((c) => (
                 <li key={c}>
-                  <button type="button" onClick={() => onCategoryClick(c)} className="wt-flink wt-fbtn text-left">
+                  <button type="button" onClick={() => onCategoryClick(c)} className="wt-flink wt-fbtn">
                     <span>{getShortCategoryLabel(c)}</span>
                     <ArrowRight size={14} className="wt-farrow shrink-0" aria-hidden="true" />
                   </button>
                 </li>
               ))}
-              <li className="col-span-2 mt-2 flex justify-center">
-                <button type="button" onClick={onAllStories} className="wt-flink wt-fbtn">
+              <li className="col-span-2 mt-2 pt-2 border-t border-[var(--f-line)] flex justify-center">
+                <button type="button" onClick={onAllStories} className="wt-stories wt-flink wt-fbtn">
                   All stories <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </li>
@@ -213,9 +224,9 @@ export default function Footer({
           </nav>
 
           {/* Quick Links */}
-          <nav aria-label="Quick links" className="min-w-0 text-center lg:text-left">
+          <nav aria-label="Quick links" className="min-w-0 text-center">
             <h2 className={headingCls}>Quick Links</h2>
-            <ul className="flex flex-col items-center lg:items-start">
+            <ul className="flex flex-col items-center gap-2.5">
               <li>
                 <button type="button" onClick={onHome} className="wt-flink wt-fbtn">
                   <span>Home</span>
@@ -235,7 +246,7 @@ export default function Footer({
                 </a>
               </li>
               <li>
-                <button type="button" onClick={onOpenPrivacy} className="wt-flink wt-fbtn text-left">
+                <button type="button" onClick={onOpenPrivacy} className="wt-flink wt-fbtn">
                   <span>Privacy Policy</span>
                   <ArrowRight size={14} className="wt-farrow shrink-0" aria-hidden="true" />
                 </button>
@@ -244,20 +255,20 @@ export default function Footer({
           </nav>
 
           {/* Reach Us (SEND US A MAIL -> POST /api/v1/auth/contact) */}
-          <div className="min-w-0 sm:col-span-2 lg:col-span-1 flex flex-col items-center lg:items-stretch text-center lg:text-left">
+          <div className="min-w-0 flex flex-col items-stretch">
             <h2 className={headingCls}>Reach Us</h2>
-            <div className="flex w-full max-w-[360px] lg:max-w-none flex-col gap-3.5">
+            <div className="flex w-full flex-col gap-3.5">
               <form
                 onSubmit={submit}
-                className="rounded-[14px] border border-[var(--f-line)] bg-[var(--f-card)] p-4 shadow-[var(--f-shadow)]"
+                className="rounded-xl bg-[var(--f-input)] p-4 border border-[var(--f-line)]"
               >
                 <label
                   htmlFor="wt-contact-email"
-                  className="block text-[12px] font-bold uppercase tracking-wider text-[var(--f-teal)]"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--f-muted)]"
                 >
                   Send us a mail
                 </label>
-                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--f-line)] bg-[var(--f-input)] p-1.5 pl-4">
+                <div className="mt-2.5 flex items-center gap-2">
                   <input
                     id="wt-contact-email"
                     type="email"
@@ -268,13 +279,13 @@ export default function Footer({
                       if (status !== "idle") setStatus("idle");
                     }}
                     placeholder="Your email"
-                    className="min-w-0 flex-1 bg-transparent text-base text-[var(--f-ink)] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[var(--f-muted)]"
+                    className="min-w-0 flex-1 h-11 px-4 rounded-full border border-[var(--f-line)] bg-[var(--f-card)] text-sm text-[var(--f-ink)] placeholder:text-[var(--f-muted)]"
                   />
                   <button
                     type="submit"
                     disabled={status === "sending"}
                     aria-label="Send mail"
-                    className="wt-fbtn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--f-sunset)] text-white transition-transform duration-150 hover:brightness-105 active:scale-95 disabled:opacity-60"
+                    className="wt-fbtn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--f-sunset)] text-[#13232F] transition-transform duration-150 hover:brightness-105 active:scale-95 disabled:opacity-60"
                   >
                     <ArrowRight size={18} aria-hidden="true" />
                   </button>
@@ -302,7 +313,7 @@ export default function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-[var(--f-line)] pt-6 text-center text-[14px] text-[var(--f-muted)]">
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 border-t border-[var(--f-line)] pt-5 text-center text-xs text-[var(--f-muted)]">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
             {[
               { label: 'Editorial Policy', path: '/editorial-policy' },
