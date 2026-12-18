@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pause, Play, RefreshCw } from 'lucide-react';
 import { desk } from '../api/useDesk';
 import DedupReport from './DedupReport';
+import MediaPage from './MediaPage';
 
 const TABS = [
   { id: 'live', label: 'Live' },
@@ -61,16 +62,16 @@ export default function PipelinePage({
             type="button"
             disabled={busy || toggling}
             onClick={() => run(onTriggerSingle)}
-            className="h-10 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--wt-teal)] disabled:opacity-50"
+            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#7C3AED] disabled:opacity-50"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[var(--wt-teal)]" /> Trigger 1 Run
+            <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" /> Trigger 1 Run
           </button>
           <button
             type="button"
             disabled={toggling || busy}
             onClick={() => run(onToggleAutopilot)}
-            className={`h-10 rounded-[14px] px-4 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-              isRunning ? 'bg-amber-600' : 'bg-[var(--wt-teal)]'
+            className={`h-10 rounded-[12px] px-4 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+              isRunning ? 'bg-amber-500 text-[#0B0E17]' : 'bg-[#7C3AED] text-white'
             }`}
           >
             {isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -79,7 +80,7 @@ export default function PipelinePage({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--wt-line)] pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--wg-border)] pb-3">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -87,8 +88,8 @@ export default function PipelinePage({
             onClick={() => setTab(t.id)}
             className={`h-9 rounded-[12px] px-4 text-xs font-semibold cursor-pointer ${
               tab === t.id
-                ? 'bg-[var(--wt-teal)] text-white'
-                : 'bg-[var(--wt-surface)] border border-[var(--wt-line)]'
+                ? 'bg-[#7C3AED] text-white'
+                : 'bg-[var(--wg-surface)] border border-[var(--wg-border)]'
             }`}
           >
             {t.label}
@@ -125,6 +126,9 @@ export default function PipelinePage({
               {automationStatus?.interval_seconds
                 ? `${Math.round(automationStatus.interval_seconds / 60)} min`
                 : 'Unavailable'}
+            </p>
+            <p>
+              Ready: {data?.readyBuffer ?? 0}
             </p>
             <p>
               Next run:{' '}
@@ -202,7 +206,7 @@ export default function PipelinePage({
           <button
             type="button"
             disabled={busy}
-            className="rounded-lg bg-[var(--wt-teal)] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            className="rounded-lg bg-[#7C3AED] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
             onClick={() => run(checkProviders)}
           >
             {busy ? 'Checking...' : 'Check live providers'}
@@ -216,7 +220,11 @@ export default function PipelinePage({
         </div>
       )}
 
-      {tab === 'dedup' && <DedupReport />}
+      {tab === 'dedup' && (
+        <DedupReport>
+          <MediaPage duplicatesOnly />
+        </DedupReport>
+      )}
     </div>
   );
 }
