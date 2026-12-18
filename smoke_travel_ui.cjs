@@ -40,6 +40,12 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  });
  await page.goto('https://tourism.test/admin');
  await page.waitForTimeout(900);
+ for(const [mode,expected] of [['dark','#0C171F'],['light','#FFF6E9']]){
+   const desk=page.locator('.tourism-admin[data-theme='+mode+']');
+   if(await desk.evaluate(el=>getComputedStyle(el).getPropertyValue('--wg-void').trim().toUpperCase())!==expected) throw Error('Admin theme '+mode);
+   await page.locator('button[aria-label$="account menu"]').click();
+   await page.getByText(/Switch to .* Mode/).click();
+ }
  if(await page.locator('input[type=password]').count()){
  await page.locator('input[type=text]').first().fill('test');
  await page.locator('input[type=password]').fill('fixture');
@@ -61,6 +67,7 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  }
  await page.goto('https://tourism.test/');
  await page.locator('.travel-hero h1').waitFor();
+ if(await page.locator('.travel-hero .read-guide').first().evaluate(el=>getComputedStyle(el).backgroundColor)!=='rgb(242, 107, 58)') throw Error('Sunset CTA missing');
  for(const width of [1366,390,320]){
    await page.setViewportSize({width,height:800});
    await page.waitForTimeout(250);
@@ -98,6 +105,7 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  await page.locator('header.travel-header').getByRole('button',{name:'World Tourism home'}).click();
  await page.getByRole('button',{name:'Toggle theme'}).click();
  await page.locator('html[data-theme=light]').waitFor();
+ if(await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--wt-page').trim().toLowerCase())!=='#fff6e9') throw Error('Sand background missing');
  await page.locator('.travel-tabs button').last().click();
  await page.waitForURL('**/#stories');
  await category.click();

@@ -1,13 +1,13 @@
 /* Keep the public travel theme independent of the editorial desk. */
 .tourism-admin {
-  --wg-void:#0b0e17;
-  --wg-surface:#151a28;
-  --wg-text:#e6e8f0;
-  --wg-muted:#a0a9c1;
-  --wg-border:rgba(230,232,240,.14);
-  --wg-input-bg:#0e1220;
-  --wg-violet:#7c3aed;
-  --wg-volt:#a3e635;
+  --wg-void:#0C171F;
+  --wg-surface:#13232F;
+  --wg-text:#FFF6E9;
+  --wg-muted:#A6C5C6;
+  --wg-border:rgba(205,237,236,.14);
+  --wg-input-bg:#0D1D27;
+  --wg-violet:#0E7C7B;
+  --wg-volt:#3CC4BF;
   --wt-ink:var(--wg-text);
   --wt-page:var(--wg-void);
   --wt-surface:var(--wg-surface);
@@ -15,20 +15,20 @@
   --wt-mist:var(--wg-input-bg);
   --wt-muted:var(--wg-muted);
   --wt-teal:var(--wg-violet);
-  --wt-sunset:var(--wg-volt);
+  --wt-sunset:#F26B3A;
   --wt-shadow:none;
   color-scheme:dark;
   font-family:Inter,system-ui,sans-serif;
   font-size:14px;
 }
 .tourism-admin[data-theme="light"] {
-  --wg-void:#f5f6fa;
+  --wg-void:#FFF6E9;
   --wg-surface:white;
-  --wg-text:#171927;
-  --wg-muted:#59627c;
-  --wg-border:#d8dce9;
-  --wg-input-bg:#f5f6fa;
-  --wg-volt:#527900;
+  --wg-text:#13232F;
+  --wg-muted:#425B63;
+  --wg-border:#CDEDEC;
+  --wg-input-bg:#FFF6E9;
+  --wg-volt:#0E7C7B;
   color-scheme:light;
 }
 .tourism-admin :is(h1,h2,h3,.font-heading,.font-display) {
@@ -50,8 +50,8 @@
 }
 .tourism-admin :is(button,select):enabled { cursor:pointer; }
 .tourism-admin button:disabled { opacity:.55; cursor:not-allowed; }
-.tourism-admin :focus-visible { outline:2px solid #a78bfa; outline-offset:2px; }
-.tourism-admin[data-theme="dark"] :is([class*="text-[var(--wt-teal)]"],[class*="text-[#7C3AED]"]) { color:#ba9aff; }
+.tourism-admin :focus-visible { outline:2px solid #3CC4BF; outline-offset:2px; }
+.tourism-admin[data-theme="dark"] :is([class*="text-[var(--wt-teal)]"],[class*="text-[#0E7C7B]"]) { color:#3CC4BF; }
 .tourism-admin[data-theme="dark"] :is(.text-emerald-600,.text-emerald-700) { color:#5ee8b1; }
 .tourism-admin[data-theme="dark"] :is(.text-amber-600,.text-amber-700) { color:#ffce76; }
 .tourism-admin[data-theme="dark"] :is(.text-red-600,.text-red-700) { color:#ff8593; }

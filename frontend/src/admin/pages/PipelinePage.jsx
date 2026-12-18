@@ -62,16 +62,16 @@ export default function PipelinePage({
             type="button"
             disabled={busy || toggling}
             onClick={() => run(onTriggerSingle)}
-            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#7C3AED] disabled:opacity-50"
+            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#0E7C7B] disabled:opacity-50"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" /> Trigger 1 Run
+            <RefreshCw className="w-3.5 h-3.5 text-[#0E7C7B]" /> Trigger 1 Run
           </button>
           <button
             type="button"
             disabled={toggling || busy}
             onClick={() => run(onToggleAutopilot)}
             className={`h-10 rounded-[12px] px-4 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-              isRunning ? 'bg-amber-500 text-[#0B0E17]' : 'bg-[#7C3AED] text-white'
+              isRunning ? 'bg-amber-500 text-[#0C171F]' : 'bg-[#0E7C7B] text-white'
             }`}
           >
             {isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -88,7 +88,7 @@ export default function PipelinePage({
             onClick={() => setTab(t.id)}
             className={`h-9 rounded-[12px] px-4 text-xs font-semibold cursor-pointer ${
               tab === t.id
-                ? 'bg-[#7C3AED] text-white'
+                ? 'bg-[#0E7C7B] text-white'
                 : 'bg-[var(--wg-surface)] border border-[var(--wg-border)]'
             }`}
           >
@@ -206,7 +206,7 @@ export default function PipelinePage({
           <button
             type="button"
             disabled={busy}
-            className="rounded-lg bg-[#7C3AED] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            className="rounded-lg bg-[#0E7C7B] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
             onClick={() => run(checkProviders)}
           >
             {busy ? 'Checking...' : 'Check live providers'}

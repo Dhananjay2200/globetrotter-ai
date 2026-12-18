@@ -102,7 +102,7 @@ export default function CategoriesPage({readOnly}) {
               aria-expanded={editing}
               aria-controls="category-editor"
               onClick={() => setEditing((v) => !v)}
-              className="rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-xl bg-[#0E7C7B] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               {editing ? 'Hide editor' : 'Add or edit categories'}
             </button>
@@ -110,9 +110,9 @@ export default function CategoriesPage({readOnly}) {
           <button
             type="button"
             onClick={() => refresh()}
-            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#7C3AED]"
+            className="h-10 rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#0E7C7B]"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" /> Refresh
+            <RefreshCw className="w-3.5 h-3.5 text-[#0E7C7B]" /> Refresh
           </button>
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function CategoriesPage({readOnly}) {
           <div className="wg-surface p-4 space-y-1">
             <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
               <span>Current Cycle</span>
-              <Repeat className="w-4 h-4 text-[#7C3AED]" />
+              <Repeat className="w-4 h-4 text-[#0E7C7B]" />
             </div>
             <p className="font-display text-2xl font-bold">{completed} / {cycles}</p>
             <p className="text-[11px] text-[var(--wg-muted)]">Completed today: {completed}</p>
@@ -133,7 +133,7 @@ export default function CategoriesPage({readOnly}) {
           <div className="wg-surface p-4 space-y-1">
             <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
               <span>Published / Target</span>
-              <CheckCircle2 className="w-4 h-4 text-[#A3E635]" />
+              <CheckCircle2 className="w-4 h-4 text-[#3CC4BF]" />
             </div>
             <p className="font-display text-2xl font-bold">{data.publishedToday} / {data.target}</p>
             <p className="text-[11px] text-[var(--wg-muted)]">Today (IST) across {data.rows.length} categories</p>
@@ -142,7 +142,7 @@ export default function CategoriesPage({readOnly}) {
           <div className="wg-surface p-4 space-y-1">
             <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
               <span>Next category</span>
-              <Clock className="w-4 h-4 text-[#7C3AED]" />
+              <Clock className="w-4 h-4 text-[#0E7C7B]" />
             </div>
             <p className="font-display text-xl font-bold truncate">{data.next?.name || 'Quota Reached'}</p>
             <p className="text-[11px] text-[var(--wg-muted)] truncate">{data.next?.nextSubtopic || 'Next scheduled category'}</p>
@@ -151,7 +151,7 @@ export default function CategoriesPage({readOnly}) {
           <div className="wg-surface p-4 space-y-1">
             <div className="flex items-center justify-between text-xs text-[var(--wg-muted)]">
               <span>All-Time Published</span>
-              <Layers className="w-4 h-4 text-[#A3E635]" />
+              <Layers className="w-4 h-4 text-[#3CC4BF]" />
             </div>
             <p className="font-display text-2xl font-bold">{totalAllTime.toLocaleString()}</p>
             <p className="text-[11px] text-[var(--wg-muted)]">Total published guides</p>
@@ -165,14 +165,14 @@ export default function CategoriesPage({readOnly}) {
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="font-mono text-[var(--wt-muted)]">{String(idx + 1).padStart(2, '0')}</span>
                   <strong className="truncate">{row.name}</strong>
-                  {isNext && <span className="px-1.5 py-0.5 rounded bg-[#7C3AED]/20 text-[#ba9aff] font-semibold">Next</span>}
+                  {isNext && <span className="px-1.5 py-0.5 rounded bg-[#0E7C7B]/20 text-[#3CC4BF] font-semibold">Next</span>}
                 </span>
                 <span className="shrink-0 tabular-nums">
                   {row.today} / {row.target} today · <span className="text-[var(--wt-muted)]">{row.total ?? 0} total</span>
                 </span>
               </div>
               <div className="rounded-full h-1.5 bg-[var(--wt-page)] overflow-hidden">
-                <div className="bg-[#7C3AED] h-full transition-all" style={{width: Math.min(100,100*row.today/Math.max(1,row.target))+'%'}} />
+                <div className="bg-[#0E7C7B] h-full transition-all" style={{width: Math.min(100,100*row.today/Math.max(1,row.target))+'%'}} />
               </div>
             </div>;
           })}
@@ -181,7 +181,7 @@ export default function CategoriesPage({readOnly}) {
       {error && <p role="alert">{error}</p>}
       <div id="category-editor" hidden={!editing} className="space-y-4">
       <div className="flex flex-wrap gap-4 items-center text-sm">
-        <button className="rounded-xl bg-[#7C3AED] text-white px-4 py-2 disabled:opacity-50" hidden={readOnly} onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
+        <button className="rounded-xl bg-[#0E7C7B] text-white px-4 py-2 disabled:opacity-50" hidden={readOnly} onClick={save} disabled={!draft || busy}>{busy ? 'Saving...' : 'Save rotation'}</button>
         {data && <span>Today {data.publishedToday} / {data.target} &middot; Next {data.next.name} {data.next.nextSubtopic}</span>}
       </div>
       <fieldset disabled={readOnly || busy || !data} className="min-w-0 space-y-5">

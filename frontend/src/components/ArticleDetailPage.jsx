@@ -368,7 +368,7 @@ export default function ArticleDetailPage({
       {/* Reading Progress Bar pinned at the top of the viewport */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-[var(--wt-mist)] z-50">
         <div
-          className="h-full bg-gradient-to-r from-[#7c3aed] to-[#a3e635] transition-[width] duration-75"
+          className="h-full bg-gradient-to-r from-[#0E7C7B] to-[#3CC4BF] transition-[width] duration-75"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>

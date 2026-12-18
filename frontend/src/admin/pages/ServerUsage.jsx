@@ -60,7 +60,7 @@ export default function ServerUsage() {
         {resources.map(([key, label, Icon]) => {
           const item = sample?.[key];
           const pct = item?.percent;
-          const color = pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-[#8652ee]';
+          const color = pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-[#3CC4BF]';
           return (
             <div key={key} className="space-y-2">
               <div className="flex items-center gap-2 text-sm">

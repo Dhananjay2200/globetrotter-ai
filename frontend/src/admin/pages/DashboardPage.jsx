@@ -116,12 +116,12 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
   const totalWritten = Number(metrics?.totalArticles ?? articles.length);
 
   const kpis = [
-    { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#A3E635]' },
-    { label: 'Published today', value: `${publishedToday} / ${dailyTarget}`, icon: CheckCircle2, tone: 'text-[#A3E635]' },
-    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[#7C3AED]' },
-    { label: 'Pass rate (24h)', value: passRate, icon: Activity, tone: 'text-[#A3E635]' },
-    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#7C3AED]' },
-    { label: 'API checks passed', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#A3E635]' },
+    { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#3CC4BF]' },
+    { label: 'Published today', value: `${publishedToday} / ${dailyTarget}`, icon: CheckCircle2, tone: 'text-[#3CC4BF]' },
+    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[#0E7C7B]' },
+    { label: 'Pass rate (24h)', value: passRate, icon: Activity, tone: 'text-[#3CC4BF]' },
+    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#0E7C7B]' },
+    { label: 'API checks passed', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#3CC4BF]' },
   ];
 
   const topArticles = useMemo(
@@ -171,8 +171,8 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
                 <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#8A91A8' }} interval={3} />
                 <YAxis tick={{ fontSize: 11, fill: '#8A91A8' }} />
                 <Tooltip />
-                <ReferenceLine y={dailyTarget / 24} stroke="#A3E635" strokeDasharray="4 4" label={{ value: 'Target', fill: '#A3E635', fontSize: 10 }} />
-                <Bar isAnimationActive={false} dataKey="published" fill="#7C3AED" radius={[4, 4, 0, 0]} />
+                <ReferenceLine y={dailyTarget / 24} stroke="#3CC4BF" strokeDasharray="4 4" label={{ value: 'Target', fill: '#3CC4BF', fontSize: 10 }} />
+                <Bar isAnimationActive={false} dataKey="published" fill="#0E7C7B" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -186,7 +186,7 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
               {extra.passFailReasons.map((r) => (
                 <div key={r.reason} className="flex items-center justify-between rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-input-bg)] px-3 py-2.5">
                   <span className="font-medium">{r.reason}</span>
-                  <span className={`font-bold px-2 py-0.5 rounded-full ${r.type === 'pass' ? 'bg-[#A3E635]/20 text-[#A3E635]' : 'bg-red-500/20 text-red-400'}`}>
+                  <span className={`font-bold px-2 py-0.5 rounded-full ${r.type === 'pass' ? 'bg-[#3CC4BF]/20 text-[#3CC4BF]' : 'bg-red-500/20 text-red-400'}`}>
                     {r.count}
                   </span>
                 </div>
@@ -223,7 +223,7 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
                 {topArticles.map((a) => (
                   <tr key={a.id}>
                     <td className="py-2 pr-3 font-medium truncate max-w-[260px]">{a.title}</td>
-                    <td className="py-2 px-2 text-right font-semibold text-[#7C3AED]">{a.quality_score ?? '—'}</td>
+                    <td className="py-2 px-2 text-right font-semibold text-[#0E7C7B]">{a.quality_score ?? '—'}</td>
                     <td className="py-2 pl-2 text-right">{a.likes_count ?? 0}</td>
                   </tr>
                 ))}
@@ -262,7 +262,7 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
                   <tr key={k.name}>
                     <td className="py-2.5 pr-3 font-semibold break-all">{k.name}</td>
                     <td className="py-2.5 pl-2 text-right">
-                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.status === 'Healthy' ? 'bg-[#A3E635]/20 text-[#A3E635]' : 'bg-amber-500/15 text-amber-400'}`}>
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.status === 'Healthy' ? 'bg-[#3CC4BF]/20 text-[#3CC4BF]' : 'bg-amber-500/15 text-amber-400'}`}>
                         {k.status}
                       </span>
                     </td>

@@ -15,8 +15,8 @@ export default function HeroSection({ lead, hasMoreGuides, isBookmarked, onOpen,
     <div className="wt-container relative w-full">
       <article className="max-w-4xl">
         <div className="flex flex-wrap gap-2 items-center text-xs font-bold">
-          <span className="rounded-full px-3 py-1 bg-[#7c3aed] uppercase">{t.featured}</span>
-          {lead.category && <span className="rounded-full px-3 py-1 bg-[#a3e635] text-[#0b0e17]">{lead.category}</span>}
+          <span className="rounded-full px-3 py-1 bg-[#0E7C7B] uppercase">{t.featured}</span>
+          {lead.category && <span className="rounded-full px-3 py-1 bg-[#CDEDEC] text-[#0C171F]">{lead.category}</span>}
         </div>
         <h1 dir="auto">{lead.title}</h1>
         <p dir="auto" className="line-clamp-3 text-sm sm:text-lg text-slate-200">{lead.summary}</p>

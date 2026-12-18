@@ -150,7 +150,7 @@ function Breakdown({ data }) {
               <XAxis dataKey="name" minTickGap={24} tick={{ fontSize: 11, fill: '#929bb0' }} />
               <YAxis allowDecimals={false} width={44} tick={{ fontSize: 11, fill: '#929bb0' }} />
               <Tooltip contentStyle={{ background: 'var(--wg-surface)', borderRadius: 10 }} />
-              <Bar dataKey="value" name="Views" fill="#8B5CF6" maxBarSize={48} radius={[4,4,0,0]} isAnimationActive={false} />
+              <Bar dataKey="value" name="Views" fill="#3CC4BF" maxBarSize={48} radius={[4,4,0,0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

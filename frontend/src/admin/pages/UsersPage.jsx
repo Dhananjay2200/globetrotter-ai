@@ -125,7 +125,7 @@ export default function UsersPage() {
       </div>
 
       {toast && (
-        <div className="rounded-[10px] border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-4 py-2.5 text-xs font-semibold">
+        <div className="rounded-[10px] border border-[#0E7C7B]/40 bg-[#0E7C7B]/10 px-4 py-2.5 text-xs font-semibold">
           {toast}
         </div>
       )}
@@ -133,7 +133,7 @@ export default function UsersPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form onSubmit={handleInvite} className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] p-5 space-y-4 h-fit">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-[#7C3AED]" /> Add team member
+            <UserPlus className="w-4 h-4 text-[#0E7C7B]" /> Add team member
           </h2>
           <input
             type="text"
@@ -167,7 +167,7 @@ export default function UsersPage() {
             <option value="Editor">Editor</option>
             <option value="Viewer">Viewer</option>
           </select>
-          <button type="submit" className="w-full h-10 rounded-[10px] bg-[#7C3AED] text-white text-xs font-bold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-[10px] bg-[#0E7C7B] text-white text-xs font-bold cursor-pointer">
             Add member
           </button>
           <p className="text-xs text-[var(--wg-muted)]">
@@ -225,7 +225,7 @@ export default function UsersPage() {
                               onChange={(e) => setEditingEmail({ ...editingEmail, value: e.target.value })}
                               className="w-full rounded-lg border border-[var(--wg-border)] bg-[var(--wg-input-bg)] p-2"
                             />
-                            <button disabled={savingEmail} className="rounded-lg bg-[#7C3AED] px-3 py-2 text-white">
+                            <button disabled={savingEmail} className="rounded-lg bg-[#0E7C7B] px-3 py-2 text-white">
                               Save email
                             </button>
                             <button
@@ -253,7 +253,7 @@ export default function UsersPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       {u.email ? (
-                        <span className="inline-flex items-center gap-1 text-[#A3E635] font-semibold">
+                        <span className="inline-flex items-center gap-1 text-[#3CC4BF] font-semibold">
                           <MailCheck className="w-3.5 h-3.5" /> Email OTP
                         </span>
                       ) : (
@@ -278,7 +278,7 @@ export default function UsersPage() {
 
           <div className="rounded-[12px] border border-[var(--wg-border)] bg-[var(--wg-surface)] overflow-x-auto">
             <div className="px-4 py-3 border-b border-[var(--wg-border)]">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#A3E635]">Team activity</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#3CC4BF]">Team activity</h2>
             </div>
             <table className="w-full text-left text-xs">
               <thead>

@@ -194,7 +194,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#0B0E17] flex items-center justify-center">
+      <div className="min-h-screen bg-[#0C171F] flex items-center justify-center">
         <BrandLoader label="Verifying admin session…" />
       </div>
     );

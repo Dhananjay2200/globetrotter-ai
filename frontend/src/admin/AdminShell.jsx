@@ -98,7 +98,7 @@ export default function AdminShell({
     const now = new Date();
     const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
     const expected = Math.round((dailyTarget * istMinutes) / 1440);
-    if (publishedToday >= expected - 8) return { label: 'On track', dot: 'bg-[#A3E635]' };
+    if (publishedToday >= expected - 8) return { label: 'On track', dot: 'bg-[#3CC4BF]' };
     if (publishedToday >= expected - 25) return { label: 'Catch-up', dot: 'bg-amber-400' };
     return { label: 'Behind', dot: 'bg-red-500' };
   }, [publishedToday, dailyTarget]);
@@ -176,7 +176,7 @@ export default function AdminShell({
                 title={collapsed ? item.label : undefined}
                 className={`w-full min-h-[42px] flex items-center gap-3 rounded-[12px] px-3 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#7C3AED] text-white'
+                    ? 'bg-[#0E7C7B] text-white'
                     : 'text-[var(--wg-text)] hover:bg-[var(--wg-input-bg)]'
                 } ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
               >
@@ -192,7 +192,7 @@ export default function AdminShell({
             type="button"
             onClick={onExitToPublic}
             title={collapsed ? 'Return to World Tourism' : undefined}
-            className={`w-full min-h-[42px] flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-xs font-semibold text-[#7C3AED] hover:bg-[var(--wg-input-bg)] transition-colors cursor-pointer ${
+            className={`w-full min-h-[42px] flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-xs font-semibold text-[#0E7C7B] hover:bg-[var(--wg-input-bg)] transition-colors cursor-pointer ${
               collapsed ? 'lg:justify-center lg:px-0' : ''
             }`}
           >
@@ -241,7 +241,7 @@ export default function AdminShell({
               >
                 <Bell className="w-5 h-5" />
                 {unreadAlerts > 0 && (
-                  <span className="absolute right-1 top-1 h-4 min-w-4 rounded-full bg-[#A3E635] px-1 text-[10px] font-bold text-[#0B0E17] grid place-items-center">
+                  <span className="absolute right-1 top-1 h-4 min-w-4 rounded-full bg-[#3CC4BF] px-1 text-[10px] font-bold text-[#0C171F] grid place-items-center">
                     {unreadAlerts}
                   </span>
                 )}
@@ -254,7 +254,7 @@ export default function AdminShell({
                       type="button"
                       onClick={() => setBellTab('alerts')}
                       className={`flex-1 py-2.5 text-xs font-bold cursor-pointer ${
-                        bellTab === 'alerts' ? 'text-[#7C3AED] border-b-2 border-[#7C3AED]' : 'text-[var(--wg-muted)]'
+                        bellTab === 'alerts' ? 'text-[#0E7C7B] border-b-2 border-[#0E7C7B]' : 'text-[var(--wg-muted)]'
                       }`}
                     >
                       Alerts ({alerts.length})
@@ -263,7 +263,7 @@ export default function AdminShell({
                       type="button"
                       onClick={() => setBellTab('activity')}
                       className={`flex-1 py-2.5 text-xs font-bold cursor-pointer ${
-                        bellTab === 'activity' ? 'text-[#7C3AED] border-b-2 border-[#7C3AED]' : 'text-[var(--wg-muted)]'
+                        bellTab === 'activity' ? 'text-[#0E7C7B] border-b-2 border-[#0E7C7B]' : 'text-[var(--wg-muted)]'
                       }`}
                     >
                       Activity ({activities.length})
@@ -297,7 +297,7 @@ export default function AdminShell({
                 aria-label={username + " account menu"} onClick={() => setProfileOpen((v) => !v)}
                 className="flex h-10 items-center gap-1.5 rounded-full border border-[var(--wg-border)] bg-[var(--wg-input-bg)] pl-2.5 pr-3 text-xs font-bold cursor-pointer"
               >
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-[#7C3AED] text-white text-[11px]">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0E7C7B] text-white text-[11px]">
                   WT
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--wg-muted)]" />
@@ -314,7 +314,7 @@ export default function AdminShell({
                     }}
                     className="w-full flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 hover:bg-[var(--wg-input-bg)] cursor-pointer font-semibold"
                   >
-                    {isLight ? <Moon className="w-4 h-4 text-[#7C3AED]" /> : <Sun className="w-4 h-4 text-[#A3E635]" />}
+                    {isLight ? <Moon className="w-4 h-4 text-[#0E7C7B]" /> : <Sun className="w-4 h-4 text-[#3CC4BF]" />}
                     <span>{isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}</span>
                   </button>
                   <button
@@ -322,7 +322,7 @@ export default function AdminShell({
                     onClick={onExitToPublic}
                     className="w-full flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 hover:bg-[var(--wg-input-bg)] cursor-pointer font-semibold"
                   >
-                    <ArrowLeft className="w-4 h-4 text-[#7C3AED]" />
+                    <ArrowLeft className="w-4 h-4 text-[#0E7C7B]" />
                     <span>Public Site</span>
                   </button>
                   <button
@@ -352,7 +352,7 @@ export default function AdminShell({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 border-b border-[var(--wg-border)] px-4 py-3">
-              <Search className="w-4 h-4 text-[#7C3AED]" />
+              <Search className="w-4 h-4 text-[#0E7C7B]" />
               <input
                 autoFocus
                 type="text"

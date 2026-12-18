@@ -30,7 +30,7 @@ export default function Header({
       </div>
       <button className="travel-icon" aria-expanded={search} aria-label="Search" onClick={()=>setSearch(!search)}>{search ? <X/> : <Search/>}</button>
       <button className="travel-icon" aria-label={'Saved articles ('+bookmarkCount+')'} onClick={onOpenBookmarks}><Bookmark fill={bookmarkCount?'currentColor':'none'}/></button>
-      <button className="travel-icon" aria-label="Toggle theme" onClick={onToggleTheme}>{theme==='dark'?<Sun color="#a3e635"/>:<Moon/>}</button>
+      <button className="travel-icon" aria-label="Toggle theme" onClick={onToggleTheme}>{theme==='dark'?<Sun color="#F26B3A"/>:<Moon/>}</button>
       <button className="travel-icon account" title={reader ? 'Sign out '+(reader.name || reader.email) : 'Sign in'} aria-label={reader?'Sign out':'Sign in'} onClick={reader?onLogoutReader:onOpenLogin}>{reader?<LogOut/>:<User/>}</button>
     </div>
     {search && <div className="wt-container pb-3 flex flex-wrap gap-2" onKeyDown={e=>{if(e.key==='Escape')setSearch(false)}}>
