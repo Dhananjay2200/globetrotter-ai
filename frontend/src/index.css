@@ -124,7 +124,7 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
 .travel-header { background:var(--wt-page); border-bottom:1px solid var(--wt-line); }
 .travel-header :is(button,select),.travel-hero button { cursor:pointer; }
 .travel-header :is(button,select,input):focus-visible { outline:2px solid #9966ff; outline-offset:2px; }
-.travel-tabs,.travel-icon,.travel-filters label,.travel-header input {
+.travel-tabs,.travel-icon,.travel-trigger,.travel-header input {
  background:var(--wt-surface); border:1px solid var(--wt-line); border-radius:12px;
  display:flex; align-items:center; justify-content:center; height:44px;
 }
@@ -132,8 +132,8 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
 .travel-tabs button { padding:0 14px; height:100%; color:var(--wt-muted); font-size:13px; font-weight:700; }
 .travel-tabs [aria-pressed=true], .travel-header .account { background:#7c3aed; color:white; border-radius:9px; }
 .travel-filters { display:flex; gap:8px; min-width:0; }
-.travel-filters label,.travel-header input { padding-inline:10px; gap:6px; font-size:13px; font-weight:600; }
-.travel-filters select { min-width:0; max-width:124px; padding:0; border:none; background:var(--wt-surface); }
+.travel-trigger,.travel-header input { padding-inline:10px; gap:6px; font-size:13px; font-weight:600; }
+
 .travel-filters svg { color:var(--wt-teal); flex-shrink:0; }
 .travel-icon { width:42px; }
 .travel-icon svg { width:17px; }
@@ -154,8 +154,8 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
 #latest-heading,#states-heading { scroll-margin-top:190px; }
 @media(max-width:1180px){
  .travel-filters {order:4; width:100%}
- .travel-filters label { flex:1; min-width:0; height:36px; padding:0 6px; }
- .travel-filters select { width:100%; max-width:none; }
+ .travel-trigger { flex:1; min-width:0; height:36px; padding:0 6px; }
+ .travel-select {flex:1; min-width:0;}
 }
 @media(max-width:760px){
  .travel-header .wt-container { gap:5px; padding:8px 10px; }
@@ -163,9 +163,46 @@ header :is(button, a, select, input, [tabindex]):focus-visible {
  .travel-icon {width:35px;height:36px;}
  .travel-tabs {order:3;width:100%;height:38px}
  .travel-tabs button {flex:auto;font-size:12px;padding:0 5px}
- .travel-filters select {font-size:12px;}
- .travel-filters svg {display:none;}
+ .travel-trigger {font-size:12px;}
+ .travel-trigger svg:first-child {display:none;}
  .travel-hero { padding:36px 0; min-height:auto; }
  .travel-hero h1 {line-height:1.1;}
  .travel-hero button,.travel-hero .read-guide {font-size:12px;padding:0 9px;height:40px}
+}
+
+/* Keep keyboard focus distinct from pointer interaction on the public site. */
+html.travel-pointer :is(button,a,input,textarea,select,[tabindex]):focus {
+  outline:none !important;
+  box-shadow:none !important;
+}
+html:not(.travel-pointer) .travel-header :focus-visible {
+  outline:2px solid #9966ff;
+  outline-offset:2px;
+}
+.travel-select {position:relative;}
+.travel-trigger {width:100%; min-width:0; color:var(--wt-ink);}
+.travel-trigger span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:124px;}
+.travel-trigger svg:last-child {color:var(--wt-muted); transition:transform .15s;}
+.travel-trigger[aria-expanded=true] svg:last-child {transform:rotate(180deg);}
+.travel-options {
+  position:absolute; z-index:5; top:calc(100% + 8px); left:0;
+  width:max-content; min-width:100%; max-width:min(320px,calc(100vw - 32px));
+  max-height:min(360px,55dvh); overflow-y:auto; overscroll-behavior:contain;
+  background:var(--wt-surface); color:var(--wt-ink); border:1px solid var(--wt-line);
+  padding:5px; border-radius:14px; box-shadow:0 16px 38px #0003;
+  scrollbar-width:thin; scrollbar-color:var(--wt-teal) transparent;
+}
+.travel-select:last-child .travel-options {left:auto;right:0;}
+.travel-options li {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  min-height:40px; padding:9px 12px; border-radius:9px; cursor:pointer;
+  font-size:13px; line-height:1.4; font-weight:550; overflow-wrap:anywhere;
+}
+.travel-options li:hover,.travel-options li[data-active=true] {background:var(--wt-mist);}
+.travel-options li[aria-selected=true] {background:#7c3aed; color:white;}
+.travel-options li[aria-selected=true] svg {color:white;}
+@media(max-width:760px){
+  .travel-filters {position:relative;}
+  .travel-select {position:static;}
+  .travel-options {width:100%; max-width:100%; max-height:min(320px,calc(100dvh - 170px));}
 }

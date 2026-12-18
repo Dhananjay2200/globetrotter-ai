@@ -128,6 +128,19 @@ export default function App() {
     }
   }, [theme, portal]);
 
+  useEffect(() => {
+    if (portal !== 'user') return;
+    const pointer = () => document.documentElement.classList.add('travel-pointer');
+    const keyboard = () => document.documentElement.classList.remove('travel-pointer');
+    document.addEventListener('pointerdown', pointer, true);
+    document.addEventListener('keydown', keyboard, true);
+    return () => {
+      keyboard();
+      document.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', keyboard, true);
+    };
+  }, [portal]);
+
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const fetchAndSyncContent = useCallback(async () => {

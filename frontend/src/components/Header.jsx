@@ -1,3 +1,4 @@
+import TravelSelect from './TravelSelect';
 import { useState } from 'react';
 import { Bookmark, Globe2, Layers, LogOut, Moon, Search, Sun, User, X } from 'lucide-react';
 
@@ -20,12 +21,10 @@ export default function Header({
       </nav>
       <div className="travel-filters">
         {languageSelector}
-        <label><Layers size={15}/><select aria-label="Category" value={selectedCategory} onChange={e=>onCategoryChange(e.target.value)}>
-          <option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}
-        </select></label>
-        <label><Globe2 size={15}/><select aria-label="Region" value={selectedRegion} onChange={e=>onRegionChange(e.target.value)}>
-          <option value="">All regions</option>{regions.map(r=><option key={r}>{r}</option>)}
-        </select></label>
+        <TravelSelect label="Category" icon={Layers} value={selectedCategory} onChange={onCategoryChange}
+          options={[['','All categories'], ...categories.map(c => [c,c])]}/>
+        <TravelSelect label="Region" icon={Globe2} value={selectedRegion} onChange={onRegionChange}
+          options={[['','All regions'], ...regions.map(r => [r,r])]}/>
       </div>
       <button className="travel-icon" aria-expanded={search} aria-label="Search" onClick={()=>setSearch(!search)}>{search ? <X/> : <Search/>}</button>
       <button className="travel-icon" aria-label={'Saved articles ('+bookmarkCount+')'} onClick={onOpenBookmarks}><Bookmark fill={bookmarkCount?'currentColor':'none'}/></button>
