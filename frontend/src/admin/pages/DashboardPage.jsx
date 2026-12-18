@@ -109,10 +109,12 @@ export default React.memo(function DashboardPage({ accessRole, metrics, error, a
     loadedToday
   );
   const readyBuffer = metrics?.readyBuffer ?? articles.filter((a) => a.status === 'quality_passed').length;
-  const totalPublished = articles.filter((a) => a.status === 'published').length;
-  const passRate = articles.length
-    ? `${Math.round(((totalPublished + articles.filter((a) => a.status === 'quality_passed').length) / articles.length) * 100)}%`
-    : '—';
+  const sc = metrics?.statusCounts;
+  const totalForRate = sc ? Object.values(sc).reduce((s, n) => s + Number(n || 0), 0) : articles.length;
+  const passedForRate = sc
+    ? Number(sc.published || 0) + Number(sc.quality_passed || 0)
+    : articles.filter((a) => a.status === 'published' || a.status === 'quality_passed').length;
+  const passRate = totalForRate ? `${Math.round((passedForRate / totalForRate) * 100)}%` : '—';
   const totalWritten = Number(metrics?.totalArticles ?? articles.length);
 
   const kpis = [

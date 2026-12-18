@@ -122,9 +122,13 @@ def metrics(db):
     def repeats(field):
         return db.query(field).filter(field.isnot(None), field != "").group_by(field).having(func.count() > 1).count()
     totals = dict(db.query(Article.status, func.count(Article.id)).group_by(Article.status))
+    total_likes = int(db.query(func.coalesce(func.sum(Article.likes_count), 0)).scalar() or 0)
+    total_shares = int(db.query(func.coalesce(func.sum(Article.shares_count), 0)).scalar() or 0)
     rotation = tracker(db)
     return dict(publishedToday=rotation["publishedToday"], dailyTarget=rotation["target"],
         totalArticles=sum(totals.values()), readyBuffer=totals.get("quality_passed", 0),
+        statusCounts={k: int(v) for k, v in totals.items()},
+        totalLikes=total_likes, totalShares=total_shares,
         blocked={label:blocked.get(i, 0) for i,label in enumerate(
         ["L1 Destination key","L2 Topic overlap","L3 Guide overlap","L4 Title or slug"],1)},
         hourlyPublish=[dict(hour=k+":00", published=v) for k,v in buckets.items()],

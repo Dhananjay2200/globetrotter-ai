@@ -32,6 +32,9 @@ export default function ArticlesPage({
   articles = [],
   categories = [],
   comments = [],
+  statusCounts = null,
+  totalLikes = null,
+  totalShares = null,
   onPreviewArticle,
   onPublishArticle,
   onBatchPublish,
@@ -126,12 +129,12 @@ export default function ArticlesPage({
   };
 
   const totalWholeBlogLikes = useMemo(
-    () => articles.reduce((sum, a) => sum + Number(a.likes_count || 0), 0),
-    [articles]
+    () => (totalLikes != null ? Number(totalLikes) : articles.reduce((sum, a) => sum + Number(a.likes_count || 0), 0)),
+    [articles, totalLikes]
   );
   const totalWholeBlogShares = useMemo(
-    () => articles.reduce((sum, a) => sum + Number(a.shares_count || 0), 0),
-    [articles]
+    () => (totalShares != null ? Number(totalShares) : articles.reduce((sum, a) => sum + Number(a.shares_count || 0), 0)),
+    [articles, totalShares]
   );
 
   return (
@@ -168,7 +171,7 @@ export default function ArticlesPage({
       {/* Status Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[var(--wt-line)] pb-3">
         {TABS.map((t) => {
-          const count = t.id === 'comments' ? comments.length : articles.filter((a) => a.status === t.id).length;
+          const count = t.id === 'comments' ? comments.length : (statusCounts?.[t.id] ?? articles.filter((a) => a.status === t.id).length);
           const active = tab === t.id;
           return (
             <button

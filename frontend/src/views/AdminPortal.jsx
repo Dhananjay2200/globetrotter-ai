@@ -83,7 +83,7 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
       if (!silent && firstRows.length === 250) {
         let all = [...firstRows];
         let offset = 250;
-        while (offset < 5000) {
+        while (offset < 10000) {
           const chunk = await api.getArticles(500, offset).catch(() => []);
           const rows = Array.isArray(chunk) ? chunk : [];
           if (!rows.length) break;
@@ -246,6 +246,9 @@ export default function AdminPortal({ onSelectArticle, onExitToUserPortal }) {
               articles={articles}
               categories={categories}
               comments={comments}
+              statusCounts={metrics?.statusCounts}
+              totalLikes={metrics?.totalLikes}
+              totalShares={metrics?.totalShares}
               onPreviewArticle={onSelectArticle}
               onPublishArticle={handlePublishArticle}
               onBatchPublish={async (ids) => {
