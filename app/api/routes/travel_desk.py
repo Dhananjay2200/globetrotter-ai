@@ -48,12 +48,22 @@ def save_categories(items: list[Category], db: Session = Depends(get_db)):
     return desk.tracker(db)
 
 
+@admin.get("/hero")
+def get_hero(db: Session = Depends(get_db)):
+    return {"id": desk.pinned_id(db)}
+
+
 @admin.post("/hero/{article_id}")
 def pin_hero(article_id: int, db: Session = Depends(get_db)):
     from app.database.models import Article
     if not db.query(Article.id).filter_by(id=article_id, status="published").first():
         raise HTTPException(404, "Only published guides can be featured.")
     return desk.pin_hero(db, article_id)
+
+
+@admin.delete("/hero")
+def unpin_hero(db: Session = Depends(get_db)):
+    return desk.unpin_hero(db)
 
 
 @admin.get("/server-usage")

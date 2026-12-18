@@ -1,5 +1,5 @@
 import { desk, replaceCover } from '../api/useDesk';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -48,6 +48,13 @@ export default function ArticlesPage({
   const [minQuality, setMinQuality] = useState(0);
   const [page, setPage] = useState(1);
   const [running, setRunning] = useState(null);
+  const [pinnedId, setPinnedId] = useState(null);
+
+  useEffect(() => {
+    desk('hero')
+      .then((res) => setPinnedId(res?.id ?? null))
+      .catch(() => {});
+  }, []);
   async function searchCovers(ids) {
     if (running || !ids.length) return;
     if (ids.length > 1 && !window.confirm('Search for ' + ids.length + ' covers? Configured providers may charge for generation.')) return;
@@ -65,9 +72,18 @@ export default function ArticlesPage({
 
   async function pin(id) {
     try {
-      const result = await desk('hero/' + id, {method:'POST'});
-      notify('Featured until ' + new Date(result.until).toLocaleString());
-    } catch (err) { notify(err.message); }
+      if (pinnedId === id) {
+        await desk('hero', { method: 'DELETE' });
+        setPinnedId(null);
+        notify('Unpinned from hero.');
+      } else {
+        const result = await desk('hero/' + id, { method: 'POST' });
+        setPinnedId(id);
+        notify('Pinned to hero until ' + new Date(result.until).toLocaleString());
+      }
+    } catch (err) {
+      notify(err.message);
+    }
   }
 
   const [selected, setSelected] = useState(new Set());
@@ -451,11 +467,16 @@ export default function ArticlesPage({
                       )}
                       <button
                         type="button"
-                        title="Pin to hero"
-                        hidden={a.status !== "published"} onClick={() => pin(a.id)}
-                        className="p-1.5 rounded-lg hover:bg-[var(--wt-mist)]/60 cursor-pointer"
+                        title={pinnedId === a.id ? 'Pinned to hero (click to unpin)' : 'Pin to hero'}
+                        hidden={a.status !== "published"}
+                        onClick={() => pin(a.id)}
+                        className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                          pinnedId === a.id
+                            ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-400/50'
+                            : 'hover:bg-[var(--wt-mist)]/60 text-[var(--wt-sunset)]'
+                        }`}
                       >
-                        <Pin className="w-4 h-4 text-[var(--wt-sunset)]" />
+                        <Pin className={`w-4 h-4 ${pinnedId === a.id ? 'fill-current' : ''}`} />
                       </button>
                       <button
                         type="button"

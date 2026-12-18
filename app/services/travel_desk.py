@@ -36,6 +36,17 @@ def pin_hero(db, article_id):
     return {"id":article_id, "until":until.isoformat()}
 
 
+def unpin_hero(db):
+    from app.services.cache_service import blog_cache
+    setting = db.get(SystemSetting, HERO_KEY)
+    if setting:
+        db.delete(setting)
+        db.commit()
+    blog_cache.invalidate()
+    blog_cache.bump_shared_epoch()
+    return {"id": None}
+
+
 def categories(db):
     from app.services.discovery_service import TOURISM_CATEGORIES
     row = db.get(SystemSetting, KEY)
