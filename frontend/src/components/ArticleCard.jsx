@@ -42,6 +42,7 @@ export default function ArticleCard({
 }) {
   const reduce = useReducedMotion();
   const [shareNote, setShareNote] = useState("");
+  const [failed, setFailed] = useState(null);
   const liked = isLiked(article);
   const place = placeOf(article);
 
@@ -59,7 +60,7 @@ export default function ArticleCard({
       initial={false}
       whileHover={reduce ? undefined : { y: -3 }}
       transition={{ duration: 0.2, ease: EASE_OUT }}
-      className="group flex flex-col overflow-hidden rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] shadow-[var(--wt-shadow)]"
+      className="travel-card group flex flex-col overflow-hidden rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-surface)] shadow-[var(--wt-shadow)]"
     >
       <button
         type="button"
@@ -67,9 +68,9 @@ export default function ArticleCard({
         className="relative block aspect-video w-full cursor-pointer overflow-hidden text-left"
         aria-label={`Read ${article.title}`}
       >
-        {article.image ? (
+        {article.image && failed !== article.image ? (
           <img
-            src={article.image}
+            src={article.image} onError={()=>setFailed(article.image)}
             alt=""
             loading="lazy"
             decoding="async"

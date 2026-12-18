@@ -5,6 +5,7 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  const page=await browser.newPage({viewport:{width:1366,height:760}});
  page.setDefaultTimeout(4000);
  const errors=[];
+ let articleRequests=0;
  page.on('pageerror',err=>{errors.push(err.message);console.log('Page error',err.message)});
  await page.addInitScript(()=>{localStorage.setItem('globetrotter_admin_token','fixture');localStorage.setItem('globetrotter_admin_login_at',Date.now().toString())});
  await page.route('**/*',async route=>{
@@ -12,16 +13,24 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  if(p.includes('/api/'))console.log(p); if(u.hostname!=='tourism.test'&&!p.includes('/api/'))return route.abort();
  if(p.startsWith('/api/')){
  let json={};
- if(p.endsWith('/feed')) json={posts:[{article_id:1,title:'Kutch',destination:'Kutch',country:'India',slug:'kutch',category:'Culture',summary:'Crafts'}]};
+ const guide={article_id:1,title:'Kutch',destination:'Kutch',country:'India',region:'South Asia',slug:'kutch',category:'Culture',summary:'Crafts'};
+ if(p.endsWith('/feed')) json={posts:[guide,{...guide,article_id:2,slug:'kyoto',title:'Kyoto',country:'Japan',destination:'Kyoto',region:'East Asia',category:'Nature'}]};
+ if(p.endsWith('/publish/post/kutch')) {articleRequests++; if(articleRequests>1) await new Promise(resolve=>setTimeout(resolve,550));}
+ if(p.endsWith('/publish/post/kutch')) json={...guide,body_markdown:'Explore Kutch'};
+ if(p.endsWith('/image-usage'))json={total:0,items:[],missing:[],missing_articles:[],reused:0,duplicates:0};
  if(p.endsWith('/languages')) json={gu:'Gujarati'};
  if(p.endsWith('/translations/gu'))json={'1':{title:'Translated Kutch'}}; if(p.endsWith('/login'))json={token:'fixture',status:'success'};
  if(p.endsWith('verify'))json={valid:true,username:'fixture',role:'Owner'};
  if(p.includes('/articles')||p.includes('/jobs'))json=[];
+ if(p.endsWith('/translation/gu'))json={title:'Translated Kutch',content:'Translated guide text'};
+ if(p.endsWith('/articles'))json=[{...guide,id:1,status:'published'}];
+ if(p.endsWith('/images/discover/1')){await new Promise(resolve=>setTimeout(resolve,500));json=[{image_url:'https://tourism.test/photo.jpg'}];}
+ if(p.endsWith('/hero/1'))json={id:1,until:new Date().toISOString()};
  if(p.endsWith('/server-usage'))json={cpu:{percent:11},ram:{percent:22},disk:{percent:33},sampledAt:new Date().toISOString()};
  if(p.includes('/travel/admin/metrics'))json={hourlyPublish:[],passFailReasons:[],alerts:[],recent:[],repeated:{Titles:0},serverHealth:{ramUsedGb:1,ramTotalGb:2,cpuPct:17,diskPct:19}};
  if(p.includes('/travel/admin/categories'))json={next:{name:'Nature'},rows:[{id:'a',name:'Nature',showInMenu:true,subtopics:['Islands'],target:10,nextSubtopic:'Islands'}],publishedToday:0,target:10};
  if(p.includes('/travel/admin/media'))json=[{id:1,title:'Kutch travel'}];
- if(p.includes('metadata'))json={tourism_categories:['Nature'],global_regions:[]};
+ if(p.includes('metadata'))json={tourism_categories:['Nature','Culture'],global_regions:['East Asia','South Asia']};
  if(p.includes('/automation/status'))json={is_running:false,daily_target:10,articles_generated_today:0};
  return route.fulfill({json});
  }
@@ -37,15 +46,56 @@ const {chromium}=require(process.env.PW_ENTRY || 'playwright'),fs=require('fs');
  await page.waitForTimeout(600);
  }
  console.log((await page.locator('body').innerText()).slice(0,250));
+ await page.getByRole('navigation').getByText('Articles',{exact:true}).click();
+ await page.getByTitle('Replace image').click();
+ await page.getByLabel('Finding cover').waitFor();
+ await page.getByTitle('Pin to hero').click();
+ await page.getByTitle('Pinned to hero (click to unpin)').waitFor();
+ await page.getByLabel('Finding cover').waitFor({state:'hidden'});
+ console.log('Article actions OK');
  for(const text of ['Categories','Pipeline','Media','Analytics','Generate','Users']){
  await page.getByText(text,{exact:false}).first().click();
  await page.waitForTimeout(300);
  console.log(text,(await page.locator('body').innerText()).slice(140,230));
  }
  await page.goto('https://tourism.test/');
+ await page.locator('.travel-hero h1').waitFor();
+ for(const width of [1366,390,320]){
+   await page.setViewportSize({width,height:800});
+   await page.waitForTimeout(250);
+   const dimensions=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
+   console.log('Viewport',dimensions);
+   if(dimensions[0]>dimensions[1]) errors.push('Overflow '+width);
+ }
+ await page.getByLabel('Region',{exact:true}).first().selectOption('East Asia');
+ await page.locator('.travel-hero h1').filter({hasText:'Kyoto'}).waitFor();
+ await page.getByRole('button',{name:'All guides',exact:true}).click();
+ await page.getByRole('button',{name:'Search',exact:true}).first().click();
+ await page.getByLabel('Search guides').fill('Kyoto');
+ await page.locator('.travel-hero h1').filter({hasText:'Kyoto'}).waitFor();
+ await page.getByRole('button',{name:'Clear filters'}).click();
+ await page.getByRole('button',{name:'Search',exact:true}).first().click();
  await page.getByLabel('Guide language').first().selectOption('gu');
  await page.getByText('Translated Kutch').first().waitFor();
  console.log('Cached translation displayed');
- if(errors.length)process.exitCode=1;
+ await page.getByRole('button',{name:'Read guide',exact:true}).click();
+ await page.getByText('Translated guide text').first().waitFor();
+ console.log('Translated article displayed');
+ if(articleRequests!==1) errors.push('Unexpected article request count '+articleRequests);
+ await page.locator('header.travel-header').getByRole('button',{name:'World Tourism home'}).click();
+ await page.getByRole('button',{name:'Toggle theme'}).click();
+ await page.locator('html[data-theme=light]').waitFor();
+ await page.getByRole('button',{name:'Archive',exact:true}).first().click();
+ await page.waitForURL('**/#stories');
+ console.log('Theme and archive OK');
+ const home=page.locator('header.travel-header').getByRole('button',{name:'World Tourism home'});
+ await home.click();
+ await page.getByRole('button',{name:'Read guide',exact:true}).click();
+ await page.waitForURL('**/#post/kutch');
+ await home.click();
+ await page.waitForTimeout(800);
+ await page.locator('.travel-hero h1').waitFor();
+ console.log('Late response ignored');
+ if(errors.length){console.log(errors);process.exitCode=1;}
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

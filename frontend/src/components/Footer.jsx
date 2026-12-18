@@ -6,17 +6,9 @@ import { getShortCategoryLabel } from "../utils/categories";
 const EASE_OUT = [0.23, 1, 0.32, 1];
 
 const css = `
-.wt-footer{
-  --f-ink:#13232F; --f-muted:rgba(19,35,47,.68); --f-card:#FFFFFF; --f-input:#FFF6E9; --f-line:rgba(14,124,123,.18);
-  --f-teal:#0E7C7B; --f-sunset:#F26B3A;
-  --f-panel:linear-gradient(135deg,#FFF6E9 0%,#F4FAF9 55%,#CDEDEC 100%);
-  --f-shadow:0 10px 28px -14px rgba(19,35,47,.22);
-}
-[data-theme="dark"] .wt-footer{
-  --f-ink:#FFF6E9; --f-muted:rgba(255,246,233,.65); --f-card:#13232F; --f-input:#0C171F; --f-line:rgba(205,237,236,.15);
-  --f-teal:#3CC4BF; --f-sunset:#F26B3A;
-  --f-panel:linear-gradient(135deg,#0C171F 0%,#13232F 60%,#163038 100%);
-  --f-shadow:0 12px 30px -14px rgba(0,0,0,.65);
+.wt-footer,[data-theme="dark"] .wt-footer{
+ --f-ink:var(--wt-ink); --f-muted:var(--wt-muted); --f-card:var(--wt-surface); --f-input:var(--wt-page); --f-line:var(--wt-line);
+ --f-teal:var(--wt-teal); --f-sunset:var(--wt-sunset); --f-panel:var(--wt-surface); --f-shadow:var(--wt-shadow);
 }
 .wt-flink{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--f-teal);font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
 .wt-flink:hover{color:var(--f-ink);transform:translateX(4px)}

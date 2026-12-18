@@ -127,8 +127,8 @@ class Desk(unittest.TestCase):
 
     def test_owner_and_team(self):
         login={"username":cfg.ADMIN_USERNAME,"password":cfg.ADMIN_PASSWORD}
-        self.assertTrue(self.client.post("/auth/login",json=login).json()["token"])
-        with patch.object(cfg,"ADMIN_EMAIL_OTP",True),patch("app.services.desk_login.send_code") as send:
+        # A configured owner address requires a code even when the old flag is false.
+        with patch("app.services.desk_login.send_code") as send:
             self.assertFalse(self.client.post("/auth/login",json=login).json()["token"])
             login["code"]=send.call_args.args[1]
             self.assertTrue(self.client.post("/auth/login",json=login).json()["token"])

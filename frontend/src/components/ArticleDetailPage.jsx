@@ -1,4 +1,4 @@
-import { useGuideLanguage } from './GuideLanguage';
+
 import { API_BASE } from '../services/api';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -52,13 +52,14 @@ function saveLikedIds(setObj) {
 
 export default function ArticleDetailPage({
   post: original,
+  language = "en",
   relatedPosts = [],
   isBookmarked,
   onToggleBookmark,
   onBack,
   onOpenPost,
 }) {
-  const { language, selector } = useGuideLanguage();
+
   const [localized, setLocalized] = useState(null);
   const [message, setMessage] = useState('');
   const id = original?.article_id ?? original?.id;
@@ -369,7 +370,7 @@ export default function ArticleDetailPage({
       {/* Reading Progress Bar pinned at the top of the viewport */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-[var(--wt-mist)] z-50">
         <div
-          className="h-full bg-gradient-to-r from-[#0E7C7B] to-[#F26B3A] transition-[width] duration-75"
+          className="h-full bg-gradient-to-r from-[#7c3aed] to-[#a3e635] transition-[width] duration-75"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
@@ -416,7 +417,7 @@ export default function ArticleDetailPage({
                   <button
                     type="button"
                     onClick={() => handleSocialShare(`https://wa.me/?text=${encodeURIComponent(`${post.title} ${shareUrl}`)}`)}
-                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--wt-ink)] hover:bg-[var(--wt-page)] flex items-center gap-2.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4 text-[#25D366] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
@@ -426,7 +427,7 @@ export default function ArticleDetailPage({
                   <button
                     type="button"
                     onClick={() => handleSocialShare(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
-                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--wt-ink)] hover:bg-[var(--wt-page)] flex items-center gap-2.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4 text-[#1877F2] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.13 8.44 9.88v-6.99H7.9v-2.89h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.77l-.44 2.89h-2.33v6.99C18.34 21.13 22 16.99 22 12z" />
@@ -436,7 +437,7 @@ export default function ArticleDetailPage({
                   <button
                     type="button"
                     onClick={handleInstagramShare}
-                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--wt-ink)] hover:bg-[var(--wt-page)] flex items-center gap-2.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4 text-[#E4405F] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
@@ -446,20 +447,20 @@ export default function ArticleDetailPage({
                   <button
                     type="button"
                     onClick={() => handleSocialShare(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
-                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--wt-ink)] hover:bg-[var(--wt-page)] flex items-center gap-2.5 cursor-pointer"
                   >
-                    <svg className="w-4 h-4 text-[#1C1917] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg className="w-4 h-4 text-[var(--wt-ink)] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
                     </svg>
                     <span>Twitter (X)</span>
                   </button>
-                  <div className="my-1 border-t border-[#E5E7EB]/70" />
+                  <div className="my-1 border-t border-[var(--wt-line)]/70" />
                   <button
                     type="button"
                     onClick={handleCopyLink}
-                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF9F6] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--wt-ink)] hover:bg-[var(--wt-page)] flex items-center gap-2.5 cursor-pointer"
                   >
-                    {copiedLink === 'link' ? <Check className="w-4 h-4 text-[#0D9488]" /> : <Copy className="w-4 h-4 text-[#57534E]" />}
+                    {copiedLink === 'link' ? <Check className="w-4 h-4 text-[var(--wt-teal)]" /> : <Copy className="w-4 h-4 text-[var(--wt-body)]" />}
                     <span>{copiedLink === 'link' ? 'Link Copied!' : 'Copy Link'}</span>
                   </button>
                 </div>
@@ -469,11 +470,11 @@ export default function ArticleDetailPage({
             <button
               type="button"
               onClick={() => onToggleBookmark(post)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] text-xs font-semibold text-[#1C1917] hover:border-[#0D9488] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--wt-surface)] border border-[var(--wt-line)] text-xs font-semibold text-[var(--wt-ink)] hover:border-[var(--wt-teal)] transition-colors cursor-pointer"
             >
               <Bookmark
                 className={`w-3.5 h-3.5 ${
-                  isBookmarked ? 'fill-[#0D9488] text-[#0D9488]' : 'text-[#57534E]'
+                  isBookmarked ? 'fill-[var(--wt-teal)] text-[var(--wt-teal)]' : 'text-[var(--wt-body)]'
                 }`}
               />
               <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Save'}</span>
@@ -524,10 +525,7 @@ export default function ArticleDetailPage({
                 )}
               </div>
 
-              {selector && <div className="mb-3">
-                {selector}
-                <span className="text-xs ml-2" role="status">{message}</span>
-              </div>}
+              {message && <p role="status">{message}</p>}
               <h1 dir="auto" className="font-heading text-2xl sm:text-4xl font-bold text-[var(--wt-ink)] leading-[1.15] mb-4 break-words">
                 {post.title}
               </h1>
@@ -599,15 +597,15 @@ export default function ArticleDetailPage({
 
         {/* Optional Gallery */}
         {Array.isArray(post.gallery_images) && post.gallery_images.length > 0 && (
-          <section className="mt-12 pt-8 border-t border-[#E5E7EB]">
-            <h2 className="font-editorial text-2xl font-bold text-[#1C1917] mb-4">
+          <section className="mt-12 pt-8 border-t border-[var(--wt-line)]">
+            <h2 className="font-editorial text-2xl font-bold text-[var(--wt-ink)] mb-4">
               Destination Gallery
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {post.gallery_images.map((img, i) => (
                 <figure
                   key={`${img.url}-${i}`}
-                  className="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden"
+                  className="bg-[var(--wt-surface)] border border-[var(--wt-line)] rounded-2xl overflow-hidden"
                 >
                   <img
                     src={img.url}
@@ -616,7 +614,7 @@ export default function ArticleDetailPage({
                     className="w-full h-48 object-cover"
                   />
                   {(img.alt_text || img.attribution) && (
-                    <figcaption className="p-3 text-xs text-[#57534E]">
+                    <figcaption className="p-3 text-xs text-[var(--wt-body)]">
                       {img.alt_text || img.attribution}
                     </figcaption>
                   )}
@@ -644,10 +642,10 @@ export default function ArticleDetailPage({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
                   isLiked
                     ? 'bg-rose-50 border-rose-300 text-rose-600'
-                    : 'bg-[#FAF9F6] border-[#E5E7EB] text-[#1C1917] hover:border-rose-300'
+                    : 'bg-[var(--wt-page)] border-[var(--wt-line)] text-[var(--wt-ink)] hover:border-rose-300'
                 }`}
               >
-                <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-[#57534E]'}`} />
+                <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-[var(--wt-body)]'}`} />
                 <span>{isLiked ? 'Liked' : 'Like'} ({likesCount})</span>
               </button>
 
@@ -656,7 +654,7 @@ export default function ArticleDetailPage({
                 onClick={() => handleSocialShare(`https://wa.me/?text=${encodeURIComponent(`${post.title} ${shareUrl}`)}`)}
                 title="Share on WhatsApp"
                 aria-label="Share on WhatsApp"
-                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#25D366] text-[#25D366] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-[var(--wt-line)] bg-[var(--wt-page)] hover:border-[#25D366] text-[#25D366] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
@@ -668,7 +666,7 @@ export default function ArticleDetailPage({
                 onClick={() => handleSocialShare(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
                 title="Share on Facebook"
                 aria-label="Share on Facebook"
-                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#1877F2] text-[#1877F2] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-[var(--wt-line)] bg-[var(--wt-page)] hover:border-[#1877F2] text-[#1877F2] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.13 8.44 9.88v-6.99H7.9v-2.89h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.77l-.44 2.89h-2.33v6.99C18.34 21.13 22 16.99 22 12z" />
@@ -680,7 +678,7 @@ export default function ArticleDetailPage({
                 onClick={handleInstagramShare}
                 title="Share on Instagram"
                 aria-label="Share on Instagram"
-                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#E4405F] text-[#E4405F] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-[var(--wt-line)] bg-[var(--wt-page)] hover:border-[#E4405F] text-[#E4405F] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
@@ -692,7 +690,7 @@ export default function ArticleDetailPage({
                 onClick={() => handleSocialShare(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
                 title="Share on X (Twitter)"
                 aria-label="Share on X (Twitter)"
-                className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#1C1917] text-[#1C1917] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-[var(--wt-line)] bg-[var(--wt-page)] hover:border-[var(--wt-ink)] text-[var(--wt-ink)] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
@@ -702,7 +700,7 @@ export default function ArticleDetailPage({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] text-white text-sm font-semibold hover:bg-[#0F766E] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--wt-teal)] text-white text-sm font-semibold hover:bg-[#0F766E] transition-colors cursor-pointer"
               >
                 {copiedLink === 'link' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedLink === 'link' ? 'Copied!' : 'Copy Link'}</span>
@@ -742,14 +740,14 @@ export default function ArticleDetailPage({
               />
               <div className="flex items-center justify-between gap-3">
                 {commentNotice ? (
-                  <span className={`text-xs font-medium ${commentNotice.type === 'error' ? 'text-rose-600' : 'text-[#0D9488]'}`}>
+                  <span className={`text-xs font-medium ${commentNotice.type === 'error' ? 'text-rose-600' : 'text-[var(--wt-teal)]'}`}>
                     {commentNotice.text}
                   </span>
                 ) : <span />}
                 <button
                   type="submit"
                   disabled={submittingComment}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#1C1917] text-white text-xs font-semibold hover:bg-[#0D9488] transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[var(--wt-ink)] text-white text-xs font-semibold hover:bg-[var(--wt-teal)] transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {submittingComment ? 'Posting...' : 'Post Comment'}
@@ -758,16 +756,16 @@ export default function ArticleDetailPage({
             </form>
 
             {commentsLoading ? (
-              <p className="text-sm text-[#57534E]">Loading comments...</p>
+              <p className="text-sm text-[var(--wt-body)]">Loading comments...</p>
             ) : comments.length === 0 ? (
-              <p className="text-sm text-[#57534E]">No comments yet. Be the first to share your experience!</p>
+              <p className="text-sm text-[var(--wt-body)]">No comments yet. Be the first to share your experience!</p>
             ) : (
               <div className="space-y-4">
                 {comments.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E7EB]/80">
+                  <div key={c.id} className="p-4 rounded-xl bg-[var(--wt-page)] border border-[var(--wt-line)]/80">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-sm font-semibold text-[#1C1917]">{c.author_name}</span>
-                      <span className="text-xs text-[#57534E]">
+                      <span className="text-sm font-semibold text-[var(--wt-ink)]">{c.author_name}</span>
+                      <span className="text-xs text-[var(--wt-body)]">
                         {new Date(c.created_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -864,13 +862,13 @@ export default function ArticleDetailPage({
         <section className="py-12">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1C1917]">
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--wt-ink)]">
                 Related Stories
               </h2>
               <button
                 type="button"
                 onClick={onBack}
-                className="text-sm font-semibold text-[#0D9488] hover:underline cursor-pointer"
+                className="text-sm font-semibold text-[var(--wt-teal)] hover:underline cursor-pointer"
               >
                 Explore all stories
               </button>
@@ -889,7 +887,7 @@ export default function ArticleDetailPage({
                     onClick={() => onOpenPost(item)}
                     className={`group spatial-card rounded-3xl overflow-hidden cursor-pointer flex flex-col ${getCategoryStyle(item.category).card}`}
                   >
-                    <div className="h-40 overflow-hidden bg-[#E5E7EB]/40">
+                    <div className="h-40 overflow-hidden bg-[var(--wt-line)]/40">
                       <img
                         src={relImg}
                         alt={item.featured_image?.alt_text || item.title}

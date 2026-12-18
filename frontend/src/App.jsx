@@ -1,3 +1,4 @@
+import { useGuideLanguage } from './components/GuideLanguage';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './services/api';
 import Header from './components/Header';
@@ -26,13 +27,8 @@ const HOME_FEED_LIMIT = 100;
 const ARCHIVE_PAGE_SIZE = 100;
 
 function loadInitialTheme() {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-    return 'light';
-  } catch {
-    return 'light';
-  }
+  try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; }
+  catch { return 'dark'; }
 }
 
 function isAdminLocation() {
@@ -263,9 +259,19 @@ export default function App() {
     };
   }, [portal, fetchAndSyncContent]);
 
+  const latestPosts = React.useRef(posts);
+  useEffect(() => { latestPosts.current = posts; }, [posts]);
+
   // Sync URL navigation (/admin, #admin, #stories, #post/<slug>, /article/<slug>, /blog/<slug>)
   useEffect(() => {
+    let active = true;
+    let previous;
     const syncFromUrl = async () => {
+      const url = window.location.href;
+      if (url === previous) return;
+      previous = url;
+      // popstate and hashchange may both fire for one navigation.
+      setTimeout(() => { if (previous === url) previous = null; }, 0);
       if (isAdminLocation()) {
         setPortal('admin');
         return;
@@ -296,9 +302,10 @@ export default function App() {
       if (slug) {
         try {
           const singlePost = await api.getPostBySlug(slug);
-          setSelectedPost(singlePost);
+          if (active && window.location.href === url) setSelectedPost(singlePost);
         } catch {
-          const localMatch = posts.find((p) => p.slug === slug);
+          if (!active || window.location.href !== url) return;
+          const localMatch = latestPosts.current.find((p) => p.slug === slug);
           setSelectedPost(localMatch || null);
         }
       } else {
@@ -310,10 +317,11 @@ export default function App() {
     window.addEventListener('hashchange', syncFromUrl);
     window.addEventListener('popstate', syncFromUrl);
     return () => {
+      active = false;
       window.removeEventListener('hashchange', syncFromUrl);
       window.removeEventListener('popstate', syncFromUrl);
     };
-  }, [posts]);
+  }, []);
 
   useEffect(() => {
     api.getReaderSession().then(setReader).catch(() => {});
@@ -512,21 +520,18 @@ export default function App() {
     });
   }, [posts, activeRegion, activeCategory, selectedDate, searchQuery]);
 
-  const handleOpenPost = async (item) => {
+  const handleOpenPost = (item) => {
     const post = item?.raw || item;
     if (!post?.slug) return;
     setPrivacyView(false);
-    setSelectedPost(post);
-    window.location.hash = `post/${encodeURIComponent(post.slug)}`;
-
-    try {
-      const fresh = await api.getPostBySlug(post.slug);
-      if (fresh?.slug === post.slug) {
-        setSelectedPost(fresh);
-      }
-    } catch {
-      // Keep partial post if offline
+    setStaticPage(null);
+    const hash = '#post/' + encodeURIComponent(post.slug);
+    if (window.location.hash !== hash) {
+      setSelectedPost(post);
+      window.history.pushState(null, '', '/' + hash);
+      window.dispatchEvent(new Event('hashchange'));
     }
+    window.scrollTo(0, 0);
   };
 
   const handleClosePost = () => {
@@ -597,6 +602,7 @@ export default function App() {
     setStaticPage(null);
     setStoriesPage(1);
     setArchiveView(true);
+    if (window.location.pathname !== '/') window.history.pushState(null, '', '/');
     window.location.hash = 'stories';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -614,6 +620,18 @@ export default function App() {
     () => (archivePosts.length ? archivePosts : filteredPosts).map(normalizeArticle),
     [archivePosts, filteredPosts]
   );
+
+  const { language, selector } = useGuideLanguage(portal !== 'admin');
+  const returnToFeed = () => {
+    if (archiveView || staticPage || privacyView || selectedPost) {
+      setSelectedPost(null);
+      setArchiveView(false);
+      setStaticPage(null);
+      setPrivacyView(false);
+      window.history.pushState('', document.title, '/');
+    }
+    window.scrollTo(0, 0);
+  };
 
   // Admin Portal
   if (portal === 'admin') {
@@ -647,27 +665,35 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header
+        languageSelector={selector}
+        archive={archiveView}
+        home={!archiveView && !selectedPost && !staticPage && !privacyView}
+        onArchive={() => { setActiveRegion(''); setSearchQuery(''); setSelectedDate(''); goToStories(); }}
+        onExplore={() => {
+          goHome();
+          requestAnimationFrame(() => document.getElementById('states-heading')?.scrollIntoView());
+        }}
         searchQuery={searchQuery}
         onSearchChange={(val) => {
           setSearchQuery(val);
-          if (selectedPost) handleClosePost();
+          returnToFeed();
         }}
         regions={metadata.regions}
         categories={metadata.categories}
         selectedRegion={activeRegion}
         onRegionChange={(val) => {
           setActiveRegion(val);
-          if (selectedPost) handleClosePost();
+          returnToFeed();
         }}
         selectedCategory={activeCategory}
         onCategoryChange={(val) => {
           setActiveCategory(val);
-          if (selectedPost) handleClosePost();
+          returnToFeed();
         }}
         selectedDate={selectedDate}
         onDateChange={(val) => {
           setSelectedDate(val);
-          if (selectedPost) handleClosePost();
+          returnToFeed();
         }}
         bookmarkCount={bookmarks.length}
         onOpenBookmarks={() => setBookmarksOpen(true)}
@@ -691,7 +717,7 @@ export default function App() {
           <TrustPage pageKey={staticPage} onBack={goHome} />
         ) : selectedPost ? (
           <Suspense fallback={<BrandLoader label="Loading article…" />}>
-            <ArticleDetailPage
+            <ArticleDetailPage language={language}
               post={selectedPost}
               relatedPosts={posts.filter((p) => p.slug !== selectedPost.slug).slice(0, 3)}
               isBookmarked={isBookmarked(selectedPost.slug)}
@@ -727,10 +753,10 @@ export default function App() {
             />
           )
         ) : (
-          <HomeView
+          <HomeView language={language}
             articles={filteredPosts}
             visibleCount={12}
-            onViewMore={goToStories}
+            onViewMore={activeRegion || selectedDate || searchQuery ? undefined : goToStories}
             onQuickSearch={(term) => {
               setSearchQuery(term);
               window.scrollTo({ top: 0, behavior: 'smooth' });

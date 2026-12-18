@@ -43,7 +43,9 @@ def save_categories(items: list[Category], db: Session = Depends(get_db)):
             raise HTTPException(422, "Use unique nonempty category and subcategory names.")
         names.add(name.casefold())
         rows.append(item.model_dump() | dict(name=name, order=index, subtopics=children))
+    # Explicit editor choices supersede any one-time default category import.
     db.merge(SystemSetting(key=desk.KEY, value=json.dumps(rows)))
+    db.merge(SystemSetting(key="tourism_categories_pdf_v1", value="1"))
     db.commit()
     return desk.tracker(db)
 

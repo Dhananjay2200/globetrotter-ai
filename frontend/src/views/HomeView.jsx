@@ -1,4 +1,4 @@
-import { useGuideLanguage } from '../components/GuideLanguage';
+
 import { API_BASE } from '../services/api';
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, Compass, Globe2, MapPin, Sparkles, Sun } from "lucide-react";
@@ -26,6 +26,7 @@ const CONTINENTS = ["Asia", "Europe", "Americas", "Africa", "Oceania"];
 
 export default function HomeView({
   articles = [],
+  language = "en",
   visibleCount = 12,
   onViewMore,
   onQuickSearch,
@@ -35,7 +36,7 @@ export default function HomeView({
 }) {
   const [activeContinent, setActiveContinent] = useState("Asia");
   const list = useMemo(() => articles.map(normalizeArticle), [articles]);
-  const { language, selector } = useGuideLanguage();
+  const [expanded, setExpanded] = useState(false);
   const [cache, setCache] = useState(null);
   const ids = list.slice(0, Math.min(90, 5 + visibleCount)).map(a => a.articleId).filter(Boolean).join(',');
   useEffect(() => {
@@ -50,9 +51,11 @@ export default function HomeView({
   // Keep original travel metadata and English text for region and seasonal matching.
   const [lead, ...rest] = cache?.language === language && cache.ids === ids
     ? list.map(a => ({ ...a, ...cache.cards[a.articleId] })) : list;
-  const top = rest.slice(0, 4);
-  const grid = rest.slice(4, 4 + visibleCount);
-  const hasMore = rest.length - 4 > visibleCount;
+  const grid = expanded ? rest : rest.slice(0, visibleCount);
+  const hasMore = rest.length > grid.length;
+  const stats = { Guides:list.length,
+    Countries:new Set(list.map(a=>a.country).filter(Boolean)).size,
+    Topics:new Set(list.map(a=>a.category).filter(Boolean)).size };
 
   const currentMonth = useMemo(
     () => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", month: "long" }).format(new Date()),
@@ -103,18 +106,15 @@ export default function HomeView({
 
   return (
     <>
-      {selector && <div className="wt-container flex flex-wrap items-center justify-end gap-3 py-3">
-        {language !== 'en' && <span className="text-xs">Open a guide to translate it. Saved translations appear here.</span>}
-        {selector}
-      </div>}
-      <HeroSection lead={lead} top={top} isBookmarked={isBookmarked} {...handlers} />
-      <EditorialGrid
+      <HeroSection lead={lead} stats={stats} isBookmarked={isBookmarked} {...handlers} />
+      {language !== 'en' && <p className="wt-container pt-4 text-sm">Open a guide to translate it. Saved translations appear here.</p>}
+      {(!lead || grid.length > 0) && <EditorialGrid
         articles={grid}
         hasMore={hasMore}
-        onViewMore={onViewMore}
+        onViewMore={onViewMore ?? (() => setExpanded(true))}
         isBookmarked={isBookmarked}
         {...handlers}
-      />
+      />}
 
       {/* Guide Sec. 14: Explore by state (India) */}
       <section aria-labelledby="states-heading" className="wt-container pt-14">
