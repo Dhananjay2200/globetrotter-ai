@@ -1,3 +1,4 @@
+import { useLabels } from './TravelTranslations';
 import TravelSelect from './TravelSelect';
 import { useState } from 'react';
 import { Bookmark, Globe2, Layers, LogOut, Moon, Search, Sun, User, X } from 'lucide-react';
@@ -8,6 +9,7 @@ export default function Header({
   onOpenBookmarks, theme, onToggleTheme, onHome, headlines, reader, onOpenLogin,
   onLogoutReader, onArchive, archive, languageSelector, onExplore, home
 }) {
+  const t = useLabels();
   const [search, setSearch] = useState(false);
   return <header className="travel-header sticky top-0 z-40">
     <div className="wt-container flex items-center flex-wrap gap-2 py-3">
@@ -15,16 +17,16 @@ export default function Header({
         <img className="w-32 sm:w-40" src={theme === 'dark' ? '/brand/logo-dark-transparent.svg' : '/brand/logo-light.svg'} alt="World Tourism"/>
       </button>
       <nav className="travel-tabs" aria-label="Sections">
-        <button aria-pressed={home} onClick={onHome}>All guides</button>
-        <button onClick={onExplore}>Destinations</button>
-        <button aria-pressed={archive} onClick={()=>{setSearch(false);onArchive()}}>Archive</button>
+        <button aria-pressed={home} onClick={onHome}>{t.all}</button>
+        <button onClick={onExplore}>{t.destinations}</button>
+        <button aria-pressed={archive} onClick={()=>{setSearch(false);onArchive()}}>{t.archive}</button>
       </nav>
       <div className="travel-filters">
         {languageSelector}
         <TravelSelect label="Category" icon={Layers} value={selectedCategory} onChange={onCategoryChange}
-          options={[['','All categories'], ...categories.map(c => [c,c])]}/>
+          options={[['',t.categories], ...categories.map(c => [c,c])]}/>
         <TravelSelect label="Region" icon={Globe2} value={selectedRegion} onChange={onRegionChange}
-          options={[['','All regions'], ...regions.map(r => [r,r])]}/>
+          options={[['',t.regions], ...regions.map(r => [r,r])]}/>
       </div>
       <button className="travel-icon" aria-expanded={search} aria-label="Search" onClick={()=>setSearch(!search)}>{search ? <X/> : <Search/>}</button>
       <button className="travel-icon" aria-label={'Saved articles ('+bookmarkCount+')'} onClick={onOpenBookmarks}><Bookmark fill={bookmarkCount?'currentColor':'none'}/></button>

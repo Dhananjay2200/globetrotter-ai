@@ -1,5 +1,5 @@
 
-import { API_BASE } from '../services/api';
+import { requestGuide } from './TravelTranslations';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -73,10 +73,8 @@ export default function ArticleDetailPage({
     if (!id || language === 'en') return;
     const ctrl = new AbortController();
     setMessage('Translating this guide...');
-    fetch(API_BASE + '/travel/articles/' + id + '/translation/' + language, {method:'POST', signal:ctrl.signal})
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail || 'Translation unavailable.');
+    requestGuide(id, language, ctrl.signal)
+      .then(data => {
         if (!ctrl.signal.aborted) {setLocalized({id,language,data});setMessage('');}
       }).catch(err=>{if (!ctrl.signal.aborted) setMessage(err.message + ' Showing English.');});
     return () => ctrl.abort();

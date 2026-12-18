@@ -1,6 +1,6 @@
 
-import { API_BASE } from '../services/api';
-import { useEffect, useMemo, useState } from "react";
+import { useLabels, usePreviews } from '../components/TravelTranslations';
+import { useMemo, useState } from "react";
 import { Calendar, Compass, Globe2, MapPin, Sparkles, Sun } from "lucide-react";
 import HeroSection from "../components/HeroSection";
 import EditorialGrid from "../components/EditorialGrid";
@@ -37,25 +37,15 @@ export default function HomeView({
   const [activeContinent, setActiveContinent] = useState("Asia");
   const list = useMemo(() => articles.map(normalizeArticle), [articles]);
   const [expanded, setExpanded] = useState(false);
-  const [cache, setCache] = useState(null);
-  const ids = list.slice(0, Math.min(90, 5 + visibleCount)).map(a => a.articleId).filter(Boolean).join(',');
-  useEffect(() => {
-    if (language === 'en' || !ids) return;
-    const ctrl = new AbortController();
-    fetch(API_BASE + '/travel/translations/' + language + '?ids=' + encodeURIComponent(ids), { signal: ctrl.signal })
-      .then(r => r.ok ? r.json() : {})
-      .then(cards => { if (!ctrl.signal.aborted) setCache({language, ids, cards}); })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [language, ids]);
-  // Keep original travel metadata and English text for region and seasonal matching.
-  const [lead, ...rest] = cache?.language === language && cache.ids === ids
-    ? list.map(a => ({ ...a, ...cache.cards[a.articleId] })) : list;
+  const t = useLabels();
+  const {localize, status} = usePreviews(list, activeContinent + expanded);
+  const [lead, ...rest] = list.map(localize);
   const grid = expanded ? rest : rest.slice(0, visibleCount);
   const hasMore = rest.length > grid.length;
+  const [today] = useState(() => new Date());
   const currentMonth = useMemo(
-    () => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", month: "long" }).format(new Date()),
-    []
+    () => new Intl.DateTimeFormat(language, { timeZone: "Asia/Kolkata", month: "long" }).format(today),
+    [language, today]
   );
 
   // Gujarat spotlight articles
@@ -103,7 +93,7 @@ export default function HomeView({
   return (
     <>
       <HeroSection lead={lead} hasMoreGuides={grid.length > 0} isBookmarked={isBookmarked} {...handlers} />
-      {language !== 'en' && <p className="wt-container pt-4 text-sm">Open a guide to translate it. Saved translations appear here.</p>}
+      {status}
       {(!lead || grid.length > 0) && <EditorialGrid
         articles={grid}
         hasMore={hasMore}
@@ -121,7 +111,7 @@ export default function HomeView({
                 <MapPin size={13} aria-hidden="true" /> India Explorer
               </span>
               <h2 id="states-heading" className="mt-2 font-heading text-2xl font-bold text-[var(--wt-ink)]">
-                Explore by State
+                {t.states}
               </h2>
             </div>
             <button
@@ -173,7 +163,7 @@ export default function HomeView({
           {gujaratArticles.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-3">
               {gujaratArticles.map((a) => (
-                <ArticleCard key={a.slug} article={a} bookmarked={isBookmarked(a.slug)} {...handlers} />
+                <ArticleCard key={a.slug} article={localize(a)} bookmarked={isBookmarked(a.slug)} {...handlers} />
               ))}
             </div>
           ) : (
@@ -206,7 +196,7 @@ export default function HomeView({
               <Globe2 size={13} aria-hidden="true" /> Around the World
             </span>
             <h2 id="intl-heading" className="mt-2 font-heading text-2xl font-bold text-[var(--wt-ink)]">
-              International Destinations
+              {t.international}
             </h2>
           </div>
 
@@ -235,7 +225,7 @@ export default function HomeView({
 
         <div className="grid gap-6 md:grid-cols-3">
           {continentArticles.map((a) => (
-            <ArticleCard key={a.slug} article={a} bookmarked={isBookmarked(a.slug)} {...handlers} />
+            <ArticleCard key={a.slug} article={localize(a)} bookmarked={isBookmarked(a.slug)} {...handlers} />
           ))}
         </div>
       </section>
@@ -255,7 +245,7 @@ export default function HomeView({
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {seasonalArticles.map((a) => (
-              <ArticleCard key={a.slug} article={a} bookmarked={isBookmarked(a.slug)} {...handlers} />
+              <ArticleCard key={a.slug} article={localize(a)} bookmarked={isBookmarked(a.slug)} {...handlers} />
             ))}
           </div>
         </section>
@@ -268,13 +258,13 @@ export default function HomeView({
             <div className="mb-4 flex items-center gap-2">
               <Calendar size={18} className="text-[var(--wt-sunset)]" aria-hidden="true" />
               <h2 id="festivals-heading" className="font-heading text-xl font-bold text-[var(--wt-ink)]">
-                Festivals & Cultural Calendar
+                {t.festivals}
               </h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {festivalArticles.map((a) => (
                 <button
-                  key={a.slug}
+                  data-guide={a.articleId} key={a.slug}
                   type="button"
                   onClick={() => handlers.onOpen?.(a)}
                   className="flex cursor-pointer flex-col gap-1.5 rounded-[14px] border border-[var(--wt-line)] bg-[var(--wt-sand)] p-4 text-left transition-colors hover:border-[var(--wt-teal)]"
@@ -283,7 +273,7 @@ export default function HomeView({
                     {[a.destination, a.country].filter(Boolean).join(", ") || "Festival Dispatch"}
                   </span>
                   <span className="line-clamp-2 font-heading text-base font-bold text-[var(--wt-ink)]">
-                    {a.title}
+                    {localize(a).title}
                   </span>
                 </button>
               ))}

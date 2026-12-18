@@ -127,8 +127,8 @@ def languages():
 
 
 @router.post("/articles/{article_id}/translation/{language}")
-def translation(article_id: int, language: str):
-    return translate_article(article_id, language)
+def translation(article_id: int, language: str, preview: bool = False):
+    return translate_article(article_id, language, preview=preview)
 
 
 @router.get("/translations/{language}")

@@ -1,3 +1,4 @@
+import { useLabels } from './TravelTranslations';
 import { motion } from "framer-motion";
 import ArticleCard from "./ArticleCard";
 
@@ -8,11 +9,12 @@ export default function EditorialGrid({
   isBookmarked = () => false,
   ...handlers
 }) {
+  const t = useLabels();
   return (
     <section aria-labelledby="latest-heading" className="wt-container pt-12">
       <div className="mb-5 flex items-baseline justify-between gap-4">
         <h2 id="latest-heading" className="font-heading text-[26px] font-bold tracking-tight text-[var(--wt-ink)] sm:text-[30px]">
-          Latest Dispatches
+          {t.latest}
         </h2>
         {hasMore && (
           <button
@@ -20,7 +22,7 @@ export default function EditorialGrid({
             onClick={onViewMore}
             className="cursor-pointer text-sm font-semibold text-[var(--wt-teal)] hover:underline"
           >
-            View all articles
+            {t.browse}
           </button>
         )}
       </div>
@@ -45,7 +47,7 @@ export default function EditorialGrid({
             onClick={onViewMore}
             className="h-12 cursor-pointer rounded-full bg-[var(--wt-sunset)] px-9 text-[16px] font-semibold text-white shadow-[var(--wt-shadow)] transition-[filter] duration-150 hover:brightness-105"
           >
-            View More
+            {t.more}
           </motion.button>
         </div>
       )}

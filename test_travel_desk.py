@@ -54,7 +54,7 @@ class Desk(unittest.TestCase):
         self.addCleanup(self.client.close)
         self.headers = {"Authorization":"Bearer "+auth.generate_admin_token(cfg.ADMIN_USERNAME,cfg.JWT_SECRET_KEY)}
         with SessionLocal() as db:
-            for model in (ImageAsset, Article, Topic, DeskLogin, DeskChallenge, SystemSetting):
+            for model in (translation.ArticleTranslation, ImageAsset, Article, Topic, DeskLogin, DeskChallenge, SystemSetting):
                 db.query(model).delete()
             db.add(Topic(id=1,canonical_key="kutch",destination="Kutch",country="India",category="Culture",
                          proposed_title="Kutch", unique_angle="Weaving"))
@@ -111,6 +111,18 @@ class Desk(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 workflow.discover_node({})
             self.assertEqual(discover.call_args.kwargs["target_category"], "Nature")
+
+    def test_translation_preview(self):
+        url = "/travel/articles/1/translation/gu"
+        with patch.object(translation, "_generate", side_effect=[{"title":"Preview"},{"content":"Guide"}]) as generate:
+            for _ in range(2):
+                self.assertEqual(self.client.post(url+"?preview=true").json(), {"title":"Preview"})
+            self.assertEqual(generate.call_args.args[2], {"title":"Kutch weaving"})
+            self.assertEqual(self.client.post(url).json(), {"title":"Preview","content":"Guide"})
+            self.assertEqual(generate.call_args.args[2], {"content":"# Crafts"})
+            self.assertEqual(generate.call_count, 2)
+        with patch.object(translation, "_generate", side_effect=translation.HTTPException(429,"Translation allowance reached.")):
+            self.assertEqual(self.client.post(url.replace("/gu","/fr")+"?preview=true").status_code,429)
 
     def test_translation_cache(self):
         url="/travel/articles/1/translation/gu"

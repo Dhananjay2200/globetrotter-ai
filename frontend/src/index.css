@@ -206,3 +206,13 @@ html:not(.travel-pointer) .travel-header :focus-visible {
   .travel-select {position:static;}
   .travel-options {width:100%; max-width:100%; max-height:min(320px,calc(100dvh - 170px));}
 }
+
+.travel-tabs {height:auto; min-height:50px;}
+.travel-tabs button {min-height:38px; line-height:1.3; overflow-wrap:anywhere; min-width:0;}
+.travel-header:lang(gu) .travel-tabs button {font-size:14px;}
+[dir=rtl] .travel-select:first-child .travel-options {right:0;left:auto;}
+[dir=rtl] .travel-select:last-child .travel-options {left:0;right:auto;}
+@media(max-width:760px) {
+  .travel-tabs {min-height:38px;}
+  .travel-tabs button {min-height:32px;}
+}

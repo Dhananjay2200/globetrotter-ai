@@ -151,7 +151,7 @@ def cached_cards(ids, language):
                 if row.fingerprint == _fingerprint(_card(row))}
 
 
-def translate_article(article_id, language):
+def translate_article(article_id, language, *, preview=False):
     if language not in LANGUAGES:
         raise HTTPException(400, "Unsupported language.")
     with SessionLocal() as db:
@@ -165,7 +165,7 @@ def translate_article(article_id, language):
         if not article:
             raise HTTPException(404, "Article unavailable.")
         sections = {"card": _card(article)}
-        if article.body_markdown.strip():
+        if not preview and (article.body_markdown or "").strip():
             sections["body"] = {"content": article.body_markdown}
         output = {}
         pending = {}
@@ -186,6 +186,10 @@ def translate_article(article_id, language):
                     output.update(_generate(lecto_key, language, missing, lecto=True))
                 else:
                     output.update(_generate(settings.GOOGLE_TRANSLATE_API_KEY.strip(), language, missing))
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in (401, 403):
+                    raise HTTPException(503, "Translation provider denied access. Check provider credentials or plan.")
+                raise HTTPException(503, "Translation provider unavailable. Please try again later.")
             except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
                 raise HTTPException(503, "Translation unavailable.")
         for section, fields in pending.items():

@@ -56,7 +56,7 @@ export default function ArticleCard({
   }
 
   return (
-    <motion.article
+    <motion.article data-guide={article.articleId}
       initial={false}
       whileHover={reduce ? undefined : { y: -3 }}
       transition={{ duration: 0.2, ease: EASE_OUT }}

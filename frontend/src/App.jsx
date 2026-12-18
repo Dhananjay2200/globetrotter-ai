@@ -1,3 +1,4 @@
+import { Language } from './components/TravelTranslations';
 import { useGuideLanguage } from './components/GuideLanguage';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './services/api';
@@ -676,7 +677,8 @@ export default function App() {
 
   // Public World Tourist View
   return (
-    <div className="min-h-screen flex flex-col">
+    <Language.Provider value={language}>
+    <div className="min-h-screen flex flex-col" lang={language} dir={['ar','ur'].includes(language) ? 'rtl' : 'ltr'}>
       <Header
         languageSelector={selector}
         archive={archiveView}
@@ -863,5 +865,6 @@ export default function App() {
         onSuccess={handleReaderLogin}
       />
     </div>
+    </Language.Provider>
   );
 }

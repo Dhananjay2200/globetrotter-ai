@@ -1,3 +1,4 @@
+import { useLabels, usePreviews } from '../components/TravelTranslations';
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import ArticleCard from "../components/ArticleCard";
 
@@ -11,10 +12,12 @@ export default function StoriesArchive({
   isBookmarked = () => false,
   ...handlers
 }) {
+  const t = useLabels();
   const count = total ?? articles.length;
   const pages = Math.max(1, Math.ceil(count / pageSize));
   const visible = total != null ? articles : articles.slice((page - 1) * pageSize, page * pageSize);
 
+  const {localize, status} = usePreviews(visible);
   const nums = [];
   for (let p = 1; p <= pages; p++) {
     if (p === 1 || p === pages || Math.abs(p - page) <= 1) nums.push(p);
@@ -30,7 +33,7 @@ export default function StoriesArchive({
     <section className="wt-container py-8" aria-labelledby="archive-heading">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 id="archive-heading" className="font-heading text-3xl font-bold tracking-tight text-[var(--wt-ink)]">
-          All articles
+          {t.archive}
         </h1>
         <button
           type="button"
@@ -41,9 +44,10 @@ export default function StoriesArchive({
         </button>
       </div>
 
+      {status}
       <div className="grid gap-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))" }}>
         {visible.map((a) => (
-          <ArticleCard key={a.slug} article={a} bookmarked={isBookmarked(a.slug)} {...handlers} />
+          <ArticleCard key={a.slug} article={localize(a)} bookmarked={isBookmarked(a.slug)} {...handlers} />
         ))}
       </div>
 
